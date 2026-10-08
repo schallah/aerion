@@ -784,9 +784,12 @@ type Event struct {
 // events produce zero or more (depends on the window). RECURRENCE-ID
 // overrides replace the matching default-expanded instance.
 type EventInstance struct {
-	Event                      // embed for field reuse; serialized flat in JSON
-	InstanceStartUnix    int64 `json:"instanceStartUnix"`
-	InstanceEndUnix      int64 `json:"instanceEndUnix"`
+	Event                   // embed for field reuse; serialized flat in JSON
+	InstanceStartUnix int64 `json:"instanceStartUnix"`
+	InstanceEndUnix   int64 `json:"instanceEndUnix"`
+	// RecurrenceIDUnix is the occurrence's original start (its RECURRENCE-ID)
+	// for recurring events, even when an override moved it; 0 otherwise.
+	RecurrenceIDUnix     int64 `json:"recurrenceIdUnix,omitempty"`
 	IsRecurrenceOverride bool  `json:"isRecurrenceOverride,omitempty"`
 }
 

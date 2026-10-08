@@ -52,3 +52,12 @@ func resolveTZID(tzid string) (string, bool) {
 	}
 	return "", false
 }
+
+// loadTZ is time.LoadLocation that also accepts the non-IANA names
+// resolveTZID knows.
+func loadTZ(name string) (*time.Location, error) {
+	if iana, ok := resolveTZID(name); ok {
+		name = iana
+	}
+	return time.LoadLocation(name)
+}

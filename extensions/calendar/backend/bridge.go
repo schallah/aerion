@@ -261,6 +261,25 @@ func (b *CalendarBridge) Calendar_ReprobeCalDAVOrganizerIdentities(sourceID stri
 	return b.api.ReprobeCalDAVOrganizerIdentities(sourceID)
 }
 
+// Calendar_AddICSSource subscribes to a published .ics feed (http, https or
+// webcal URL) and returns the new source's ID. The feed is downloaded once to
+// verify it; a failing address creates nothing. The subscription is read-only
+// and holds exactly one calendar.
+func (b *CalendarBridge) Calendar_AddICSSource(name, url, color string) (string, error) {
+	if !b.gateEnabled() {
+		return "", errors.New("calendar: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return "", err
+	}
+	sourceID, err := b.api.AddICSSource(name, url, color)
+	if err != nil {
+		return "", err
+	}
+	b.syncer.AddSource(sourceID, icsDefaultIntervalMin)
+	return sourceID, nil
+}
+
 // Calendar_AddLocalSource creates a local (non-CalDAV) source. Calendars
 // added under it via Calendar_AddLocalCalendar live entirely in the
 // extension's SQLite — no remote sync. Idempotent on (name).

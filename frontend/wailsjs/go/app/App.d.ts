@@ -48,6 +48,8 @@ export function Calendar_AddCalDAVSource(arg1:string,arg2:string,arg3:string,arg
 
 export function Calendar_AddGoogleSource(arg1:string,arg2:string,arg3:string,arg4:Array<backend.GoogleCalendarSelection>):Promise<string>;
 
+export function Calendar_AddICSSource(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function Calendar_AddLocalCalendar(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function Calendar_AddLocalSource(arg1:string):Promise<string>;

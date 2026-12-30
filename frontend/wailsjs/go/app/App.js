@@ -58,6 +58,10 @@ export function Calendar_AddGoogleSource(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['Calendar_AddGoogleSource'](arg1, arg2, arg3, arg4);
 }
 
+export function Calendar_AddICSSource(arg1, arg2, arg3) {
+  return window['go']['app']['App']['Calendar_AddICSSource'](arg1, arg2, arg3);
+}
+
 export function Calendar_AddLocalCalendar(arg1, arg2, arg3) {
   return window['go']['app']['App']['Calendar_AddLocalCalendar'](arg1, arg2, arg3);
 }

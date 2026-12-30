@@ -214,6 +214,7 @@
       "addGoogleToastSuccess": "Calendarios de Google agregados: sincronizando.",
       "addGoogleToastError": "No se pudo agregar el calendario de Google: {message}",
       "addOutlook": "Agregar calendario de Outlook",
+      "addICS": "Subscribe to ICS calendar",
       "addOutlookTitle": "Agregar calendario de Outlook",
       "addOutlookDescription": "Suscríbete a tus calendarios de Outlook / Microsoft 365 con una cuenta de Outlook existente.",
       "addOutlookAccountLabel": "Cuenta de Outlook",
@@ -260,6 +261,21 @@
       "colorAuto": "auto",
       "errorNameRequired": "El nombre del calendario es obligatorio.",
       "toastCreated": "Calendario local \"{name}\" creado"
+    },
+    "icsSubscription": {
+      "title": "Subscribe to ICS calendar",
+      "description": "Shows the events of a calendar published on the web. Read-only and updated regularly.",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g. School holidays",
+      "urlLabel": "Calendar URL",
+      "urlHelp": "Address of the .ics file. webcal:// links work too. The address may contain a secret key and is stored like a password.",
+      "plainHttpWarning": "This address uses plain http. The calendar and its address are transferred unencrypted.",
+      "colorLabel": "Color",
+      "colorAuto": "auto",
+      "submit": "Subscribe",
+      "errorNameRequired": "Calendar name is required.",
+      "errorUrlRequired": "Calendar URL is required.",
+      "toastCreated": "Subscribed to \"{name}\""
     },
     "attendees": {
       "label": "Asistentes",
@@ -371,7 +387,8 @@
       "local": "Local",
       "caldav": "CalDAV",
       "google": "Google",
-      "microsoft": "Microsoft"
+      "microsoft": "Microsoft",
+      "ics": "ICS subscription (URL)"
     }
   }
 }

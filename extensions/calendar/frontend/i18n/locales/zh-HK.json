@@ -214,6 +214,7 @@
       "addGoogleToastSuccess": "已新增 Google 日曆 — 正在同步。",
       "addGoogleToastError": "新增 Google 日曆失敗：{message}",
       "addOutlook": "新增 Outlook 日曆",
+      "addICS": "Subscribe to ICS calendar",
       "addOutlookTitle": "新增 Outlook 日曆",
       "addOutlookDescription": "使用現有的 Outlook 帳戶訂閱您的 Outlook / Microsoft 365 日曆。",
       "addOutlookAccountLabel": "Outlook 帳戶",
@@ -260,6 +261,21 @@
       "colorAuto": "自動",
       "errorNameRequired": "日曆名稱為必填欄位。",
       "toastCreated": "已建立本機日曆「{name}」"
+    },
+    "icsSubscription": {
+      "title": "Subscribe to ICS calendar",
+      "description": "Shows the events of a calendar published on the web. Read-only and updated regularly.",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g. School holidays",
+      "urlLabel": "Calendar URL",
+      "urlHelp": "Address of the .ics file. webcal:// links work too. The address may contain a secret key and is stored like a password.",
+      "plainHttpWarning": "This address uses plain http. The calendar and its address are transferred unencrypted.",
+      "colorLabel": "Color",
+      "colorAuto": "auto",
+      "submit": "Subscribe",
+      "errorNameRequired": "Calendar name is required.",
+      "errorUrlRequired": "Calendar URL is required.",
+      "toastCreated": "Subscribed to \"{name}\""
     },
     "attendees": {
       "label": "與會者",
@@ -371,7 +387,8 @@
       "local": "本機",
       "caldav": "CalDAV",
       "google": "Google",
-      "microsoft": "Microsoft"
+      "microsoft": "Microsoft",
+      "ics": "ICS subscription (URL)"
     }
   }
 }

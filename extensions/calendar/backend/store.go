@@ -340,6 +340,7 @@ const (
 	SourceTypeLocal     = "local"
 	SourceTypeGoogle    = "google"    // Phase 2 Chunk 3
 	SourceTypeMicrosoft = "microsoft" // Phase 2 Chunk 4
+	SourceTypeICS       = "ics"       // read-only subscription to one .ics URL
 )
 
 // Source is the Go type returned by the API + Wails methods for a calendar
@@ -935,6 +936,36 @@ func (s *Store) ListEventETags(calendarID string) (map[string]string, error) {
 	return out, nil
 }
 
+// eventSyncState is what a sync pass needs to know about a stored event.
+type eventSyncState struct {
+	id   string
+	etag string
+}
+
+// listEventSyncStates returns a (uid → id + etag) map for one calendar. Unlike
+// ListEventETags it includes rows whose etag a force-resync blanked: they still
+// exist, so an update must reuse their id and a removal must delete them.
+func (s *Store) listEventSyncStates(calendarID string) (map[string]eventSyncState, error) {
+	rows, err := s.DB().Query(`SELECT uid, id, etag FROM events WHERE calendar_id = ?`, calendarID)
+	if err != nil {
+		return nil, fmt.Errorf("query event sync states: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[string]eventSyncState)
+	for rows.Next() {
+		var uid string
+		var st eventSyncState
+		if err := rows.Scan(&uid, &st.id, &st.etag); err != nil {
+			return nil, fmt.Errorf("scan event sync state: %w", err)
+		}
+		out[uid] = st
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate event sync states: %w", err)
+	}
+	return out, nil
+}
+
 // GetEvent returns a single event by ID, or sql.ErrNoRows when missing.
 func (s *Store) GetEvent(id string) (*Event, error) {
 	row := s.DB().QueryRow(`
@@ -1086,6 +1117,17 @@ func (s *Store) UpdateCalendarCtagTx(tx *sql.Tx, calendarID, ctag string, synced
 	return nil
 }
 
+// TouchCalendarSynced records a sync pass that found nothing new. It leaves the
+// ctag alone, so a force-resync that cleared it meanwhile is not undone.
+func (s *Store) TouchCalendarSynced(calendarID string, syncedAt int64) error {
+	_, err := s.DB().Exec(`UPDATE calendars SET last_synced_at = ? WHERE id = ?`,
+		nullIfZero(syncedAt), calendarID)
+	if err != nil {
+		return fmt.Errorf("touch calendar synced: %w", err)
+	}
+	return nil
+}
+
 // ResetCalendarSyncStateForSource clears the stored sync token (ctag) for every
 // calendar of a source, forcing the next sync to re-pull from scratch. Backs
 // the per-source force-resync. Leaves last_synced_at intact (the resync that
@@ -1207,6 +1249,17 @@ func (s *Store) UpdateSourceName(sourceID, name string) error {
 		name, sourceID)
 	if err != nil {
 		return fmt.Errorf("update source name: %w", err)
+	}
+	return nil
+}
+
+// RenameCalendarsOfSource sets the display name of every calendar of a source.
+// Only meaningful for source types that hold exactly one calendar.
+func (s *Store) RenameCalendarsOfSource(sourceID, name string) error {
+	_, err := s.DB().Exec(`UPDATE calendars SET display_name = ? WHERE source_id = ?`,
+		name, sourceID)
+	if err != nil {
+		return fmt.Errorf("rename calendars of source: %w", err)
 	}
 	return nil
 }

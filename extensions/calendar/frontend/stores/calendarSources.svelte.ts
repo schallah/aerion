@@ -8,6 +8,7 @@ import {
   Calendar_ListSources,
   Calendar_ListCalendars,
   Calendar_AddCalDAVSource,
+  Calendar_AddICSSource,
   Calendar_DeleteSource,
   Calendar_SyncSource,
   Calendar_SyncAllSources,
@@ -201,6 +202,12 @@ async function addCalDAVSource(
   return sourceID
 }
 
+async function addICSSource(name: string, url: string, color: string): Promise<string> {
+  const sourceID = await Calendar_AddICSSource(name, url, color)
+  await load()
+  return sourceID
+}
+
 async function deleteSource(sourceID: string) {
   await Calendar_DeleteSource(sourceID)
   await load()
@@ -276,6 +283,14 @@ function isWritable(calendarID: string): boolean {
     }
   }
   return false
+}
+
+// isSubscription reports whether the calendar comes from an .ics subscription,
+// i.e. there is no server an answer to an invitation could be sent to.
+function isSubscription(calendarID: string): boolean {
+  return sources.some(src =>
+    src.type === 'ics' && (calendarsBySource[src.id] || []).some(cal => cal.id === calendarID),
+  )
 }
 
 function colorOf(calendarID: string): string {
@@ -367,6 +382,7 @@ export const calendarSources = {
 
   load,
   addCalDAVSource,
+  addICSSource,
   deleteSource,
   syncSource,
   syncAll,
@@ -376,4 +392,5 @@ export const calendarSources = {
   colorOf,
   colorOfHex,
   isWritable,
+  isSubscription,
 }

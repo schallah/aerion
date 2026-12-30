@@ -1,11 +1,11 @@
 <script lang="ts">
   // AddCalendarMenu — inline-expanding "+ Add Calendar" entry for the
-  // calendar sidebar. Click expands the button into four stacked source
-  // options (Local / CalDAV / Google / Microsoft), each with a small
+  // calendar sidebar. Click expands the button into five stacked source
+  // options (Local / CalDAV / Google / Microsoft / ICS subscription), each with a small
   // fly-in stagger. Click an option to open its add flow; click the
   // chevron again (or anywhere outside the menu) to collapse.
   //
-  // Owns its own dialog mounts for all four source types so the consumer
+  // Owns its own dialog mounts for all source types so the consumer
   // doesn't have to coordinate dialog state.
 
   import { _ } from 'svelte-i18n'
@@ -17,12 +17,14 @@
   import AddCalDAVSourceDialog from './AddCalDAVSourceDialog.svelte'
   import AddGoogleCalendarDialog from './AddGoogleCalendarDialog.svelte'
   import AddMicrosoftCalendarDialog from './AddMicrosoftCalendarDialog.svelte'
+  import AddICSSourceDialog from './AddICSSourceDialog.svelte'
 
   let expanded = $state(false)
   let showAddLocal = $state(false)
   let showAddCalDAV = $state(false)
   let showAddGoogle = $state(false)
   let showAddMicrosoft = $state(false)
+  let showAddICS = $state(false)
   let containerRef = $state<HTMLDivElement | null>(null)
 
   function toggle() {
@@ -47,6 +49,11 @@
   function pickMicrosoft() {
     expanded = false
     showAddMicrosoft = true
+  }
+
+  function pickICS() {
+    expanded = false
+    showAddICS = true
   }
 
   function handleClickOutside(e: MouseEvent) {
@@ -132,6 +139,18 @@
         <Icon icon="logos:microsoft-icon" class="w-4 h-4" />
         <span class="flex-1 text-left">{$_('calendar.addCalendar.microsoft')}</span>
       </button>
+
+      <!-- ICS subscription -->
+      <button
+        type="button"
+        class="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground
+               hover:bg-muted/50 rounded-md transition-colors"
+        onclick={pickICS}
+        transition:fly={{ y: -8, duration: 180, delay: 160, easing: cubicOut }}
+      >
+        <Icon icon="mdi:rss" class="w-4 h-4 text-muted-foreground" />
+        <span class="flex-1 text-left">{$_('calendar.addCalendar.ics')}</span>
+      </button>
     </div>
   {/if}
 </div>
@@ -155,3 +174,5 @@
   bind:open={showAddMicrosoft}
   onClose={() => { void calendarSources.load() }}
 />
+
+<AddICSSourceDialog bind:open={showAddICS} />

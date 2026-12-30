@@ -892,6 +892,60 @@ export namespace appstate {
 
 export namespace backend {
 	
+	export class ContactGroup {
+	    name: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ContactGroup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.count = source["count"];
+	    }
+	}
+	export class AddressbookView {
+	    id: string;
+	    sourceId: string;
+	    name: string;
+	    hidden: boolean;
+	    groupsCollapsed: boolean;
+	    groups: ContactGroup[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AddressbookView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.sourceId = source["sourceId"];
+	        this.name = source["name"];
+	        this.hidden = source["hidden"];
+	        this.groupsCollapsed = source["groupsCollapsed"];
+	        this.groups = this.convertValues(source["groups"], ContactGroup);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Attendee {
 	    email: string;
 	    cn?: string;
@@ -974,6 +1028,7 @@ export namespace backend {
 	        this.createdAt = source["createdAt"];
 	    }
 	}
+	
 	export class ContactPage {
 	    contacts: v1.Contact[];
 	    nextOffset: number;

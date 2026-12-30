@@ -1274,10 +1274,11 @@ func (s *Store) ListContactsPaged(sourceID, query string, offset, limit int) ([]
 // Visibility filtering matches SearchContacts: only contacts from enabled
 // sources + addressbooks. Empty `query` returns everything. Non-empty `query`
 // case-insensitively matches against fn OR any email belonging to the record.
+// Contacts of `excludeAddressbooks` are left out.
 //
 // Phase 2b.2.a — used by the Contacts pane's per-source listing to fix the
 // duplicate-row UX wart (one record per vCard, not one row per email).
-func (s *Store) ListRecordIDsForSource(sourceID, query string, offset, limit int) ([]string, error) {
+func (s *Store) ListRecordIDsForSource(sourceID, query string, excludeAddressbooks []string, offset, limit int) ([]string, error) {
 	if limit <= 0 {
 		limit = 50
 	}
@@ -1285,6 +1286,15 @@ func (s *Store) ListRecordIDsForSource(sourceID, query string, offset, limit int
 		offset = 0
 	}
 	pattern := "%" + strings.ToLower(query) + "%"
+	args := []any{sourceID, query, pattern, pattern}
+	exclude := ""
+	if len(excludeAddressbooks) > 0 {
+		exclude = `AND ab.id NOT IN (` + strings.TrimSuffix(strings.Repeat("?,", len(excludeAddressbooks)), ",") + `)`
+		for _, id := range excludeAddressbooks {
+			args = append(args, id)
+		}
+	}
+	args = append(args, limit, offset)
 
 	sqlQuery := `
 		SELECT DISTINCT cr.id, COALESCE(cr.fn, '')
@@ -1299,10 +1309,11 @@ func (s *Store) ListRecordIDsForSource(sourceID, query string, offset, limit int
 		    OR LOWER(COALESCE(cr.fn, '')) LIKE ?
 		    OR cr.id IN (SELECT record_id FROM contact_emails WHERE LOWER(email) LIKE ?)
 		  )
+		  ` + exclude + `
 		ORDER BY COALESCE(cr.fn, '') ASC, cr.id ASC
 		LIMIT ? OFFSET ?
 	`
-	rows, err := s.db.Query(sqlQuery, sourceID, query, pattern, pattern, limit, offset)
+	rows, err := s.db.Query(sqlQuery, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list record ids for source %s: %w", sourceID, err)
 	}

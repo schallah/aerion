@@ -19,7 +19,10 @@
       "noSources": "Yapılandırılmış CardDAV kaynağı yok.",
       "syncing": "Kişiler senkronize ediliyor…",
       "idle": "Kişiler",
-      "settings": "Kişi ayarları"
+      "settings": "Kişi ayarları",
+      "showAddressbook": "Show \"{name}\" in the combined lists",
+      "expandGroups": "Show groups of \"{name}\"",
+      "collapseGroups": "Hide groups of \"{name}\""
     },
     "list": {
       "header": "Kişiler",
@@ -162,7 +165,8 @@
       "photoFailed": "Bu görsel işlenemedi. Farklı bir dosya deneyin.",
       "syncSucceeded": "Kişiler senkronize edildi",
       "syncAllSucceeded": "Tüm kişi kaynakları senkronize edildi",
-      "syncNoSource": "Önce kenar çubuğunda bir CardDAV kaynağı seçin."
+      "syncNoSource": "Önce kenar çubuğunda bir CardDAV kaynağı seçin.",
+      "failedAddressbookView": "Failed to save the address book view"
     }
   }
 }

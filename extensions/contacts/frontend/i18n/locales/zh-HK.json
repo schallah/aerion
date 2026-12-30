@@ -19,7 +19,10 @@
       "noSources": "未設定 CardDAV 來源。",
       "syncing": "正在同步聯絡人…",
       "idle": "聯絡人",
-      "settings": "聯絡人設定"
+      "settings": "聯絡人設定",
+      "showAddressbook": "Show \"{name}\" in the combined lists",
+      "expandGroups": "Show groups of \"{name}\"",
+      "collapseGroups": "Hide groups of \"{name}\""
     },
     "list": {
       "header": "聯絡人",
@@ -162,7 +165,8 @@
       "photoFailed": "無法處理該圖片。請嘗試其他檔案。",
       "syncSucceeded": "聯絡人已同步",
       "syncAllSucceeded": "所有聯絡人來源已同步",
-      "syncNoSource": "請先在側邊欄中選擇一個 CardDAV 來源。"
+      "syncNoSource": "請先在側邊欄中選擇一個 CardDAV 來源。",
+      "failedAddressbookView": "Failed to save the address book view"
     }
   }
 }

@@ -19,7 +19,10 @@
       "noSources": "CardDAVソースが設定されていません。",
       "syncing": "連絡先を同期中…",
       "idle": "連絡先",
-      "settings": "連絡先設定"
+      "settings": "連絡先設定",
+      "showAddressbook": "Show \"{name}\" in the combined lists",
+      "expandGroups": "Show groups of \"{name}\"",
+      "collapseGroups": "Hide groups of \"{name}\""
     },
     "list": {
       "header": "連絡先",
@@ -162,7 +165,8 @@
       "photoFailed": "その画像を処理できませんでした。別のファイルをお試しください。",
       "syncSucceeded": "連絡先を同期しました",
       "syncAllSucceeded": "すべての連絡先ソースを同期しました",
-      "syncNoSource": "先にサイドバーでCardDAVソースを選択してください。"
+      "syncNoSource": "先にサイドバーでCardDAVソースを選択してください。",
+      "failedAddressbookView": "Failed to save the address book view"
     }
   }
 }

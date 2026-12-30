@@ -9,6 +9,7 @@
   import ContactsSettingsDialog from './ContactsSettingsDialog.svelte'
   import PaneLayout from '$lib/components/kit/PaneLayout.svelte'
   import { contactsView, reloadContacts, selectSource, activateContact } from '$extensions/contacts/frontend/stores/contactsView.svelte'
+  import { contactAddressbooks } from '$extensions/contacts/frontend/stores/contactAddressbooks.svelte'
   import { contactSourcesStore } from '$extensions/contacts/frontend/stores/contactSources.svelte'
   import { toasts } from '$lib/stores/toast'
   import { registerExtensionShortcut } from '$lib/stores/extensionShortcuts.svelte'
@@ -38,6 +39,7 @@
       }
     })
     unsubscribeChanged = EventsOn('contacts:changed', () => {
+      void contactAddressbooks.load()
       void reloadContacts()
     })
   })
@@ -45,6 +47,17 @@
   onDestroy(() => {
     if (unsubscribeConflict) unsubscribeConflict()
     if (unsubscribeChanged) unsubscribeChanged()
+  })
+
+  // A group disappears with its last contact, an addressbook when it is removed
+  // from the source. Fall back to the level above instead of an empty list.
+  $effect(() => {
+    const { selectedSourceId, selectedAddressbookId, selectedGroup } = contactsView
+    if (!selectedAddressbookId || !contactAddressbooks.loaded) return
+    const book = contactAddressbooks.find(selectedAddressbookId)
+    if (book && (!selectedGroup || book.groups.some(g => g.name === selectedGroup))) return
+    selectSource(selectedSourceId, book?.id)
+    void reloadContacts()
   })
 
   let showAdd = $state(false)
@@ -78,13 +91,14 @@
     showEdit = true
   }
 
-  async function handleCreated(id: string, sourceId: string) {
+  async function handleCreated(id: string, sourceId: string, addressbookId: string) {
     // After a successful Add, switch the sidebar to the source the contact
     // landed in so the user sees it in context. Local lands in 'local:manual';
-    // CardDAV lands at the source UUID.
+    // CardDAV lands in its addressbook, which also works when that is hidden.
     const isLocal = sourceId === 'local' || sourceId.startsWith('local:')
     const target = isLocal ? 'local:manual' : sourceId
-    selectSource(target)
+    await contactAddressbooks.load()
+    selectSource(target, addressbookId)
     await reloadContacts()
     await activateContact(id)
   }

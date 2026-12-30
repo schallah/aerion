@@ -19,7 +19,10 @@
       "noSources": "未配置 CardDAV 来源。",
       "syncing": "正在同步联系人…",
       "idle": "联系人",
-      "settings": "联系人设置"
+      "settings": "联系人设置",
+      "showAddressbook": "Show \"{name}\" in the combined lists",
+      "expandGroups": "Show groups of \"{name}\"",
+      "collapseGroups": "Hide groups of \"{name}\""
     },
     "list": {
       "header": "联系人",
@@ -162,7 +165,8 @@
       "photoFailed": "无法处理该图片。请尝试其他文件。",
       "syncSucceeded": "联系人已同步",
       "syncAllSucceeded": "所有联系人来源已同步",
-      "syncNoSource": "请先在侧边栏中选择一个 CardDAV 来源。"
+      "syncNoSource": "请先在侧边栏中选择一个 CardDAV 来源。",
+      "failedAddressbookView": "Failed to save the address book view"
     }
   }
 }

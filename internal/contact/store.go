@@ -858,6 +858,17 @@ func (s *Store) ListRecords(filter RecordFilter) ([]*Record, error) {
 		conds = append(conds, `cr.source_ref = ?`)
 		args = append(args, filter.SourceRef)
 	}
+	if filter.Category != "" {
+		conds = append(conds, `cr.id IN (SELECT record_id FROM contact_categories WHERE category = ?)`)
+		args = append(args, filter.Category)
+	}
+	if len(filter.ExcludeSourceRefs) > 0 {
+		marks := strings.TrimSuffix(strings.Repeat("?,", len(filter.ExcludeSourceRefs)), ",")
+		conds = append(conds, `(cr.source_ref IS NULL OR cr.source_ref NOT IN (`+marks+`))`)
+		for _, ref := range filter.ExcludeSourceRefs {
+			args = append(args, ref)
+		}
+	}
 	if filter.Query != "" {
 		// Match on fn OR any email belonging to the record.
 		pattern := "%" + strings.ToLower(filter.Query) + "%"
@@ -905,6 +916,35 @@ func (s *Store) ListRecords(filter RecordFilter) ([]*Record, error) {
 		records = append(records, rec)
 	}
 	return records, nil
+}
+
+// ListCategoryCounts returns the categories used in each addressbook, keyed by
+// addressbook id. Categories exist only as values on contacts, so one without
+// contacts cannot appear here.
+func (s *Store) ListCategoryCounts() (map[string][]CategoryCount, error) {
+	rows, err := s.db.Query(`
+		SELECT cr.source_ref, cc.category, COUNT(*)
+		FROM contact_categories cc
+		JOIN contact_records cr ON cr.id = cc.record_id
+		WHERE cr.source = 'carddav' AND cr.source_ref IS NOT NULL
+		GROUP BY cr.source_ref, cc.category
+		ORDER BY cc.category ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count categories: %w", err)
+	}
+	defer rows.Close()
+
+	out := make(map[string][]CategoryCount)
+	for rows.Next() {
+		var ref string
+		var c CategoryCount
+		if err := rows.Scan(&ref, &c.Category, &c.Count); err != nil {
+			return nil, fmt.Errorf("failed to scan category count: %w", err)
+		}
+		out[ref] = append(out[ref], c)
+	}
+	return out, rows.Err()
 }
 
 // DBOrTx is the minimal interface satisfied by both *sql.DB and *sql.Tx —

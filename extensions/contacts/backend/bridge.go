@@ -258,6 +258,43 @@ func (b *ContactsBridge) Contacts_ListAddressbooks(sourceID string) ([]coreapi.A
 	return b.api.ListAddressbooks(sourceID)
 }
 
+// Contacts_ListAddressbookViews returns the addressbooks the sidebar shows
+// below their CardDAV source, with visibility and contact groups.
+func (b *ContactsBridge) Contacts_ListAddressbookViews() ([]AddressbookView, error) {
+	if !b.gateEnabled() {
+		return nil, nil
+	}
+	if err := b.ensureInit(); err != nil {
+		return nil, err
+	}
+	return b.api.ListAddressbookViews()
+}
+
+// Contacts_SetAddressbookView saves whether an addressbook is hidden and
+// whether its group list is collapsed. Display-only: syncing goes on and
+// recipient autocomplete still finds the contacts.
+func (b *ContactsBridge) Contacts_SetAddressbookView(addressbookID string, hidden, groupsCollapsed bool) error {
+	if !b.gateEnabled() {
+		return errors.New("contacts: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return err
+	}
+	return b.api.SetAddressbookView(addressbookID, hidden, groupsCollapsed)
+}
+
+// Contacts_ListAddressbookContacts is the browse listing of one addressbook,
+// optionally narrowed to one contact group (empty group = all contacts).
+func (b *ContactsBridge) Contacts_ListAddressbookContacts(addressbookID, group, query string, limit, offset int) (*ContactPage, error) {
+	if !b.gateEnabled() {
+		return nil, nil
+	}
+	if err := b.ensureInit(); err != nil {
+		return nil, err
+	}
+	return b.api.ListAddressbookContacts(addressbookID, group, query, limit, offset)
+}
+
 // Contacts_ListSources returns all configured contact sources via the
 // host's coreapi.Contacts surface. The extension's frontend store
 // (extensions/contacts/frontend/stores/contactSources.svelte.ts) caches

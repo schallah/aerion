@@ -19,7 +19,10 @@
       "noSources": "Ingen CardDAV-kilder er satt opp.",
       "syncing": "Synkroniserer kontakter…",
       "idle": "Kontakter",
-      "settings": "Kontaktinnstillinger"
+      "settings": "Kontaktinnstillinger",
+      "showAddressbook": "Show \"{name}\" in the combined lists",
+      "expandGroups": "Show groups of \"{name}\"",
+      "collapseGroups": "Hide groups of \"{name}\""
     },
     "list": {
       "header": "Kontakter",
@@ -162,7 +165,8 @@
       "photoFailed": "Klarte ikke å behandle det bildet. Prøv en annen fil.",
       "syncSucceeded": "Kontakter synkronisert",
       "syncAllSucceeded": "Alle kontaktkilder synkronisert",
-      "syncNoSource": "Velg en CardDAV-kilde i sidefeltet først."
+      "syncNoSource": "Velg en CardDAV-kilde i sidefeltet først.",
+      "failedAddressbookView": "Failed to save the address book view"
     }
   }
 }

@@ -19,7 +19,10 @@
       "noSources": "Nenhuma fonte CardDAV configurada.",
       "syncing": "Sincronizando contatos…",
       "idle": "Contatos",
-      "settings": "Configurações de contatos"
+      "settings": "Configurações de contatos",
+      "showAddressbook": "Show \"{name}\" in the combined lists",
+      "expandGroups": "Show groups of \"{name}\"",
+      "collapseGroups": "Hide groups of \"{name}\""
     },
     "list": {
       "header": "Contatos",
@@ -162,7 +165,8 @@
       "photoFailed": "Não foi possível processar esta imagem. Tente outro arquivo.",
       "syncSucceeded": "Contatos sincronizados",
       "syncAllSucceeded": "Todas as fontes de contatos sincronizadas",
-      "syncNoSource": "Selecione primeiro uma fonte CardDAV na barra lateral."
+      "syncNoSource": "Selecione primeiro uma fonte CardDAV na barra lateral.",
+      "failedAddressbookView": "Failed to save the address book view"
     }
   }
 }

@@ -258,6 +258,14 @@ export function Contacts_LinkAccountSource(arg1, arg2, arg3) {
   return window['go']['app']['App']['Contacts_LinkAccountSource'](arg1, arg2, arg3);
 }
 
+export function Contacts_ListAddressbookContacts(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['app']['App']['Contacts_ListAddressbookContacts'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function Contacts_ListAddressbookViews() {
+  return window['go']['app']['App']['Contacts_ListAddressbookViews']();
+}
+
 export function Contacts_ListAddressbooks(arg1) {
   return window['go']['app']['App']['Contacts_ListAddressbooks'](arg1);
 }
@@ -272,6 +280,10 @@ export function Contacts_ListSources() {
 
 export function Contacts_ResizeContactPhoto(arg1) {
   return window['go']['app']['App']['Contacts_ResizeContactPhoto'](arg1);
+}
+
+export function Contacts_SetAddressbookView(arg1, arg2, arg3) {
+  return window['go']['app']['App']['Contacts_SetAddressbookView'](arg1, arg2, arg3);
 }
 
 export function Contacts_SyncAllSources() {

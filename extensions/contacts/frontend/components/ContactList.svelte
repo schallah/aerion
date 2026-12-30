@@ -20,6 +20,7 @@
   import Avatar from '$lib/components/kit/Avatar.svelte'
   import ConfirmDialog from '$lib/components/kit/ConfirmDialog.svelte'
   import { contactsView, reloadContacts, loadMoreContacts, focusContact, activateContact, setSearchQuery, deleteLocalContact } from '$extensions/contacts/frontend/stores/contactsView.svelte'
+  import { contactAddressbooks } from '$extensions/contacts/frontend/stores/contactAddressbooks.svelte'
   import { contactSourcesStore } from '$extensions/contacts/frontend/stores/contactSources.svelte'
   import { toasts } from '$lib/stores/toast'
   import WriteAccessBanner from './WriteAccessBanner.svelte'
@@ -168,6 +169,9 @@
   // to the user-given source name; unknown ids fall back to the generic
   // "Contacts" label so the header is never empty.
   const headerLabel = $derived.by(() => {
+    if (contactsView.selectedGroup) return contactsView.selectedGroup
+    const book = contactAddressbooks.find(contactsView.selectedAddressbookId)
+    if (book) return book.name
     const sel = contactsView.selectedSourceId
     if (sel === '') return $_('contacts.sidebar.all')
     if (sel === 'local') return $_('contacts.sidebar.localAll')

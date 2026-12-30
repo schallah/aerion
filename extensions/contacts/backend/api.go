@@ -982,7 +982,11 @@ func (a *API) listCardDAV(filter coreapi.ContactFilter) (*ContactPage, error) {
 	if a.carddavStore == nil || a.localStore == nil {
 		return nil, nil
 	}
-	ids, err := a.carddavStore.ListRecordIDsForSource(filter.SourceID, filter.Query, filter.Offset, filter.Limit)
+	hidden, err := a.hiddenAddressbooks()
+	if err != nil {
+		return nil, fmt.Errorf("contacts.ListContacts (carddav %s): %w", filter.SourceID, err)
+	}
+	ids, err := a.carddavStore.ListRecordIDsForSource(filter.SourceID, filter.Query, hidden, filter.Offset, filter.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("contacts.ListContacts (carddav %s): %w", filter.SourceID, err)
 	}
@@ -1013,6 +1017,10 @@ func (a *API) listMerged(filter coreapi.ContactFilter) (*ContactPage, error) {
 	if limit <= 0 {
 		limit = 50
 	}
+	hidden, err := a.hiddenAddressbooks()
+	if err != nil {
+		return nil, fmt.Errorf("contacts.ListContacts (all): %w", err)
+	}
 	// "All" view: list records across local + carddav/OAuth sources (Source==""
 	// returns both). Record-driven, NOT the email-keyed Search — so email-less /
 	// phone-only contacts appear here, not just in the per-source view. Dedupe by
@@ -1033,10 +1041,11 @@ func (a *API) listMerged(filter coreapi.ContactFilter) (*ContactPage, error) {
 	hasMore := false
 	for {
 		records, err := a.localStore.ListRecords(contact.RecordFilter{
-			Source: "",
-			Query:  filter.Query,
-			Limit:  limit,
-			Offset: rawOffset,
+			Source:            "",
+			Query:             filter.Query,
+			Limit:             limit,
+			Offset:            rawOffset,
+			ExcludeSourceRefs: hidden,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("contacts.ListContacts (all): %w", err)

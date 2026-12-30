@@ -40,7 +40,7 @@
   interface Props {
     open: boolean
     onClose?: () => void
-    onCreated?: (id: string, sourceId: string) => void
+    onCreated?: (id: string, sourceId: string, addressbookId: string) => void
   }
 
   let { open = $bindable(false), onClose, onCreated }: Props = $props()
@@ -136,7 +136,7 @@
       titleInput = ''
       noteInput = ''
       bdayInput = ''
-      categoriesInput = ''
+      categoriesInput = contactsView.selectedGroup
       emails = [{ email: '', type: '', isPrimary: true }]
       phones = []
       addresses = []
@@ -163,7 +163,8 @@
     listAddressbooks(sourceValue)
       .then(abs => {
         addressbooks = abs
-        addressbookValue = abs.length > 0 ? abs[0].id : ''
+        const opened = abs.find(ab => ab.id === contactsView.selectedAddressbookId)
+        addressbookValue = (opened ?? abs[0])?.id ?? ''
       })
       .catch(err => {
         console.error('Failed to load addressbooks for source', sourceValue, err)
@@ -297,7 +298,7 @@
       const input = buildCreateInput()
       const id = await createContact(input)
       toasts.success($_('contacts.toast.added'))
-      onCreated?.(id, sourceValue)
+      onCreated?.(id, sourceValue, sourceType === 'carddav' ? addressbookValue : '')
       close()
     } catch (err) {
       handleSaveError(err)

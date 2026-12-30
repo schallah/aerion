@@ -5,6 +5,7 @@
 // @ts-ignore - wailsjs bindings
 import {
   Contacts_ListContactsForBrowse as ListContactsForBrowse,
+  Contacts_ListAddressbookContacts as ListAddressbookContacts,
   Contacts_GetContactDetail as GetContactDetail,
   Contacts_UpdateContact as UpdateContact,
   Contacts_DeleteLocalContact as DeleteLocalContact,
@@ -12,7 +13,8 @@ import {
   Contacts_ListAddressbooks as ListAddressbooks,
 } from '$wailsjs/go/app/App'
 // @ts-ignore - wailsjs bindings
-import type { v1 } from '$wailsjs/go/models'
+import type { backend, v1 } from '$wailsjs/go/models'
+import { contactAddressbooks } from './contactAddressbooks.svelte'
 // Responsive (mobile) integration — match mail's pattern of firing
 // showViewer/hideSidebar from the consumer's select actions. Layout-store
 // calls are self-gating: showViewer is a no-op when not responsive,
@@ -29,6 +31,10 @@ import { isResponsive, showViewer, hideSidebar } from '$lib/stores/layout.svelte
 //   "local:collected"   → auto-collected local contacts (sent-mail recipients)
 //   <uuid>              → a specific CardDAV source
 let selectedSourceId = $state<string>('')
+// Optional narrowing within a CardDAV source: one addressbook, and within that
+// one contact group. selectedSourceId always names the owning source.
+let selectedAddressbookId = $state<string>('')
+let selectedGroup = $state<string>('')
 let searchQuery = $state<string>('')
 let selectedContactId = $state<string | null>(null)
 let contacts = $state<v1.Contact[]>([])
@@ -43,6 +49,12 @@ let loadingMore = $state<boolean>(false)
 export const contactsView = {
   get selectedSourceId(): string {
     return selectedSourceId
+  },
+  get selectedAddressbookId(): string {
+    return selectedAddressbookId
+  },
+  get selectedGroup(): string {
+    return selectedGroup
   },
   get searchQuery(): string {
     return searchQuery
@@ -67,8 +79,10 @@ export const contactsView = {
   },
 }
 
-export function selectSource(sourceId: string): void {
+export function selectSource(sourceId: string, addressbookId = '', group = ''): void {
   selectedSourceId = sourceId
+  selectedAddressbookId = addressbookId
+  selectedGroup = group
   selectedContactId = null
   detail = null
   // Dismiss the sidebar overlay on narrow viewports. Self-gating store
@@ -87,20 +101,34 @@ export function setSearchQuery(q: string): void {
 // signal of the end because the "All" view dedupes (#529).
 const BROWSE_PAGE_SIZE = 200
 
+function fetchPage(offset: number): Promise<backend.ContactPage> {
+  if (selectedAddressbookId) {
+    return ListAddressbookContacts(selectedAddressbookId, selectedGroup, searchQuery, BROWSE_PAGE_SIZE, offset)
+  }
+  return ListContactsForBrowse(searchQuery, selectedSourceId, BROWSE_PAGE_SIZE, offset)
+}
+
+// Counts reloads, so an answer for a view the user has already left (moving
+// quickly through the groups with j/k) is dropped.
+let listRequest = 0
+
 export async function reloadContacts(): Promise<void> {
+  const request = ++listRequest
   loading = true
   try {
-    const page = await ListContactsForBrowse(searchQuery, selectedSourceId, BROWSE_PAGE_SIZE, 0)
+    const page = await fetchPage(0)
+    if (request !== listRequest) return
     contacts = page?.contacts ?? []
     nextOffset = page?.nextOffset ?? 0
     hasMore = page?.hasMore ?? false
   } catch (err) {
     console.error('Failed to list contacts for browse:', err)
+    if (request !== listRequest) return
     contacts = []
     nextOffset = 0
     hasMore = false
   } finally {
-    loading = false
+    if (request === listRequest) loading = false
   }
 }
 
@@ -108,9 +136,11 @@ export async function reloadContacts(): Promise<void> {
 // the backend reported nothing more to load.
 export async function loadMoreContacts(): Promise<void> {
   if (loadingMore || !hasMore) return
+  const request = listRequest
   loadingMore = true
   try {
-    const page = await ListContactsForBrowse(searchQuery, selectedSourceId, BROWSE_PAGE_SIZE, nextOffset)
+    const page = await fetchPage(nextOffset)
+    if (request !== listRequest) return
     contacts = [...contacts, ...(page?.contacts ?? [])]
     nextOffset = page?.nextOffset ?? nextOffset
     hasMore = page?.hasMore ?? false
@@ -168,6 +198,7 @@ export async function activateContact(id: string | null): Promise<void> {
 // conflict directly.
 export async function updateContact(id: string, patch: v1.ContactPatch): Promise<void> {
   await UpdateContact(id, patch)
+  await contactAddressbooks.load()
   // Refresh the list + detail view so changes are visible immediately.
   await reloadContacts()
   if (selectedContactId === id) {
@@ -183,6 +214,7 @@ export async function deleteLocalContact(email: string): Promise<void> {
     selectedContactId = null
     detail = null
   }
+  await contactAddressbooks.load()
   await reloadContacts()
 }
 

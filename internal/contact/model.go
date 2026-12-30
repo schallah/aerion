@@ -136,7 +136,18 @@ type RecordFilter struct {
 	Source    string // 'local' | 'carddav' | '' for both
 	Kind      string // for local: 'manual' | 'collected' | ''
 	SourceRef string // optional: addressbook_id for carddav scope
+	Category  string // optional: exact category (contact group) name
 	Query     string // optional case-insensitive fn/email substring
 	Limit     int
 	Offset    int
+
+	// ExcludeSourceRefs drops records of these addressbooks. Local records
+	// (no source_ref) always stay.
+	ExcludeSourceRefs []string
+}
+
+// CategoryCount is one category of an addressbook with its number of contacts.
+type CategoryCount struct {
+	Category string
+	Count    int
 }

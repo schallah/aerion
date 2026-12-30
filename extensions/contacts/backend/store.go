@@ -74,6 +74,24 @@ var migrations = []extensions.Migration{
 			);
 		`,
 	},
+	{
+		Version: 3,
+		SQL: `
+			-- addressbook_view: how the sidebar shows a CardDAV addressbook.
+			-- "hidden" is display-only and unrelated to core's
+			-- contact_source_addressbooks.enabled, which controls syncing.
+			--
+			-- addressbook_id mirrors core's contact_source_addressbooks.id;
+			-- no FK across DBs. A row is only written once the user changes
+			-- something, and orphans are inert.
+
+			CREATE TABLE addressbook_view (
+				addressbook_id   TEXT PRIMARY KEY,
+				hidden           INTEGER NOT NULL DEFAULT 0,
+				groups_collapsed INTEGER NOT NULL DEFAULT 0
+			);
+		`,
+	},
 }
 
 // Store wraps the per-extension DB for the Contacts extension. Phase 2b.3

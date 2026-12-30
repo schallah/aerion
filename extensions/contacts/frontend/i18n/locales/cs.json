@@ -19,7 +19,10 @@
       "noSources": "Nejsou nakonfigurovány žádné zdroje CardDAV.",
       "syncing": "Synchronizace kontaktů…",
       "idle": "Kontakty",
-      "settings": "Nastavení kontaktů"
+      "settings": "Nastavení kontaktů",
+      "showAddressbook": "Show \"{name}\" in the combined lists",
+      "expandGroups": "Show groups of \"{name}\"",
+      "collapseGroups": "Hide groups of \"{name}\""
     },
     "list": {
       "header": "Kontakty",
@@ -162,7 +165,8 @@
       "photoFailed": "Tento obrázek se nepodařilo zpracovat. Zkuste jiný soubor.",
       "syncSucceeded": "Kontakty synchronizovány",
       "syncAllSucceeded": "Všechny zdroje kontaktů byly synchronizovány",
-      "syncNoSource": "Nejprve vyberte zdroj CardDAV v postranním panelu."
+      "syncNoSource": "Nejprve vyberte zdroj CardDAV v postranním panelu.",
+      "failedAddressbookView": "Failed to save the address book view"
     }
   }
 }

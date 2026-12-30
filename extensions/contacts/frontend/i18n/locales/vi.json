@@ -19,7 +19,10 @@
       "noSources": "Chưa cấu hình nguồn CardDAV nào.",
       "syncing": "Đang đồng bộ danh bạ...",
       "idle": "Danh bạ",
-      "settings": "Cài đặt danh bạ"
+      "settings": "Cài đặt danh bạ",
+      "showAddressbook": "Show \"{name}\" in the combined lists",
+      "expandGroups": "Show groups of \"{name}\"",
+      "collapseGroups": "Hide groups of \"{name}\""
     },
     "list": {
       "header": "Danh bạ",
@@ -162,7 +165,8 @@
       "photoFailed": "Không thể xử lý ảnh này. Hãy thử tệp khác.",
       "syncSucceeded": "Đã đồng bộ danh bạ",
       "syncAllSucceeded": "Đã đồng bộ tất cả nguồn danh bạ",
-      "syncNoSource": "Chọn nguồn CardDAV trong thanh bên trước."
+      "syncNoSource": "Chọn nguồn CardDAV trong thanh bên trước.",
+      "failedAddressbookView": "Failed to save the address book view"
     }
   }
 }

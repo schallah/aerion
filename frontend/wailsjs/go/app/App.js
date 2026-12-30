@@ -250,6 +250,10 @@ export function Contacts_EnableWriteAccess(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['Contacts_EnableWriteAccess'](arg1, arg2, arg3, arg4);
 }
 
+export function Contacts_GetCollectTarget() {
+  return window['go']['app']['App']['Contacts_GetCollectTarget']();
+}
+
 export function Contacts_GetContactDetail(arg1) {
   return window['go']['app']['App']['Contacts_GetContactDetail'](arg1);
 }
@@ -288,6 +292,10 @@ export function Contacts_ResizeContactPhoto(arg1) {
 
 export function Contacts_SetAddressbookView(arg1, arg2, arg3) {
   return window['go']['app']['App']['Contacts_SetAddressbookView'](arg1, arg2, arg3);
+}
+
+export function Contacts_SetCollectTarget(arg1) {
+  return window['go']['app']['App']['Contacts_SetCollectTarget'](arg1);
 }
 
 export function Contacts_SyncAllSources() {

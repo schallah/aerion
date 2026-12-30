@@ -918,6 +918,53 @@ func (s *Store) ListRecords(filter RecordFilter) ([]*Record, error) {
 	return records, nil
 }
 
+// ListCollectedSince returns the ids of auto-collected local contacts created
+// after since, oldest first. Times are compared in Go because the driver stores
+// them as text in the local timezone.
+func (s *Store) ListCollectedSince(since time.Time) ([]string, error) {
+	rows, err := s.db.Query(`
+		SELECT id, created_at FROM contact_records
+		WHERE source = 'local' AND kind = 'collected'
+		ORDER BY rowid
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list collected contacts: %w", err)
+	}
+	defer rows.Close()
+
+	var ids []string
+	for rows.Next() {
+		var id string
+		var createdAt sql.NullTime
+		if err := rows.Scan(&id, &createdAt); err != nil {
+			return nil, fmt.Errorf("scan collected contact: %w", err)
+		}
+		if createdAt.Valid && createdAt.Time.After(since) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
+}
+
+// HasSyncedEmail reports whether an address belongs to a contact of an enabled
+// addressbook, i.e. one that autocomplete can find (see searchUnified).
+func (s *Store) HasSyncedEmail(email string) (bool, error) {
+	var found bool
+	err := s.db.QueryRow(`
+		SELECT EXISTS (
+			SELECT 1 FROM contact_emails ce
+			JOIN carddav_record_state crs ON crs.record_id = ce.record_id
+			JOIN contact_source_addressbooks ab ON ab.id = crs.addressbook_id
+			JOIN contact_sources s ON s.id = ab.source_id
+			WHERE ce.email = ? AND s.enabled = 1 AND ab.enabled = 1
+		)
+	`, strings.ToLower(strings.TrimSpace(email))).Scan(&found)
+	if err != nil {
+		return false, fmt.Errorf("look up synced email: %w", err)
+	}
+	return found, nil
+}
+
 // ListCategories returns every category in use, across all sources.
 func (s *Store) ListCategories() ([]string, error) {
 	rows, err := s.db.Query(`SELECT DISTINCT category FROM contact_categories ORDER BY category`)

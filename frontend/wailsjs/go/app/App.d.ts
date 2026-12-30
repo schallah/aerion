@@ -144,6 +144,8 @@ export function Contacts_DeleteLocalContact(arg1:string):Promise<void>;
 
 export function Contacts_EnableWriteAccess(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
 
+export function Contacts_GetCollectTarget():Promise<backend.CollectTarget>;
+
 export function Contacts_GetContactDetail(arg1:string):Promise<v1.Contact>;
 
 export function Contacts_LinkAccountSource(arg1:string,arg2:string,arg3:number):Promise<string>;
@@ -163,6 +165,8 @@ export function Contacts_ListSources():Promise<Array<v1.ContactSource>>;
 export function Contacts_ResizeContactPhoto(arg1:string):Promise<backend.ResizedContactPhoto>;
 
 export function Contacts_SetAddressbookView(arg1:string,arg2:boolean,arg3:boolean):Promise<void>;
+
+export function Contacts_SetCollectTarget(arg1:string):Promise<void>;
 
 export function Contacts_SyncAllSources():Promise<void>;
 

@@ -1,7 +1,8 @@
 <script lang="ts">
   // ContactsSettingsDialog — the Contacts extension's own settings dialog.
   // Holds the extension's OAuth Credentials section (per-extension slots:
-  // google-contacts, microsoft-contacts) and the Write Access section
+  // google-contacts, microsoft-contacts), the target for new recipients
+  // (CollectTargetSection) and the Write Access section
   // (per-OAuth-source enable/disable buttons; OAuth sources route through
   // the WriteAccessAccountPicker flow).
   //
@@ -12,6 +13,7 @@
   import * as Dialog from '$lib/components/ui/dialog'
   import { Button } from '$lib/components/ui/button'
   import OAuthCredsSlotEditor from '$lib/components/kit/OAuthCredsSlotEditor.svelte'
+  import CollectTargetSection from './CollectTargetSection.svelte'
   import WriteAccessAccountPicker from '$lib/components/oauth/WriteAccessAccountPicker.svelte'
   import { contactSourcesStore } from '$extensions/contacts/frontend/stores/contactSources.svelte'
   import { toasts } from '$lib/stores/toast'
@@ -140,6 +142,10 @@
     </Dialog.Header>
 
     <div class="space-y-4 mt-2 max-h-[60vh] overflow-y-auto pr-1">
+      {#if contactSourcesStore.sources.some((s) => s.type === 'carddav')}
+        <CollectTargetSection />
+      {/if}
+
       <section>
         <h3 class="text-sm font-semibold text-foreground mb-2">{$_('contacts.settings.oauthHeading')}</h3>
         <p class="text-xs text-muted-foreground mb-3">

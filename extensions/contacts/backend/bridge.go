@@ -42,6 +42,9 @@ type ContactsBridge struct {
 	initOnce sync.Once
 	initErr  error
 	api      *API
+
+	// collector moves new recipients to the server addressbook the user chose.
+	collector *collector
 }
 
 // ContactsBridgeDeps bundles the host-provided dependencies the bridge needs.
@@ -151,6 +154,8 @@ func (b *ContactsBridge) ensureInit() error {
 		}
 		b.api = NewAPI(contactStore, carddavStore, extStore, b.deps.Core, b.deps.DB.DB)
 		b.api.SetStandaloneSourceTokenGetter(b.deps.GetStandaloneSourceToken)
+		b.collector = newCollector(b.api, b.gateEnabled, b.deps.Emitter)
+		b.collector.start()
 	})
 	return b.initErr
 }
@@ -305,6 +310,34 @@ func (b *ContactsBridge) Contacts_ListAddressbookContacts(addressbookID, group, 
 		return nil, err
 	}
 	return b.api.ListAddressbookContacts(addressbookID, group, query, limit, offset)
+}
+
+// Contacts_GetCollectTarget returns where new recipients are saved. The
+// frontend calls it once at app start, which also starts the collector.
+func (b *ContactsBridge) Contacts_GetCollectTarget() (CollectTarget, error) {
+	if !b.gateEnabled() {
+		return CollectTarget{}, nil
+	}
+	if err := b.ensureInit(); err != nil {
+		return CollectTarget{}, err
+	}
+	return b.collector.target()
+}
+
+// Contacts_SetCollectTarget saves new recipients in a CardDAV addressbook from
+// now on, or only locally again when addressbookID is "".
+func (b *ContactsBridge) Contacts_SetCollectTarget(addressbookID string) error {
+	if !b.gateEnabled() {
+		return errors.New("contacts: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return err
+	}
+	if err := b.api.SetCollectTarget(addressbookID); err != nil {
+		return err
+	}
+	b.collector.wake()
+	return nil
 }
 
 // Contacts_ListSources returns all configured contact sources via the

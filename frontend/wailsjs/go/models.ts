@@ -1028,6 +1028,22 @@ export namespace backend {
 	        this.createdAt = source["createdAt"];
 	    }
 	}
+	export class CollectTarget {
+	    addressbookId: string;
+	    pending: number;
+	    lastError: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CollectTarget(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.addressbookId = source["addressbookId"];
+	        this.pending = source["pending"];
+	        this.lastError = source["lastError"];
+	    }
+	}
 	
 	export class ContactPage {
 	    contacts: v1.Contact[];

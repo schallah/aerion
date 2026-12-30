@@ -232,13 +232,13 @@ func applyOverride(master Event, ov EventOverride) (EventInstance, error) {
 		IsRecurrenceOverride: true,
 	}
 	if v := propText(&ev, ical.PropSummary); v != "" {
-		inst.Summary = v
+		inst.Summary = unescapeICalText(v)
 	}
 	if v := propText(&ev, ical.PropDescription); v != "" {
 		inst.Description = v
 	}
 	if v := propText(&ev, ical.PropLocation); v != "" {
-		inst.Location = v
+		inst.Location = unescapeICalText(v)
 	}
 	return inst, nil
 }

@@ -1,6 +1,8 @@
 package message
 
 import (
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -151,6 +153,63 @@ func TestCreateBatchSameFilename(t *testing.T) {
 	for k, id := range ids {
 		if got[k].ID != id {
 			t.Errorf("%s ID changed: %s → %s", k, id, got[k].ID)
+		}
+	}
+}
+
+// TestCreateBatchConcurrentWriters: records must not get lost while other
+// connections write. CreateBatch reads before it writes, which SQLite refuses
+// without waiting if the transaction did not take the write lock at the start.
+func TestCreateBatchConcurrentWriters(t *testing.T) {
+	const n = 400
+	ids := make([]string, n+1)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("m%d", i)
+	}
+	s := newAttachmentTestStore(t, ids...)
+
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					_, _ = s.db.Exec("UPDATE messages SET is_read = 1 - is_read WHERE id = ?", ids[n])
+				}
+			}
+		}()
+	}
+
+	for _, id := range ids[:n] {
+		if err := s.CreateBatch([]*Attachment{att(id, "a.zip", ""), att(id, "b.zip", "")}); err != nil {
+			t.Errorf("CreateBatch %s: %v", id, err)
+		}
+	}
+	close(stop)
+	wg.Wait()
+
+	for _, id := range ids[:n] {
+		if got := len(byName(t, s, id)); got != 2 {
+			t.Errorf("message %s has %d attachments, want 2", id, got)
+		}
+	}
+}
+
+// TestCreateBatchSkipsDeletedMessage: a message deleted during the fetch must
+// not take the attachments of the rest of the batch down with it.
+func TestCreateBatchSkipsDeletedMessage(t *testing.T) {
+	s := newAttachmentTestStore(t, "m1", "m2")
+	if err := s.CreateBatch([]*Attachment{att("m1", "a.zip", ""), att("gone", "x.zip", ""), att("m2", "b.zip", "")}); err != nil {
+		t.Fatalf("CreateBatch: %v", err)
+	}
+	for _, id := range []string{"m1", "m2"} {
+		if got := len(byName(t, s, id)); got != 1 {
+			t.Errorf("message %s has %d attachments, want 1", id, got)
 		}
 	}
 }

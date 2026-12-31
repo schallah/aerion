@@ -190,7 +190,10 @@ func (s *AttachmentStore) GetInlineByMessage(messageID string) (map[string]strin
 	return result, nil
 }
 
-// CreateBatch creates multiple attachment records in a single transaction
+// CreateBatch creates multiple attachment records in a single transaction.
+// It is all or nothing: on error no record is stored, so the caller must not
+// treat the messages as complete. Attachments of a message that was deleted
+// in the meantime are skipped.
 func (s *AttachmentStore) CreateBatch(attachments []*Attachment) error {
 	if len(attachments) == 0 {
 		return nil
@@ -204,7 +207,8 @@ func (s *AttachmentStore) CreateBatch(attachments []*Attachment) error {
 
 	stmt, err := tx.Prepare(`
 		INSERT INTO attachments (id, message_id, filename, content_type, size, content_id, is_inline, local_path, content)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+		WHERE EXISTS (SELECT 1 FROM messages WHERE id = ?)
 	`)
 	if err != nil {
 		return fmt.Errorf("failed to prepare statement: %w", err)
@@ -222,23 +226,21 @@ func (s *AttachmentStore) CreateBatch(attachments []*Attachment) error {
 		return err
 	}
 
-	log := logging.WithComponent("attachment_store")
 	for _, a := range toInsert {
 		// Only store content for inline attachments to save space
 		var content []byte
 		if a.IsInline && len(a.Content) > 0 {
 			content = a.Content
 		}
-		_, err := stmt.Exec(a.ID, a.MessageID, a.Filename, a.ContentType, a.Size, nullString(a.ContentID), boolToInt(a.IsInline), nullString(a.LocalPath), content)
+		_, err := stmt.Exec(a.ID, a.MessageID, a.Filename, a.ContentType, a.Size, nullString(a.ContentID), boolToInt(a.IsInline), nullString(a.LocalPath), content, a.MessageID)
 		if err != nil {
-			log.Warn().Err(err).Str("filename", a.Filename).Msg("Failed to create attachment in batch")
-			// Continue with other attachments
+			return fmt.Errorf("failed to create attachment %q: %w", a.Filename, err)
 		}
 	}
 
 	for _, id := range stale {
 		if _, err := tx.Exec("DELETE FROM attachments WHERE id = ?", id); err != nil {
-			log.Warn().Err(err).Str("id", id).Msg("Failed to delete stale attachment row")
+			return fmt.Errorf("failed to delete stale attachment: %w", err)
 		}
 	}
 

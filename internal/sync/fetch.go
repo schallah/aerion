@@ -92,18 +92,20 @@ func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID stri
 		return nil, fmt.Errorf("message not found on server")
 	}
 
+	// Store attachments if present, before the body: UpdateBody marks the
+	// message as fetched, after which nothing would add missing attachments.
+	// Same reconciling batch path as the background fetch, so an on-demand
+	// fetch of a message that already has rows (overlapping a background
+	// pass) can't double them (#482).
+	if result.HasAttachments && e.attachmentStore != nil {
+		if err := e.attachmentStore.CreateBatch(result.Attachments); err != nil {
+			return nil, fmt.Errorf("failed to save attachments: %w", err)
+		}
+	}
+
 	// Update message in store
 	if err := e.messageStore.UpdateBody(messageID, result.BodyHTML, result.BodyText, result.Snippet, result.HasAttachments); err != nil {
 		return nil, fmt.Errorf("failed to update message body: %w", err)
-	}
-
-	// Store attachments if present. Same reconciling batch path as the
-	// background fetch, so an on-demand fetch of a message that already has
-	// rows (overlapping a background pass) can't double them (#482).
-	if result.HasAttachments && e.attachmentStore != nil {
-		if err := e.attachmentStore.CreateBatch(result.Attachments); err != nil {
-			e.log.Warn().Err(err).Str("messageID", messageID).Msg("Failed to save attachment metadata")
-		}
 	}
 
 	// Return updated message
@@ -399,6 +401,30 @@ func (e *Engine) markUnresolvedAsFailed(requestedIDs []string, updates []message
 	e.log.Info().Int("count", len(failedIDs)).Msg("Marked message bodies as parse-failed; excluded from future sync")
 }
 
+// saveBodyBatch stores one processed batch. Attachments go first, because
+// updating the bodies marks the messages as fetched. If anything fails, the
+// messages stay unfetched and unflagged, so the next sync tries them again.
+func (e *Engine) saveBodyBatch(requestedIDs []string, updates []message.BodyUpdate, attachments []*message.Attachment, sizes map[string]fetchedSize) error {
+	if len(attachments) > 0 && e.attachmentStore != nil {
+		if err := e.attachmentStore.CreateBatch(attachments); err != nil {
+			return fmt.Errorf("failed to save attachments: %w", err)
+		}
+	}
+	if len(updates) > 0 {
+		if err := e.messageStore.UpdateBodiesBatch(updates); err != nil {
+			return fmt.Errorf("failed to update bodies: %w", err)
+		}
+	}
+
+	// Persist parse failures via messages.body_failed so we never
+	// re-fetch these from IMAP again. A message is "resolved" if its
+	// parsed body is non-empty OR it's encrypted (encrypted bodies are
+	// intentionally empty until decrypted at view time). Everything
+	// else — including IDs the server didn't return — gets flagged.
+	e.markUnresolvedAsFailed(requestedIDs, updates, sizes)
+	return nil
+}
+
 // selectBodyBatch picks the next body-fetch batch from candidates in order,
 // skipping IDs already attempted this run and honouring the count and byte
 // limits (at least bodyBatchMinMessages are taken even when the first one
@@ -602,31 +628,16 @@ func (e *Engine) FetchBodiesInBackground(ctx context.Context, accountID, folderI
 				Int("fetchedCount", result.fetchedCount).
 				Msg("Received result from processing goroutine")
 
-			// Persist parse failures via messages.body_failed so we never
-			// re-fetch these from IMAP again. A message is "resolved" if its
-			// parsed body is non-empty OR it's encrypted (encrypted bodies are
-			// intentionally empty until decrypted at view time). Everything
-			// else — including IDs the server didn't return — gets flagged.
-			e.markUnresolvedAsFailed(result.requestedIDs, result.bodyUpdates, result.sizes)
-
 			// Apply database updates - MUST complete before querying next batch
-			if len(result.bodyUpdates) > 0 {
-				e.log.Debug().Int("count", len(result.bodyUpdates)).Msg("Applying batch DB update")
-				if err := e.messageStore.UpdateBodiesBatch(result.bodyUpdates); err != nil {
-					e.log.Warn().Err(err).Msg("Failed to batch update bodies")
-					failed += result.fetchedCount
-				} else {
-					fetched += result.fetchedCount
-					e.log.Debug().Int("fetched", fetched).Int("total", totalWithoutBody).Msg("DB update successful")
-				}
-			} else {
+			if len(result.bodyUpdates) == 0 {
 				e.log.Warn().Int("fetchedCount", result.fetchedCount).Msg("No body updates in result - bodies may be lost!")
 			}
-			if len(result.attachments) > 0 {
-				if err := e.attachmentStore.CreateBatch(result.attachments); err != nil {
-					e.log.Warn().Err(err).Msg("Failed to batch create attachments")
-					// Attachments failed but bodies were saved, don't count as failed
-				}
+			if err := e.saveBodyBatch(result.requestedIDs, result.bodyUpdates, result.attachments, result.sizes); err != nil {
+				e.log.Warn().Err(err).Msg("Failed to save body batch, will retry next sync")
+				failed += result.fetchedCount
+			} else {
+				fetched += result.fetchedCount
+				e.log.Debug().Int("fetched", fetched).Int("total", totalWithoutBody).Msg("DB update successful")
 			}
 
 			// Emit progress after DB update completes
@@ -853,22 +864,11 @@ func (e *Engine) FetchBodiesInBackground(ctx context.Context, accountID, folderI
 	if pendingResultChan != nil {
 		result := <-pendingResultChan
 
-		// Persist parse failures for the final batch via the same path as
-		// every other batch — see markUnresolvedAsFailed.
-		e.markUnresolvedAsFailed(result.requestedIDs, result.bodyUpdates, result.sizes)
-
-		if len(result.bodyUpdates) > 0 {
-			if err := e.messageStore.UpdateBodiesBatch(result.bodyUpdates); err != nil {
-				e.log.Warn().Err(err).Msg("Failed to batch update bodies (final)")
-				failed += result.fetchedCount
-			} else {
-				fetched += result.fetchedCount
-			}
-		}
-		if len(result.attachments) > 0 {
-			if err := e.attachmentStore.CreateBatch(result.attachments); err != nil {
-				e.log.Warn().Err(err).Msg("Failed to batch create attachments (final)")
-			}
+		if err := e.saveBodyBatch(result.requestedIDs, result.bodyUpdates, result.attachments, result.sizes); err != nil {
+			e.log.Warn().Err(err).Msg("Failed to save body batch (final), will retry next sync")
+			failed += result.fetchedCount
+		} else {
+			fetched += result.fetchedCount
 		}
 
 		e.emitProgress(accountID, folderID, fetched, totalWithoutBody, "bodies")

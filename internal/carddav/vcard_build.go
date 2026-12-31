@@ -195,7 +195,20 @@ func BuildVCard(rec *contact.Record, originalRaw string) ([]byte, error) {
 	if err := vcard.NewEncoder(&buf).Encode(card); err != nil {
 		return nil, fmt.Errorf("BuildVCard: encode: %w", err)
 	}
-	return buf.Bytes(), nil
+	return unescapeCategoryCommas(buf.Bytes()), nil
+}
+
+// unescapeCategoryCommas restores the separators of the CATEGORIES list. The
+// encoder escapes every comma in a value, which turns the list into a single
+// category for other clients. A category itself never contains a comma here.
+func unescapeCategoryCommas(card []byte) []byte {
+	lines := bytes.SplitAfter(card, []byte("\r\n"))
+	for i, line := range lines {
+		if bytes.HasPrefix(line, []byte(vcard.FieldCategories+":")) {
+			lines[i] = bytes.ReplaceAll(line, []byte(`\,`), []byte(","))
+		}
+	}
+	return bytes.Join(lines, nil)
 }
 
 // startingCard returns the parsed original or a fresh empty Card.

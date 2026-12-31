@@ -281,3 +281,23 @@ func TestBuildVCard_RemovesPhoto(t *testing.T) {
 func carddavAddressObject(card vcard.Card, path, etag string) carddav.AddressObject {
 	return carddav.AddressObject{Path: path, ETag: etag, Card: card}
 }
+
+// Other clients split CATEGORIES at unescaped commas only, so check the raw text.
+func TestBuildVCard_CategoriesAreAList(t *testing.T) {
+	// An earlier version wrote escaped separators; saving repairs them.
+	original := "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:u1\r\nFN:Ann\r\nCATEGORIES:Family\\,Doctors\r\nEND:VCARD\r\n"
+	rec := &contact.Record{
+		ID: "u1", Fn: "Ann", Note: "CATEGORIES:a, b",
+		Categories: []string{"Family", "Doctors", "Choir"},
+	}
+	out, err := BuildVCard(rec, original)
+	if err != nil {
+		t.Fatalf("BuildVCard: %v", err)
+	}
+	if !strings.Contains(string(out), "\r\nCATEGORIES:Family,Doctors,Choir\r\n") {
+		t.Errorf("categories are not a plain list:\n%s", out)
+	}
+	if !strings.Contains(string(out), `NOTE:CATEGORIES:a\, b`) {
+		t.Errorf("commas in other fields must stay escaped:\n%s", out)
+	}
+}

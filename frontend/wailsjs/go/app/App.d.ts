@@ -222,6 +222,10 @@ export function GetAccounts():Promise<Array<account.Account>>;
 
 export function GetAllAccountIdentities():Promise<Array<app.AccountIdentityGroup>>;
 
+export function GetAgentAccess():Promise<string>;
+
+export function GetAgentCommand():Promise<string>;
+
 export function GetAlwaysLoadImages():Promise<boolean>;
 
 export function GetAlwaysShowMessageCheckbox():Promise<boolean>;
@@ -585,6 +589,8 @@ export function SetAccentUnreadStyle(arg1:string):Promise<void>;
 export function SetAccountEnabled(arg1:string,arg2:boolean):Promise<void>;
 
 export function SetAddressbookEnabled(arg1:string,arg2:boolean):Promise<void>;
+
+export function SetAgentAccess(arg1:string):Promise<void>;
 
 export function SetAlwaysLoadImages(arg1:boolean):Promise<void>;
 

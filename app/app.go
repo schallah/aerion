@@ -31,6 +31,7 @@ import (
 	"github.com/hkdb/aerion/internal/ipc"
 	"github.com/hkdb/aerion/internal/kit/davutil"
 	"github.com/hkdb/aerion/internal/logging"
+	"github.com/hkdb/aerion/internal/mcp"
 	"github.com/hkdb/aerion/internal/message"
 	"github.com/hkdb/aerion/internal/notification"
 	"github.com/hkdb/aerion/internal/oauth2"
@@ -280,6 +281,11 @@ type App struct {
 	// IPC for multi-window support (composer windows)
 	ipcServer   ipc.Server
 	ipcTokenMgr *ipc.TokenManager
+
+	// Tool calls from AI agents (`aerion --mcp`); nil while access is off
+	agentServer   *mcp.Server
+	agentServerMu goSync.Mutex
+	agentDraftMu  goSync.Mutex // one agent draft is saved at a time
 
 	// OAuth2 manager
 	oauth2Manager *oauth2.Manager
@@ -780,6 +786,7 @@ func (a *App) Startup(ctx context.Context) {
 
 	// Initialize IPC for multi-window support
 	a.initIPC(ctx)
+	_ = a.applyAgentAccess() // logs its own errors; mail works without it
 
 	// Watch user theme files after IPC exists so changes reach composers too
 	a.initCustomThemesWatcher(ctx)
@@ -1052,6 +1059,9 @@ func (a *App) Shutdown(ctx context.Context) {
 		_ = a.ipcServer.Stop()
 		log.Info().Msg("IPC server stopped")
 	}
+
+	// Stop taking tool calls from AI agents
+	a.stopAgentServer()
 
 	// Stop email sync scheduler
 	if a.syncScheduler != nil {

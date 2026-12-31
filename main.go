@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"flag"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"github.com/hkdb/aerion/app"
 	"github.com/hkdb/aerion/internal/appstate"
 	"github.com/hkdb/aerion/internal/logging"
+	"github.com/hkdb/aerion/internal/mcp"
 	"github.com/hkdb/aerion/internal/platform"
 	"github.com/hkdb/aerion/internal/settings"
 	"github.com/rs/zerolog"
@@ -38,6 +40,7 @@ var (
 	draftID     = flag.String("draft-id", "", "Draft ID to resume editing")
 	mailtoFlag  = flag.String("mailto", "", "Mailto URL to open in composer (detached mode)")
 	dbusNotify  = flag.Bool("dbus-notify", false, "Use direct D-Bus notifications instead of portal (Linux only)")
+	mcpMode     = flag.Bool("mcp", false, "Connect an AI agent to the running Aerion (MCP server on stdin/stdout)")
 	versionFlag = flag.Bool("version", false, "Show version and exit")
 )
 
@@ -76,8 +79,19 @@ func resolveLogConfig() logging.Config {
 }
 
 func main() {
-	platform.MonitorGBMErrors()
 	flag.Parse()
+
+	// Before anything that touches the UI or could print: stdout belongs to
+	// the protocol, and this process never opens a window.
+	if *mcpMode {
+		if err := mcp.Serve(context.Background(), os.Stdin, os.Stdout, app.Version, mcp.Call); err != nil {
+			fmt.Fprintf(os.Stderr, "aerion: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	platform.MonitorGBMErrors()
 
 	if *versionFlag {
 		fmt.Println(app.Version)

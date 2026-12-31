@@ -406,6 +406,14 @@ export function GetAllAccountIdentities() {
   return window['go']['app']['App']['GetAllAccountIdentities']();
 }
 
+export function GetAgentAccess() {
+  return window['go']['app']['App']['GetAgentAccess']();
+}
+
+export function GetAgentCommand() {
+  return window['go']['app']['App']['GetAgentCommand']();
+}
+
 export function GetAlwaysLoadImages() {
   return window['go']['app']['App']['GetAlwaysLoadImages']();
 }
@@ -1132,6 +1140,10 @@ export function SetAccountEnabled(arg1, arg2) {
 
 export function SetAddressbookEnabled(arg1, arg2) {
   return window['go']['app']['App']['SetAddressbookEnabled'](arg1, arg2);
+}
+
+export function SetAgentAccess(arg1) {
+  return window['go']['app']['App']['SetAgentAccess'](arg1);
 }
 
 export function SetAlwaysLoadImages(arg1) {

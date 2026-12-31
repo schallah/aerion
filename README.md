@@ -77,6 +77,7 @@ Although Linux is a first-class citizen here, it also works on:
     - Contacts (ALPHA) - Disabled by Default
 - Custom oAuth2 support for generic IMAP, SMTP, CarDAV, and CalDAV (Tested w/ [Stalwart](https://stalw.art))
 - [Keyboard Shortcuts](docs/KEYBOARD_SHORTCUTS.md)
+- [AI agent access](docs/AI_AGENTS.md) through MCP - search, read and prepare drafts, never send - Disabled by Default
 - Command Launcher - One box (Ctrl+Shift+P) to jump to accounts and folders, open Settings, and search every folder of every account
 
 

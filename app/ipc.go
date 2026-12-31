@@ -150,7 +150,7 @@ func (a *App) handleComposerDraftSaved(payload ipc.DraftSavedPayload) {
 			return
 		}
 
-		if err := a.SyncFolder(payload.AccountID, draftsFolder.ID); err != nil {
+		if err := a.syncDraftsFolder(payload.AccountID, draftsFolder.ID); err != nil {
 			log.Warn().Err(err).Str("folderID", draftsFolder.ID).Msg("Failed to sync Drafts folder")
 			return
 		}
@@ -184,7 +184,7 @@ func (a *App) handleComposerDraftDeleted(payload ipc.DraftDeletedPayload) {
 	// Sync the Drafts folder in background to reconcile with IMAP
 	go func() {
 		defer recoverPanic("app.ipc", "sync drafts folder")
-		if err := a.SyncFolder(payload.AccountID, draftsFolder.ID); err != nil {
+		if err := a.syncDraftsFolder(payload.AccountID, draftsFolder.ID); err != nil {
 			log.Warn().Err(err).Str("folderID", draftsFolder.ID).Msg("Failed to sync Drafts folder after deletion")
 			return
 		}

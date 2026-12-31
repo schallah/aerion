@@ -721,7 +721,7 @@ func (a *App) syncDraftToIMAP(ctx context.Context, localDraft *draft.Draft, msg 
 		log.Debug().Str("draftID", localDraft.ID).Msg("Draft sync cancelled, skipping folder sync")
 		return
 	}
-	if err := a.SyncFolder(localDraft.AccountID, draftsFolder.ID); err != nil {
+	if err := a.syncDraftsFolder(localDraft.AccountID, draftsFolder.ID); err != nil {
 		log.Warn().Err(err).Str("folderID", draftsFolder.ID).Msg("Failed to sync Drafts folder after draft save")
 		return
 	}
@@ -818,7 +818,7 @@ func (a *App) DeleteDraft(draftID string) error {
 		folderID := draftsFolder.ID
 		go func() {
 			defer recoverPanic("app.draft", "sync drafts folder after delete")
-			if err := a.SyncFolder(accountID, folderID); err != nil {
+			if err := a.syncDraftsFolder(accountID, folderID); err != nil {
 				log.Warn().Err(err).Str("folderID", folderID).Msg("Failed to sync Drafts folder after draft delete")
 			}
 		}()

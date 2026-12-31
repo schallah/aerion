@@ -146,9 +146,9 @@ func buildEvent(ev *ical.Event, rawICS string) (Event, error) {
 
 	return Event{
 		UID:          uid,
-		Summary:      propText(ev, ical.PropSummary),
+		Summary:      unescapeICalText(propText(ev, ical.PropSummary)),
 		Description:  propText(ev, ical.PropDescription),
-		Location:     propText(ev, ical.PropLocation),
+		Location:     unescapeICalText(propText(ev, ical.PropLocation)),
 		DTStartUnix:  dtstart.Unix(),
 		DTEndUnix:    dtend.Unix(),
 		IsAllDay:     isAllDay,
@@ -230,6 +230,7 @@ func propTextDecoded(ev *ical.Event, name string) string {
 // \n and \N → newline; \\ \, \; → literal backslash/comma/semicolon. Applied
 // when a stored body is rendered, so DESCRIPTIONs that were persisted raw
 // (any provider) display with real line breaks instead of literal "\n".
+// SUMMARY and LOCATION are decoded once, when the object is parsed.
 //
 // Deliberately NOT go-ical's Prop.Text(): that splits on unescaped commas and
 // returns only the first segment (silently truncating a body) and errors on

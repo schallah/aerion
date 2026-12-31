@@ -1,6 +1,7 @@
 <script lang="ts">
   // CalendarSidebar — left sidebar listing sources + their calendars.
-  // Issue #118 pattern: one section per source, per-calendar rows with
+  // Issue #118 pattern: one section per source (.ics subscriptions
+  // share one), per-calendar rows with
   // checkbox + color swatch + truncated name. Bottom strip (anchored via
   // SidebarFrame's footer slot): last-sync indicator + settings cog.
   //
@@ -29,11 +30,21 @@
 
   // Sections derived from the sources store. Empty when no sources are
   // configured yet — the bottom-strip "Add CalDAV" button is the entry point.
+  // An .ics subscription is a source with exactly one calendar of the same
+  // name, so all subscriptions share one section at the end.
   const sections = $derived.by(() => {
-    const out: { source: backend.Source; calendars: backend.Calendar[] }[] = []
+    const out: { id: string; title: string; calendars: backend.Calendar[] }[] = []
+    const subscribed: backend.Calendar[] = []
     for (const src of calendarSources.sources) {
       const cals = calendarSources.calendarsBySource[src.id] || []
-      out.push({ source: src, calendars: cals })
+      if (src.type === 'ics') {
+        subscribed.push(...cals)
+        continue
+      }
+      out.push({ id: src.id, title: src.name, calendars: cals })
+    }
+    if (subscribed.length > 0) {
+      out.push({ id: 'ics', title: $_('calendar.sidebar.subscriptions'), calendars: subscribed })
     }
     return out
   })
@@ -103,10 +114,10 @@
         </p>
       {/if}
 
-      {#each sections as section (section.source.id)}
+      {#each sections as section (section.id)}
         <div class="mb-3">
           <div class="px-4 mb-1 text-[11px] uppercase tracking-wider text-muted-foreground truncate">
-            {section.source.name}
+            {section.title}
           </div>
           {#each section.calendars as cal (cal.id)}
             <div

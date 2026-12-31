@@ -3,6 +3,7 @@ package backend
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 const sampleNonRecurringICS = `BEGIN:VCALENDAR
@@ -137,5 +138,51 @@ func TestUnescapeICalText(t *testing.T) {
 				t.Errorf("unescapeICalText(%q) = %q, want %q", tc.in, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestParseCalendarObject_DecodesSummaryAndLocation(t *testing.T) {
+	raw := strings.ReplaceAll(`BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//test//EN
+BEGIN:VEVENT
+UID:esc-1
+DTSTAMP:20260101T000000Z
+DTSTART:20260105T090000Z
+DTEND:20260105T100000Z
+RRULE:FREQ=DAILY;COUNT=2
+SUMMARY:Classes 1a\, 1b\; all
+LOCATION:Hall\, room 2
+END:VEVENT
+BEGIN:VEVENT
+UID:esc-1
+DTSTAMP:20260101T000000Z
+RECURRENCE-ID:20260106T090000Z
+DTSTART:20260106T110000Z
+DTEND:20260106T120000Z
+SUMMARY:Classes 2a\, 2b
+LOCATION:Yard\, north
+END:VEVENT
+END:VCALENDAR
+`, "\n", "\r\n")
+
+	parsed, err := ParseCalendarObject(raw)
+	if err != nil {
+		t.Fatalf("ParseCalendarObject: %v", err)
+	}
+	if parsed.Master.Summary != "Classes 1a, 1b; all" || parsed.Master.Location != "Hall, room 2" {
+		t.Errorf("master = %q / %q", parsed.Master.Summary, parsed.Master.Location)
+	}
+
+	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	instances, err := ExpandInRange(parsed.Master, parsed.Overrides, from, from.AddDate(0, 1, 0))
+	if err != nil {
+		t.Fatalf("ExpandInRange: %v", err)
+	}
+	if len(instances) != 2 {
+		t.Fatalf("got %d instances, want 2", len(instances))
+	}
+	if last := instances[1]; last.Summary != "Classes 2a, 2b" || last.Location != "Yard, north" {
+		t.Errorf("override = %q / %q", last.Summary, last.Location)
 	}
 }

@@ -98,6 +98,9 @@ func (a *API) UpdateMyAttendeeStatus(eventID string, selfEmails []string, partSt
 	if src == nil {
 		return fmt.Errorf("source %s not found", cal.SourceID)
 	}
+	if src.Type == SourceTypeICS {
+		return ErrNotWritable // subscriptions are read-only; nobody to answer to
+	}
 
 	// Push to the provider FIRST so any conflict (412 / etag mismatch) is
 	// visible before we mutate the local copy. The push helper returns

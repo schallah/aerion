@@ -509,7 +509,7 @@
             organizer={event.organizer ?? null}
             selfEmails={selfEmails}
           />
-          {#if selfAttendee}
+          {#if selfAttendee && !calendarSources.isSubscription(event.calendarId)}
             <div class="mt-3">
               <div class="text-xs uppercase tracking-wide text-muted-foreground mb-1.5">
                 {$_('calendar.attendees.yourResponse')}

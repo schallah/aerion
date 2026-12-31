@@ -16,6 +16,8 @@
   import AddLocalCalendarDialog from './AddLocalCalendarDialog.svelte'
   import AddGoogleCalendarDialog from './AddGoogleCalendarDialog.svelte'
   import AddMicrosoftCalendarDialog from './AddMicrosoftCalendarDialog.svelte'
+  import SubscriptionUrl from './SubscriptionUrl.svelte'
+  import AddICSSourceDialog from './AddICSSourceDialog.svelte'
   import Icon from '@iconify/svelte'
   import { toasts } from '$lib/stores/toast'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
@@ -43,6 +45,7 @@
   let showAddLocalCalendar = $state(false)
   let showAddGoogle = $state(false)
   let showAddMicrosoft = $state(false)
+  let showAddICS = $state(false)
   let deleteCalendarTarget = $state<{ id: string; displayName: string } | null>(null)
   let deletingCalendar = $state(false)
 
@@ -456,7 +459,7 @@
         {/if}
       </section>
 
-      <!-- Sources section — CalDAV + Google + Microsoft sources. Local
+      <!-- Sources section — CalDAV, Google, Microsoft + ICS sources. Local
            calendars live in their own section above. -->
       <section class="border border-border rounded-md">
         <button
@@ -592,6 +595,9 @@
             <div class="text-xs text-muted-foreground">
               {calendarCountLabel(src)} · {lastSyncLabel(src)}
             </div>
+            {#if src.type === 'ics'}
+              <SubscriptionUrl source={src} />
+            {/if}
             {#if src.lastError}
               <div class="flex items-start gap-1 text-xs text-destructive min-w-0" title={src.lastError}>
                 <Icon icon="mdi:alert-circle" class="w-3 h-3 shrink-0 mt-0.5" />
@@ -690,6 +696,14 @@
           >
             <Icon icon="mdi:microsoft-outlook" class="w-4 h-4 mr-1" />
             {$_('calendar.settings.addOutlook')}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onclick={() => { showAddICS = true }}
+          >
+            <Icon icon="mdi:rss" class="w-4 h-4 mr-1" />
+            {$_('calendar.settings.addICS')}
           </Button>
         </div>
         </div>
@@ -884,6 +898,8 @@
 <AddGoogleCalendarDialog bind:open={showAddGoogle} onClose={() => { void calendarSources.load() }} />
 
 <AddMicrosoftCalendarDialog bind:open={showAddMicrosoft} onClose={() => { void calendarSources.load() }} />
+
+<AddICSSourceDialog bind:open={showAddICS} />
 
 <ConfirmDialog
   open={deleteTarget !== null}

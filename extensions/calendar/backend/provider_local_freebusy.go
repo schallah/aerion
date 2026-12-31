@@ -45,6 +45,11 @@ func (a *API) queryLocalFreeBusy(_ context.Context, selfEmails []string, fromUni
 	}
 	var calendarIDs []string
 	for _, src := range sources {
+		// A subscribed feed (school terms, public holidays, a club's
+		// fixtures) is not the user's own schedule.
+		if src.Type == SourceTypeICS {
+			continue
+		}
 		cals, err := a.store.ListCalendars(src.ID)
 		if err != nil {
 			continue

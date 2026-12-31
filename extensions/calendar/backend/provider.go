@@ -194,6 +194,7 @@ var (
 //   - localProvider: nothing.
 //   - caldavProvider: secrets (CalDAV password) + store + events; also auth, used
 //     only when a source links a custom-OAuth account (Bearer instead of Basic).
+//   - icsProvider: secrets (the feed URL) + store.
 //   - googleProvider, microsoftProvider: auth (OAuth-vended *http.Client) +
 //     store. Calendar's per-extension OAuth slots are "google-calendar" and
 //     "microsoft-calendar"; the broker routes scope→slot via Auth.HTTPClient.
@@ -217,6 +218,8 @@ func ProviderForSource(src Source, deps ProviderDeps) Provider {
 		return googleProvider{store: deps.Store, auth: deps.Auth}
 	case SourceTypeMicrosoft:
 		return microsoftProvider{store: deps.Store, auth: deps.Auth, log: deps.Log}
+	case SourceTypeICS:
+		return icsProvider{store: deps.Store, secrets: deps.Secrets, log: deps.Log}
 	}
 	return localProvider{}
 }

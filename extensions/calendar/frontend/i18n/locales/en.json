@@ -37,6 +37,7 @@
       "errorName": "Source name is required."
     },
     "sidebar": {
+      "subscriptions": "Subscribed calendars",
       "title": "Calendars",
       "addSource": "Add CalDAV source",
       "settings": "Calendar settings",
@@ -214,6 +215,7 @@
       "addGoogleToastSuccess": "Google calendars added — syncing now.",
       "addGoogleToastError": "Failed to add Google calendar: {message}",
       "addOutlook": "Add Outlook Calendar",
+      "addICS": "Subscribe to ICS calendar",
       "addOutlookTitle": "Add Outlook Calendar",
       "addOutlookDescription": "Subscribe to your Outlook / Microsoft 365 calendars using an existing Outlook account.",
       "addOutlookAccountLabel": "Outlook account",
@@ -260,6 +262,21 @@
       "colorAuto": "auto",
       "errorNameRequired": "Calendar name is required.",
       "toastCreated": "Local calendar \"{name}\" created"
+    },
+    "icsSubscription": {
+      "title": "Subscribe to ICS calendar",
+      "description": "Shows the events of a calendar published on the web. Read-only and updated regularly.",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g. School holidays",
+      "urlLabel": "Calendar URL",
+      "urlHelp": "Address of the .ics file. webcal:// links work too. The address may contain a secret key and is stored like a password.",
+      "plainHttpWarning": "This address uses plain http. The calendar and its address are transferred unencrypted.",
+      "colorLabel": "Color",
+      "colorAuto": "auto",
+      "submit": "Subscribe",
+      "errorNameRequired": "Calendar name is required.",
+      "errorUrlRequired": "Calendar URL is required.",
+      "toastCreated": "Subscribed to \"{name}\""
     },
     "attendees": {
       "label": "Attendees",
@@ -371,7 +388,8 @@
       "local": "Local",
       "caldav": "CalDAV",
       "google": "Google",
-      "microsoft": "Microsoft"
+      "microsoft": "Microsoft",
+      "ics": "ICS subscription (URL)"
     }
   }
 }

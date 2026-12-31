@@ -37,6 +37,7 @@
       "errorName": "Der Name der Quelle ist erforderlich."
     },
     "sidebar": {
+      "subscriptions": "Abonnierte Kalender",
       "title": "Kalender",
       "addSource": "CalDAV-Quelle hinzufügen",
       "settings": "Kalender-Einstellungen",
@@ -214,6 +215,7 @@
       "addGoogleToastSuccess": "Google-Kalender hinzugefügt — Synchronisierung läuft.",
       "addGoogleToastError": "Google-Kalender konnte nicht hinzugefügt werden: {message}",
       "addOutlook": "Outlook-Kalender hinzufügen",
+      "addICS": "ICS-Kalender abonnieren",
       "addOutlookTitle": "Outlook-Kalender hinzufügen",
       "addOutlookDescription": "Abonniere deine Outlook- / Microsoft 365-Kalender über ein bestehendes Outlook-Konto.",
       "addOutlookAccountLabel": "Outlook-Konto",
@@ -260,6 +262,21 @@
       "colorAuto": "Automatisch",
       "errorNameRequired": "Der Kalendername ist erforderlich.",
       "toastCreated": "Lokaler Kalender „{name}“ wurde erstellt"
+    },
+    "icsSubscription": {
+      "title": "ICS-Kalender abonnieren",
+      "description": "Zeigt die Termine eines im Internet veröffentlichten Kalenders. Schreibgeschützt und regelmäßig aktualisiert.",
+      "nameLabel": "Name",
+      "namePlaceholder": "z. B. Schulferien",
+      "urlLabel": "Kalender-URL",
+      "urlHelp": "Adresse der .ics-Datei. Auch webcal://-Links funktionieren. Die Adresse kann einen geheimen Schlüssel enthalten und wird wie ein Passwort gespeichert.",
+      "plainHttpWarning": "Diese Adresse verwendet unverschlüsseltes http. Der Kalender und seine Adresse werden unverschlüsselt übertragen.",
+      "colorLabel": "Farbe",
+      "colorAuto": "Automatisch",
+      "submit": "Abonnieren",
+      "errorNameRequired": "Der Kalendername ist erforderlich.",
+      "errorUrlRequired": "Die Kalender-URL ist erforderlich.",
+      "toastCreated": "„{name}“ wurde abonniert"
     },
     "attendees": {
       "label": "Teilnehmer",
@@ -371,7 +388,8 @@
       "local": "Lokal",
       "caldav": "CalDAV",
       "google": "Google",
-      "microsoft": "Microsoft"
+      "microsoft": "Microsoft",
+      "ics": "ICS-Abo (URL)"
     }
   }
 }

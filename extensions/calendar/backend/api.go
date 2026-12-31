@@ -389,7 +389,18 @@ func (a *API) RenameSource(sourceID, name string) error {
 	if len(trimmed) > 200 {
 		return errors.New("calendar: name too long (max 200 characters)")
 	}
-	return a.store.UpdateSourceName(sourceID, trimmed)
+	src, err := a.store.GetSource(sourceID)
+	if err != nil {
+		return fmt.Errorf("look up source: %w", err)
+	}
+	if err := a.store.UpdateSourceName(sourceID, trimmed); err != nil {
+		return err
+	}
+	if src.Type != SourceTypeICS {
+		return nil
+	}
+	// A subscription and its only calendar share one user-chosen name.
+	return a.store.RenameCalendarsOfSource(sourceID, trimmed)
 }
 
 // SetSyncInterval validates the minutes value, then writes it to the

@@ -342,6 +342,10 @@ extensions/calendar/
     ├── api.go             // extension-local API (source CRUD, sync interval validation)
     ├── store.go           // per-extension SQLite + migrations v1–v4
     ├── caldav.go          // emersion/go-webdav/caldav wrapper + handwritten backfills
+    ├── api_ics.go         // AddICSSource: check + persist a read-only .ics subscription
+    ├── ics_fetch.go       // feed download (conditional GET, size/redirect limits, URL-free errors)
+    ├── ics_feed.go        // splits a feed into one VCALENDAR per UID + content hash
+    ├── provider_ics.go    // icsProvider: diff feed vs. stored events; no write surface
     ├── sync.go            // per-source poll scheduler, CTag-based incremental sync
     ├── ical_convert.go    // VEVENT ↔ internal Event (emersion/go-ical)
     ├── rrule_expand.go    // Component.RecurrenceSet → rrule.Set.Between() expansion
@@ -1276,6 +1280,13 @@ Currently bound by the Contacts extension's bridge (all gate on `extension_conta
 | `App.Contacts_ListSources() ([]v1.ContactSource, error)` | All configured contact sources. Routes through `coreapi.Contacts.ListSources` (host-owned, not bridge-API). |
 | `App.Contacts_LinkAccountSource(accountID, name string, syncInterval int) (string, error)` | Creates a contact source backed by an existing OAuth account. Routes through `coreapi.Contacts.LinkAccountSource`. Used by `AccountContactsHookPanel`. |
 | `App.Contacts_EnableWriteAccess(sourceID, authContextKind, authContextIdentifier, expectedEmail string) error` | Single entry point for granting write access on a Google or Microsoft contacts source. The frontend `WriteAccessAccountPicker` calls this after the user picks an existing auth identity (mail account or standalone contacts source). Backend derives `clientConfigID` and write-scope from the source's provider, then dispatches into `coreapi.Auth.StartIncrementalConsent` with either `AccountID` (for `"mail"` contexts) or `SourceID` (for `"standalone-contacts"` contexts) populated. `expectedEmail` is enforced post-callback — if the granted identity's email doesn't match, the tokens are discarded and the call returns an error. Flips the source's writable flag on success. Cancellable mid-flow via `App.CancelOAuthFlow`. |
+
+Bound by the Calendar extension's bridge (gated on `extension_calendar_enabled`; the full `Calendar_*` list is in [`bridge.go`](../extensions/calendar/backend/bridge.go)):
+
+| Method | Purpose |
+|---|---|
+| `App.Calendar_AddICSSource(name, url, color string) (string, error)` | Subscribes to a published `.ics` feed (`https`, `http` or `webcal` URL) as a read-only source with one calendar. Downloads and checks the feed first; on error nothing is created. The full URL is kept in `Storage.Secrets` because it may contain an access token. Errors never contain it. |
+| `App.Calendar_GetICSSourceURL(sourceID string) (string, error)` | Full address of an `.ics` subscription, read from `Storage.Secrets` for the settings dialog. A password inside the URL is masked. The source DTO only carries the host. |
 
 ### Frontend logger
 

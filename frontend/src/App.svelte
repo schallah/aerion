@@ -28,7 +28,7 @@
   import { loadSettings, getThemeMode, getShowTitleBar, getNativeTitleBar, getComposerMode, getMailtoMode } from '$lib/stores/settings.svelte'
   import { loadImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
   import { initTheme, applyThemeFromMode, handleSystemThemeEvent, handleMediaQueryChange } from '$lib/stores/theme.svelte'
-  import { isLauncherOpen, toggleLauncher } from '$lib/stores/launcher.svelte'
+  import { isLauncherOpen, openLauncher, toggleLauncher } from '$lib/stores/launcher.svelte'
   import CommandLauncher from './lib/components/launcher/CommandLauncher.svelte'
   import { loadUIState, saveUIState, paneConstraints, getActiveExtension, setActiveExtension } from '$lib/stores/uiState.svelte'
   import { setPendingDeepLink } from '$lib/stores/extensionDeepLink.svelte'
@@ -1625,6 +1625,7 @@
         onFolderSelect={handleFolderSelect}
         onUnifiedFolderSelect={handleUnifiedFolderSelect}
         onCompose={handleCompose}
+        onSearch={() => { hideSidebar(); openLauncher() }}
         onUnifiedInboxSelect={handleUnifiedInboxSelect}
         onMessagesMoved={() => messageListRef?.handleActionComplete(false)}
         selectedAccountId={selectedAccountId}

@@ -30,7 +30,7 @@ func talk(t *testing.T, call Caller, lines ...string) map[string]map[string]any 
 	return answers
 }
 
-func noCall(context.Context, string, json.RawMessage) (json.RawMessage, error) {
+func noCall(context.Context, string, json.RawMessage) ([]Content, error) {
 	return nil, errors.New("must not be called")
 }
 
@@ -77,11 +77,11 @@ func TestProtocolErrors(t *testing.T) {
 }
 
 func TestToolCall(t *testing.T) {
-	call := func(_ context.Context, tool string, arguments json.RawMessage) (json.RawMessage, error) {
+	call := func(_ context.Context, tool string, arguments json.RawMessage) ([]Content, error) {
 		if tool == ToolGetMessage {
 			return nil, errors.New("unknown message ID")
 		}
-		return json.RawMessage(`{"got":` + string(arguments) + `}`), nil
+		return []Content{TextContent(`{"got":` + string(arguments) + `}`)}, nil
 	}
 	answers := talk(t, call,
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_folders","arguments":{"account_id":"a"}}}`,
@@ -97,6 +97,19 @@ func TestToolCall(t *testing.T) {
 	}
 	if text, isError := content("2"); text != "unknown message ID" || !isError {
 		t.Errorf("a failed call must be a tool error the agent can read: %q, isError %v", text, isError)
+	}
+}
+
+// The shapes are fixed by the MCP specification.
+func TestContentJSON(t *testing.T) {
+	for want, block := range map[string]Content{
+		`{"type":"text","text":"a"}`:                                                                     TextContent("a"),
+		`{"type":"image","data":"AQI=","mimeType":"image/png"}`:                                          ImageContent("image/png", []byte{1, 2}),
+		`{"type":"resource","resource":{"uri":"aerion://x","mimeType":"application/pdf","blob":"AQI="}}`: FileContent("aerion://x", "application/pdf", []byte{1, 2}),
+	} {
+		if got, err := encode(block); err != nil || string(got) != want {
+			t.Errorf("got %s, %v, want %s", got, err, want)
+		}
 	}
 }
 

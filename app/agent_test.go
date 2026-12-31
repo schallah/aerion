@@ -291,3 +291,63 @@ func TestAgentFindDraft(t *testing.T) {
 		t.Errorf("by row: %+v, %v", serverCopy, err)
 	}
 }
+
+func TestAgentAttachmentRefusals(t *testing.T) {
+	a := newAgentApp(t, settings.AgentAccessDrafts)
+	seedAgentMessage(t, a, message.Message{ID: "secret", FolderID: "f-inbox", UID: 1, PGPEncrypted: true, HasAttachments: true})
+	if _, err := agentCall(a, mcp.ToolGetAttachment, `{"message_id":"secret","filename":"a.pdf"}`); err == nil || !strings.Contains(err.Error(), "encrypted") {
+		t.Errorf("encrypted message: error = %v", err)
+	}
+
+	attachments := []*message.Attachment{
+		{ID: "1", Filename: "invoice.pdf.exe", Size: 10},
+		{ID: "2", Filename: "film.mp4", Size: agentMaxAttachment + 1},
+		{ID: "3", Filename: "scan.pdf", Size: 10},
+		{ID: "4", Filename: "scan.pdf", Size: 20},
+	}
+	for filename, want := range map[string]string{
+		"invoice.pdf.exe": "run programs",
+		"film.mp4":        "larger than 20 MB",
+		"other.pdf":       "no attachment",
+		"":                "no attachment",
+	} {
+		if _, _, err := findAgentAttachment(attachments, filename); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: error = %v, want %q", filename, err, want)
+		}
+	}
+	if att, count, err := findAgentAttachment(attachments, "scan.pdf"); err != nil || att.ID != "3" || count != 2 {
+		t.Errorf("scan.pdf = %+v, %d, %v", att, count, err)
+	}
+}
+
+func TestAgentAttachmentResult(t *testing.T) {
+	png := "\x89PNG\r\n\x1a\n rest"
+	cases := []struct {
+		name, declared, content string
+		mimeType, block, text   string
+	}{
+		{"scan.dat", "application/octet-stream", "%PDF-1.7 x", "application/pdf", "resource", ""},
+		{"photo.jpg", "image/jpeg", png, "image/png", "image", ""},
+		{"list.csv", "text/csv; charset=x", "Titel;St\xfcck\r\nA;2", "text/csv", "text", "Titel;Stück\nA;2"},
+		{"utf8.txt", "text/plain", "\xef\xbb\xbfgrün", "text/plain", "text", "grün"},
+		{"utf16.txt", "text/plain", "a\x00b\x00", "text/plain", "resource", ""},
+		{"long.txt", "text/plain", strings.Repeat("a", agentMaxBody+1), "text/plain", "resource", ""},
+		{"bom.txt", "text/plain", "\xef\xbb\xbf", "text/plain", "resource", ""},
+		{"empty.txt", "text/plain", "", "text/plain", "resource", ""},
+		{"noname", "", "\x01\x02", "application/octet-stream", "resource", ""},
+	}
+	for _, tc := range cases {
+		mimeType := agentContentType(tc.name, tc.declared, []byte(tc.content))
+		if mimeType != tc.mimeType {
+			t.Errorf("%s: type = %s, want %s", tc.name, mimeType, tc.mimeType)
+		}
+		result, err := agentAttachmentResult(agentAttachmentInfo{agentAttachment: agentAttachment{ContentType: mimeType}}, "aerion://x", []byte(tc.content))
+		if err != nil {
+			t.Fatal(err)
+		}
+		block := result.([]mcp.Content)[1]
+		if block.Type != tc.block || block.Text != tc.text {
+			t.Errorf("%s: block %s %.40q, want %s %q", tc.name, block.Type, block.Text, tc.block, tc.text)
+		}
+	}
+}

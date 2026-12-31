@@ -24,8 +24,8 @@ const (
 	codeInvalidParams  = -32602
 )
 
-// Caller runs one tool call and returns its result as JSON.
-type Caller func(ctx context.Context, tool string, arguments json.RawMessage) (json.RawMessage, error)
+// Caller runs one tool call and returns its result.
+type Caller func(ctx context.Context, tool string, arguments json.RawMessage) ([]Content, error)
 
 type rpcRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -46,14 +46,9 @@ type rpcError struct {
 	Message string `json:"message"`
 }
 
-type toolContent struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
-}
-
 type toolResult struct {
-	Content []toolContent `json:"content"`
-	IsError bool          `json:"isError"`
+	Content []Content `json:"content"`
+	IsError bool      `json:"isError"`
 }
 
 // Serve speaks MCP over in/out (one JSON message per line) until in is closed,
@@ -164,9 +159,9 @@ func (s *stdioServer) callTool(ctx context.Context, req rpcRequest) {
 		defer s.running.Done()
 		result, err := s.call(ctx, params.Name, params.Arguments)
 		if err != nil {
-			s.reply(req.ID, toolResult{Content: []toolContent{{"text", err.Error()}}, IsError: true}, nil)
+			s.reply(req.ID, toolResult{Content: []Content{TextContent(err.Error())}, IsError: true}, nil)
 			return
 		}
-		s.reply(req.ID, toolResult{Content: []toolContent{{"text", string(result)}}}, nil)
+		s.reply(req.ID, toolResult{Content: result}, nil)
 	}()
 }

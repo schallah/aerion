@@ -103,6 +103,7 @@ type agentAttachment struct {
 	Filename    string `json:"filename"`
 	ContentType string `json:"content_type"`
 	Size        int    `json:"size"`
+	Inline      bool   `json:"inline,omitempty"` // shown within the text, often just a logo
 }
 
 type agentMessage struct {
@@ -468,10 +469,9 @@ func (a *App) toAgentMessage(msg *message.Message, maxChars int) (agentMessage, 
 		return out, fmt.Errorf("failed to list attachments: %w", err)
 	}
 	for _, att := range attachments {
-		if att.IsInline {
-			continue
-		}
-		out.Attachments = append(out.Attachments, agentAttachment{Filename: att.Filename, ContentType: att.ContentType, Size: att.Size})
+		out.Attachments = append(out.Attachments, agentAttachment{
+			Filename: att.Filename, ContentType: att.ContentType, Size: att.Size, Inline: att.IsInline,
+		})
 	}
 	return out, nil
 }

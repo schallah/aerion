@@ -138,6 +138,8 @@ func (a *App) runAgentTool(ctx context.Context, name string, arguments json.RawM
 		return withArgs(arguments, a.agentGetMessage)
 	case mcp.ToolGetThread:
 		return withArgs(arguments, a.agentGetThread)
+	case mcp.ToolGetAttachment:
+		return withArgs(arguments, func(args agentAttachmentArgs) (any, error) { return a.agentGetAttachment(ctx, args) })
 	case mcp.ToolSearchContacts:
 		return withArgs(arguments, a.agentSearchContacts)
 	case mcp.ToolCreateDraft:

@@ -30,11 +30,12 @@ type linkRequest struct {
 }
 
 type linkResponse struct {
-	Result json.RawMessage `json:"result,omitempty"`
-	Error  string          `json:"error,omitempty"`
+	Content []Content `json:"content,omitempty"`
+	Error   string    `json:"error,omitempty"`
 }
 
-// Handler carries out a tool call in the main window.
+// Handler carries out a tool call in the main window. Its result is encoded as
+// JSON text unless it already is []Content.
 type Handler func(ctx context.Context, tool string, arguments json.RawMessage) (any, error)
 
 // Server accepts tool calls from bridges on this computer.
@@ -111,12 +112,12 @@ func (s *Server) serve(conn net.Conn) {
 		s.respond(conn, linkResponse{Error: err.Error()})
 		return
 	}
-	data, err := encode(result)
+	content, err := toContent(result)
 	if err != nil {
 		s.respond(conn, linkResponse{Error: fmt.Sprintf("failed to encode result: %v", err)})
 		return
 	}
-	s.respond(conn, linkResponse{Result: data})
+	s.respond(conn, linkResponse{Content: content})
 }
 
 func (s *Server) respond(conn net.Conn, resp linkResponse) {
@@ -143,7 +144,7 @@ func encode(value any) ([]byte, error) {
 
 // Call passes one tool call to the running main window. It is the Caller used
 // by `aerion --mcp`.
-func Call(ctx context.Context, tool string, arguments json.RawMessage) (json.RawMessage, error) {
+func Call(ctx context.Context, tool string, arguments json.RawMessage) ([]Content, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 
@@ -156,7 +157,7 @@ func Call(ctx context.Context, tool string, arguments json.RawMessage) (json.Raw
 	return exchange(ctx, conn, linkRequest{Tool: tool, Arguments: arguments})
 }
 
-func exchange(ctx context.Context, conn net.Conn, req linkRequest) (json.RawMessage, error) {
+func exchange(ctx context.Context, conn net.Conn, req linkRequest) ([]Content, error) {
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
@@ -181,5 +182,5 @@ func exchange(ctx context.Context, conn net.Conn, req linkRequest) (json.RawMess
 	if resp.Error != "" {
 		return nil, errors.New(resp.Error)
 	}
-	return resp.Result, nil
+	return resp.Content, nil
 }

@@ -30,6 +30,9 @@ func TestLinkRoundTrip(t *testing.T) {
 		if tool == "fail" {
 			return nil, errors.New("not allowed")
 		}
+		if tool == "file" {
+			return []Content{TextContent("info"), FileContent("aerion://x", "application/pdf", []byte("%PDF\x00"))}, nil
+		}
 		return map[string]any{"tool": tool, "arguments": arguments, "text": "a <b@c>"}, nil
 	})
 	if err != nil {
@@ -41,8 +44,12 @@ func TestLinkRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"arguments":{"x":1},"text":"a <b@c>","tool":"echo"}`; string(result) != want {
-		t.Errorf("result = %s, want %s", result, want)
+	if want := `{"arguments":{"x":1},"text":"a <b@c>","tool":"echo"}`; len(result) != 1 || result[0].Text != want {
+		t.Errorf("result = %v, want %s", result, want)
+	}
+	result, err = Call(context.Background(), "file", nil)
+	if err != nil || len(result) != 2 || string(result[1].Resource.Blob) != "%PDF\x00" {
+		t.Errorf("file = %v, %v", result, err)
 	}
 	if _, err := Call(context.Background(), "fail", nil); err == nil || err.Error() != "not allowed" {
 		t.Errorf("error = %v, want the handler's own text", err)

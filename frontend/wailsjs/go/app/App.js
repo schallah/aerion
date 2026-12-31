@@ -270,6 +270,10 @@ export function Contacts_ListAddressbooks(arg1) {
   return window['go']['app']['App']['Contacts_ListAddressbooks'](arg1);
 }
 
+export function Contacts_ListCategories() {
+  return window['go']['app']['App']['Contacts_ListCategories']();
+}
+
 export function Contacts_ListContactsForBrowse(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['Contacts_ListContactsForBrowse'](arg1, arg2, arg3, arg4);
 }

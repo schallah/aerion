@@ -67,6 +67,7 @@
   import AddressesField from './AddressesField.svelte'
   import URLsField from './URLsField.svelte'
   import IMPPsField from './IMPPsField.svelte'
+  import CategoriesField from './CategoriesField.svelte'
   import type {
     EmailRow,
     PhoneRow,
@@ -189,16 +190,7 @@
 
   {#if showAllScalars}
     <!-- Categories -->
-    <div>
-      <Label for="cf-categories">{$_('contacts.edit.categoriesLabel')}</Label>
-      <Input
-        id="cf-categories"
-        type="text"
-        bind:value={categoriesInput}
-        placeholder={$_('contacts.edit.categoriesPlaceholder')}
-        disabled={saving}
-      />
-    </div>
+    <CategoriesField bind:value={categoriesInput} disabled={saving} />
 
     <!-- Birthday -->
     <div>

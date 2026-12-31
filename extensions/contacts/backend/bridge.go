@@ -258,6 +258,18 @@ func (b *ContactsBridge) Contacts_ListAddressbooks(sourceID string) ([]coreapi.A
 	return b.api.ListAddressbooks(sourceID)
 }
 
+// Contacts_ListCategories returns every category in use, for the suggestions in
+// the contact dialogs.
+func (b *ContactsBridge) Contacts_ListCategories() ([]string, error) {
+	if !b.gateEnabled() {
+		return nil, nil
+	}
+	if err := b.ensureInit(); err != nil {
+		return nil, err
+	}
+	return b.api.ListCategories()
+}
+
 // Contacts_ListAddressbookViews returns the addressbooks the sidebar shows
 // below their CardDAV source, with visibility and contact groups.
 func (b *ContactsBridge) Contacts_ListAddressbookViews() ([]AddressbookView, error) {

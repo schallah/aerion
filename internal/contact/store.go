@@ -918,6 +918,25 @@ func (s *Store) ListRecords(filter RecordFilter) ([]*Record, error) {
 	return records, nil
 }
 
+// ListCategories returns every category in use, across all sources.
+func (s *Store) ListCategories() ([]string, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT category FROM contact_categories ORDER BY category`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list categories: %w", err)
+	}
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			return nil, fmt.Errorf("failed to scan category: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 // ListCategoryCounts returns the categories used in each addressbook, keyed by
 // addressbook id. Categories exist only as values on contacts, so one without
 // contacts cannot appear here.

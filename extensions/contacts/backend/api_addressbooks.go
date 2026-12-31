@@ -66,6 +66,14 @@ func (s *Store) setAddressbookViewState(addressbookID string, st addressbookView
 	return nil
 }
 
+// ListCategories returns every category in use, across all sources.
+func (a *API) ListCategories() ([]string, error) {
+	if a.localStore == nil {
+		return nil, nil
+	}
+	return a.localStore.ListCategories()
+}
+
 func (a *API) addressbookViewStates() (map[string]addressbookViewState, error) {
 	if a.extStore == nil {
 		return nil, nil

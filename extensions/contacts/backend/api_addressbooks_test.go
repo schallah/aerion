@@ -247,3 +247,18 @@ func TestSetAddressbookView_Persists(t *testing.T) {
 		t.Error("unknown addressbook: want an error")
 	}
 }
+
+// Unlike the sidebar groups, the suggestions include local contacts.
+func TestListCategories(t *testing.T) {
+	f := setupBooks(t)
+	if err := f.local.UpsertRecord(&contact.Record{
+		ID: "local-1", Source: "local", Kind: "manual", Fn: "Fay", Categories: []string{"Choir"},
+	}); err != nil {
+		t.Fatalf("add local contact: %v", err)
+	}
+	got, err := f.api.ListCategories()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantNames(t, "categories", got, "Choir", "Doctors", "Family")
+}

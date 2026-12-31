@@ -404,6 +404,8 @@ export function GetUnifiedInboxCount(arg1:string):Promise<number>;
 
 export function GetUnifiedInboxUnreadCount():Promise<number>;
 
+export function GetUnreadBadge():Promise<boolean>;
+
 export function GetUnverifiedRecipientPGPKeys(arg1:Array<string>):Promise<Record<string, string>>;
 
 export function HasPGPKey(arg1:string):Promise<boolean>;
@@ -441,6 +443,8 @@ export function IsImageAllowed(arg1:string):Promise<boolean>;
 export function IsOAuthConfigured(arg1:string):Promise<boolean>;
 
 export function IsReady():Promise<boolean>;
+
+export function IsUnreadBadgeSupported():Promise<boolean>;
 
 export function LinkAccountContactSource(arg1:string,arg2:string,arg3:number):Promise<carddav.Source>;
 
@@ -614,6 +618,8 @@ export function SetDefaultSMIMECertificate(arg1:string,arg2:string):Promise<void
 
 export function SetExtensionEnabled(arg1:string,arg2:boolean):Promise<void>;
 
+export function SetFolderNotify(arg1:string,arg2:boolean):Promise<void>;
+
 export function SetLanguage(arg1:string):Promise<void>;
 
 export function SetLastSeenVersion(arg1:string):Promise<void>;
@@ -665,6 +671,8 @@ export function SetStartHidden(arg1:boolean):Promise<void>;
 export function SetTermsAccepted(arg1:boolean):Promise<void>;
 
 export function SetThemeMode(arg1:string):Promise<void>;
+
+export function SetUnreadBadge(arg1:boolean):Promise<void>;
 
 export function ShowWindow():Promise<void>;
 

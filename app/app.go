@@ -346,6 +346,9 @@ type App struct {
 	// Desktop notifications with click handling
 	notifier notification.Notifier
 
+	// Unread badge on the taskbar / dock icon
+	badge unreadBadge
+
 	// UseDirectDBus forces direct D-Bus notifications instead of portal (Linux only)
 	useDirectDBus bool
 
@@ -880,6 +883,9 @@ func (a *App) Startup(ctx context.Context) {
 	// Windows: keep a native dialog's focus request from exiting the process (#554).
 	platform.InstallFocusGuard()
 
+	// Unread badge on the taskbar icon (needs the main window on Windows)
+	a.initUnreadBadge(ctx)
+
 	log.Info().Msg("Aerion started successfully")
 }
 
@@ -941,6 +947,7 @@ func (a *App) BeforeClose(ctx context.Context) bool {
 // → real window handoff cleanly (avoiding the taskbar-icon flash from #154).
 func (a *App) NotifyStartupComplete() {
 	platform.NotifyStartupComplete()
+	a.resendUnreadBadge()
 }
 
 // ShowWindow brings the window to the foreground from hidden/minimized state.
@@ -952,6 +959,7 @@ func (a *App) ShowWindow() {
 	wailsRuntime.WindowUnminimise(a.ctx)
 	wailsRuntime.WindowShow(a.ctx)
 	a.windowHidden = false
+	a.resendUnreadBadge()
 
 	// Emit event so frontend can also attempt to focus
 	wailsRuntime.EventsEmit(a.ctx, "window:show")
@@ -1082,6 +1090,9 @@ func (a *App) Shutdown(ctx context.Context) {
 		_ = a.themeMonitor.Stop()
 		log.Info().Msg("Theme monitor stopped")
 	}
+
+	// Clear the unread badge
+	a.stopUnreadBadge()
 
 	// Stop notification listener
 	if a.notifier != nil {

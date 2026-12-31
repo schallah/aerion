@@ -880,6 +880,59 @@ func (s *Store) GetHighestUID(folderID string) (uint32, error) {
 	return 0, nil
 }
 
+// NewUnread summarizes the unread messages that arrived in a folder after a
+// given UID. The header fields describe the newest of them.
+type NewUnread struct {
+	Count     int
+	UID       uint32 // UID of the newest message
+	ThreadID  string
+	Subject   string
+	FromName  string
+	FromEmail string
+}
+
+// GetNewUnread returns the unread messages in a folder with a UID above
+// afterUID. Rows with a temporary negative UID (see MoveMessages) never match.
+func (s *Store) GetNewUnread(folderID string, afterUID uint32) (*NewUnread, error) {
+	const where = `WHERE folder_id = ? AND uid > ? AND is_read = 0 AND is_deleted = 0`
+
+	n := &NewUnread{}
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM messages `+where, folderID, int64(afterUID)).Scan(&n.Count)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count new unread messages: %w", err)
+	}
+	if n.Count == 0 {
+		return n, nil
+	}
+
+	var uid int64
+	var threadID, subject, fromName, fromEmail sql.NullString
+	err = s.db.QueryRow(
+		`SELECT uid, thread_id, subject, from_name, from_email FROM messages `+where+` ORDER BY uid DESC LIMIT 1`,
+		folderID, int64(afterUID),
+	).Scan(&uid, &threadID, &subject, &fromName, &fromEmail)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get newest unread message: %w", err)
+	}
+	n.UID = uint32(uid)
+	n.ThreadID = threadID.String
+	n.Subject = subject.String
+	n.FromName = fromName.String
+	n.FromEmail = fromEmail.String
+	return n, nil
+}
+
+// GetHighestServerUID returns the highest server-assigned UID stored for a
+// folder, or 0. Unlike GetHighestUID it ignores temporary negative UIDs.
+func (s *Store) GetHighestServerUID(folderID string) (uint32, error) {
+	var uid int64
+	err := s.db.QueryRow("SELECT COALESCE(MAX(uid), 0) FROM messages WHERE folder_id = ? AND uid > 0", folderID).Scan(&uid)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get highest server UID: %w", err)
+	}
+	return uint32(uid), nil
+}
+
 // UpdateBody updates the body content of a message and marks it as fetched
 func (s *Store) UpdateBody(messageID, bodyHTML, bodyText, snippet string, hasAttachments bool) error {
 	query := `

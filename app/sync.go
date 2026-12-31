@@ -274,6 +274,12 @@ func (a *App) SyncAccountComplete(accountID string) error {
 		return fmt.Errorf("failed to determine sync folders: %w", err)
 	}
 
+	// Only used in notifications, so a failed lookup must not stop the sync
+	var accountName string
+	if acc, err := a.accountStore.Get(accountID); err == nil && acc != nil {
+		accountName = acc.Name
+	}
+
 	log.Info().Str("accountID", accountID).Int("folders", len(foldersToSync)).Msg("Syncing folders")
 
 	// Sync with semaphore (max 2 concurrent to leave pool room for user actions)
@@ -300,12 +306,15 @@ func (a *App) SyncAccountComplete(accountID string) error {
 			defer func() { <-sem }() // Release semaphore
 
 			log.Info().Str("path", f.Path).Str("id", f.ID).Msg("Syncing folder")
+			reportNewMail := a.syncScheduler.WatchNewMail(accountName, f)
 			if syncErr := a.SyncFolder(accountID, f.ID); syncErr != nil {
 				log.Warn().Err(syncErr).Str("folder", f.Path).Msg("Message sync failed")
 				errorsMu.Lock()
 				syncErrors = append(syncErrors, fmt.Sprintf("%s: %v", f.Path, syncErr))
 				errorsMu.Unlock()
+				return
 			}
+			reportNewMail()
 		}(f)
 	}
 	wg.Wait()

@@ -30,7 +30,7 @@ func (s *Store) List(accountID string) ([]*Folder, error) {
 	query := `
 		SELECT id, account_id, name, path, folder_type, parent_id,
 		       uid_validity, uid_next, highest_mod_seq,
-		       total_count, unread_count, last_sync, subscribed
+		       total_count, unread_count, last_sync, subscribed, notify_new_mail
 		FROM folders
 		WHERE account_id = ?
 		ORDER BY name
@@ -53,7 +53,7 @@ func (s *Store) List(accountID string) ([]*Folder, error) {
 		err := rows.Scan(
 			&f.ID, &f.AccountID, &f.Name, &f.Path, &f.Type, &parentID,
 			&uidValidity, &uidNext, &highestModSeq,
-			&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed,
+			&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed, &f.NotifyNewMail,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan folder: %w", err)
@@ -86,7 +86,7 @@ func (s *Store) Get(id string) (*Folder, error) {
 	query := `
 		SELECT id, account_id, name, path, folder_type, parent_id,
 		       uid_validity, uid_next, highest_mod_seq,
-		       total_count, unread_count, last_sync, subscribed
+		       total_count, unread_count, last_sync, subscribed, notify_new_mail
 		FROM folders
 		WHERE id = ?
 	`
@@ -100,7 +100,7 @@ func (s *Store) Get(id string) (*Folder, error) {
 	err := s.db.QueryRow(query, id).Scan(
 		&f.ID, &f.AccountID, &f.Name, &f.Path, &f.Type, &parentID,
 		&uidValidity, &uidNext, &highestModSeq,
-		&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed,
+		&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed, &f.NotifyNewMail,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -133,7 +133,7 @@ func (s *Store) GetByPath(accountID, path string) (*Folder, error) {
 	query := `
 		SELECT id, account_id, name, path, folder_type, parent_id,
 		       uid_validity, uid_next, highest_mod_seq,
-		       total_count, unread_count, last_sync, subscribed
+		       total_count, unread_count, last_sync, subscribed, notify_new_mail
 		FROM folders
 		WHERE account_id = ? AND path = ?
 	`
@@ -147,7 +147,7 @@ func (s *Store) GetByPath(accountID, path string) (*Folder, error) {
 	err := s.db.QueryRow(query, accountID, path).Scan(
 		&f.ID, &f.AccountID, &f.Name, &f.Path, &f.Type, &parentID,
 		&uidValidity, &uidNext, &highestModSeq,
-		&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed,
+		&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed, &f.NotifyNewMail,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -341,7 +341,7 @@ func (s *Store) GetByType(accountID string, folderType Type) (*Folder, error) {
 	query := `
 		SELECT id, account_id, name, path, folder_type, parent_id,
 		       uid_validity, uid_next, highest_mod_seq,
-		       total_count, unread_count, last_sync, subscribed
+		       total_count, unread_count, last_sync, subscribed, notify_new_mail
 		FROM folders
 		WHERE account_id = ? AND folder_type = ?
 		LIMIT 1
@@ -356,7 +356,7 @@ func (s *Store) GetByType(accountID string, folderType Type) (*Folder, error) {
 	err := s.db.QueryRow(query, accountID, folderType).Scan(
 		&f.ID, &f.AccountID, &f.Name, &f.Path, &f.Type, &parentID,
 		&uidValidity, &uidNext, &highestModSeq,
-		&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed,
+		&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed, &f.NotifyNewMail,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -390,7 +390,7 @@ func (s *Store) ListSubscribed(accountID string) ([]*Folder, error) {
 	query := `
 		SELECT id, account_id, name, path, folder_type, parent_id,
 		       uid_validity, uid_next, highest_mod_seq,
-		       total_count, unread_count, last_sync, subscribed
+		       total_count, unread_count, last_sync, subscribed, notify_new_mail
 		FROM folders
 		WHERE account_id = ? AND (subscribed = 1 OR folder_type IN ('inbox', 'drafts', 'sent'))
 		ORDER BY name
@@ -413,7 +413,7 @@ func (s *Store) ListSubscribed(accountID string) ([]*Folder, error) {
 		err := rows.Scan(
 			&f.ID, &f.AccountID, &f.Name, &f.Path, &f.Type, &parentID,
 			&uidValidity, &uidNext, &highestModSeq,
-			&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed,
+			&f.TotalCount, &f.UnreadCount, &lastSync, &f.Subscribed, &f.NotifyNewMail,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan folder: %w", err)
@@ -448,4 +448,32 @@ func (s *Store) UpdateSubscribed(folderID string, subscribed bool) error {
 		return fmt.Errorf("failed to update folder subscription: %w", err)
 	}
 	return nil
+}
+
+// SetNotifyNewMail sets whether new mail in a folder raises a desktop
+// notification. Kept out of Update so a running sync, which writes back a
+// folder it read earlier, can never revert the user's choice.
+func (s *Store) SetNotifyNewMail(folderID string, enabled bool) error {
+	_, err := s.db.Exec(`UPDATE folders SET notify_new_mail = ? WHERE id = ?`, enabled, folderID)
+	if err != nil {
+		return fmt.Errorf("failed to update folder notification setting: %w", err)
+	}
+	return nil
+}
+
+// CountUnreadForBadge returns the unread total for the taskbar badge: the
+// inboxes of all enabled accounts plus the folders the user asked to be
+// notified about.
+func (s *Store) CountUnreadForBadge() (int, error) {
+	query := `
+		SELECT COALESCE(SUM(f.unread_count), 0)
+		FROM folders f
+		INNER JOIN accounts a ON a.id = f.account_id AND a.enabled = 1
+		WHERE f.folder_type = ? OR f.notify_new_mail = 1
+	`
+	var count int
+	if err := s.db.QueryRow(query, TypeInbox).Scan(&count); err != nil {
+		return 0, fmt.Errorf("failed to count unread messages for badge: %w", err)
+	}
+	return count, nil
 }

@@ -215,3 +215,24 @@ func (a *App) SubscribeAllFolders(accountID string) error {
 	log.Info().Str("accountID", accountID).Int("count", len(folders)).Msg("Subscribed to all folders")
 	return nil
 }
+
+// SetFolderNotify turns desktop notifications for new mail in a folder on or
+// off. The setting is local to this device and never sent to the server.
+func (a *App) SetFolderNotify(folderID string, enabled bool) error {
+	f, err := a.folderStore.Get(folderID)
+	if err != nil {
+		return fmt.Errorf("failed to get folder: %w", err)
+	}
+	if f == nil {
+		return fmt.Errorf("folder not found: %s", folderID)
+	}
+	if !f.CanNotify() {
+		return fmt.Errorf("notifications cannot be changed for folder type %q", f.Type)
+	}
+	if err := a.folderStore.SetNotifyNewMail(folderID, enabled); err != nil {
+		return err
+	}
+	// Notifying folders count towards the badge
+	a.refreshUnreadBadge()
+	return nil
+}

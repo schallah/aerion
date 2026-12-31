@@ -34,6 +34,8 @@
     showMessageListProfilePics: boolean
     alwaysShowMessageCheckbox: boolean
     showViewerCircles: boolean
+    unreadBadge: boolean
+    unreadBadgeSupported: boolean
     darkMailContent: boolean
     darkComposerBody: boolean
   }
@@ -62,6 +64,8 @@
     showMessageListProfilePics = $bindable(),
     alwaysShowMessageCheckbox = $bindable(),
     showViewerCircles = $bindable(),
+    unreadBadge = $bindable(),
+    unreadBadgeSupported,
     darkMailContent = $bindable(),
     darkComposerBody = $bindable(),
   }: Props = $props()
@@ -473,6 +477,25 @@
         </Select.Root>
       {/if}
     </div>
+
+    <!-- Unread badge on the taskbar icon -->
+    {#if unreadBadgeSupported}
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <Label for="unread-badge">{$_('settingsGeneral.unreadBadge')}</Label>
+            <p class="text-xs text-muted-foreground">
+              {$_('settingsGeneral.unreadBadgeHelp')}
+            </p>
+          </div>
+          <Switch
+            id="unread-badge"
+            class="shrink-0"
+            bind:checked={unreadBadge}
+          />
+        </div>
+      </div>
+    {/if}
 
     <div class="space-y-2">
       <Label>{$_('settingsGeneral.messageListDensity')}</Label>

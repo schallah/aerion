@@ -8,6 +8,7 @@ import (
 	"github.com/hkdb/aerion/internal/account"
 	"github.com/hkdb/aerion/internal/folder"
 	"github.com/hkdb/aerion/internal/logging"
+	"github.com/hkdb/aerion/internal/message"
 	"github.com/rs/zerolog"
 )
 
@@ -16,6 +17,8 @@ type NewMailInfo struct {
 	AccountID   string `json:"accountId"`
 	AccountName string `json:"accountName"`
 	FolderID    string `json:"folderId"`
+	FolderName  string `json:"folderName"` // Set for folders other than the inbox
+	ThreadID    string `json:"threadId"`
 	Subject     string `json:"subject"`
 	FromName    string `json:"fromName"`
 	FromEmail   string `json:"fromEmail"`
@@ -56,6 +59,18 @@ type Scheduler struct {
 	// Per-account cancellation for running syncs
 	syncCancels  map[string]context.CancelFunc
 	syncCancelMu sync.Mutex
+
+	// Newest UID reported per folder, so overlapping syncs of one folder do
+	// not raise the same notification twice
+	reported   map[reportedKey]uint32
+	reportedMu sync.Mutex
+}
+
+// reportedKey identifies a mailbox; UIDs are only comparable within one
+// UIDVALIDITY.
+type reportedKey struct {
+	folderID    string
+	uidValidity uint32
 }
 
 // NewScheduler creates a new sync scheduler
@@ -68,6 +83,7 @@ func NewScheduler(engine *Engine, accountStore *account.Store, folderStore *fold
 		checkInterval: 1 * time.Minute, // Check every minute if any account is due
 		syncing:       make(map[string]bool),
 		syncCancels:   make(map[string]context.CancelFunc),
+		reported:      make(map[reportedKey]uint32),
 	}
 }
 
@@ -381,10 +397,13 @@ func (s *Scheduler) syncAdditionalFolders(ctx context.Context, acc *account.Acco
 			defer wg.Done()
 			defer func() { <-sem }()
 
-			if syncErr := s.engine.SyncMessages(ctx, acc.ID, f.ID, acc.SyncPeriodDays, false); syncErr != nil {
-				if ctx.Err() == nil {
-					s.log.Warn().Err(syncErr).Str("folder", f.Path).Msg("Failed to sync additional folder")
-				}
+			reportNewMail := s.WatchNewMail(acc.Name, f)
+			syncErr := s.engine.SyncMessages(ctx, acc.ID, f.ID, acc.SyncPeriodDays, false)
+			if syncErr != nil && ctx.Err() == nil {
+				s.log.Warn().Err(syncErr).Str("folder", f.Path).Msg("Failed to sync additional folder")
+			}
+			if syncErr == nil {
+				reportNewMail()
 			}
 			// Notify completion for this folder
 			if s.syncCompletedCallback != nil {
@@ -393,6 +412,94 @@ func (s *Scheduler) syncAdditionalFolders(ctx context.Context, acc *account.Acco
 		}(f)
 	}
 	wg.Wait()
+}
+
+// WatchNewMail prepares the new-mail notification for a folder other than the
+// inbox. Call it right before syncing the folder, with the folder as stored,
+// and call the returned function once the sync succeeded.
+func (s *Scheduler) WatchNewMail(accountName string, f *folder.Folder) func() {
+	baseline, notify := s.newMailBaseline(f)
+	if !notify {
+		return func() {}
+	}
+	return func() { s.notifyFolderMail(accountName, f, baseline) }
+}
+
+// newMailBaseline returns the highest UID already known for a folder before a
+// sync, and whether new mail above it should raise a notification. The first
+// sync of a folder never notifies: everything in it would look new.
+//
+// UIDNEXT from the last sync covers mail outside the sync period, which has no
+// local rows. The highest stored UID covers mail that arrived between SELECT
+// and the UID search of the last sync, which is stored but not in its UIDNEXT.
+func (s *Scheduler) newMailBaseline(f *folder.Folder) (uint32, bool) {
+	if s.newMailCallback == nil || !f.NotifyNewMail || !f.CanNotify() || f.LastSync == nil {
+		return 0, false
+	}
+	baseline, err := s.engine.messageStore.GetHighestServerUID(f.ID)
+	if err != nil {
+		s.log.Warn().Err(err).Str("folder", f.Path).Msg("Failed to determine new mail baseline")
+		return 0, false
+	}
+	if f.UIDNext > 0 && f.UIDNext-1 > baseline {
+		baseline = f.UIDNext - 1
+	}
+	return baseline, true
+}
+
+// notifyFolderMail reports unread mail that arrived in a folder other than the
+// inbox during the sync that just finished. before is the folder as it was
+// prior to that sync.
+func (s *Scheduler) notifyFolderMail(accountName string, before *folder.Folder, baseline uint32) {
+	after, err := s.folderStore.Get(before.ID)
+	if err != nil {
+		s.log.Warn().Err(err).Str("folder", before.Path).Msg("Failed to read folder after sync")
+		return
+	}
+	// A changed UIDVALIDITY renumbers the mailbox, so the baseline is void. The
+	// setting is re-read because the user may have switched it off meanwhile.
+	if after == nil || !after.NotifyNewMail || after.UIDValidity != before.UIDValidity {
+		return
+	}
+
+	fresh, err := s.takeNewUnread(before, baseline)
+	if err != nil {
+		s.log.Warn().Err(err).Str("folder", before.Path).Msg("Failed to check for new mail")
+		return
+	}
+	if fresh.Count == 0 {
+		return
+	}
+
+	s.log.Info().Str("account", accountName).Str("folder", before.Path).Int("newMessages", fresh.Count).Msg("New messages arrived in folder")
+	s.newMailCallback(NewMailInfo{
+		AccountID:   before.AccountID,
+		AccountName: accountName,
+		FolderID:    before.ID,
+		FolderName:  after.Name,
+		ThreadID:    fresh.ThreadID,
+		Subject:     fresh.Subject,
+		FromName:    fresh.FromName,
+		FromEmail:   fresh.FromEmail,
+		Count:       fresh.Count,
+	})
+}
+
+// takeNewUnread returns the unread mail above baseline that was not reported
+// before, and marks it as reported.
+func (s *Scheduler) takeNewUnread(f *folder.Folder, baseline uint32) (*message.NewUnread, error) {
+	s.reportedMu.Lock()
+	defer s.reportedMu.Unlock()
+
+	key := reportedKey{folderID: f.ID, uidValidity: f.UIDValidity}
+	fresh, err := s.engine.messageStore.GetNewUnread(f.ID, max(baseline, s.reported[key]))
+	if err != nil {
+		return nil, err
+	}
+	if fresh.Count > 0 {
+		s.reported[key] = fresh.UID
+	}
+	return fresh, nil
 }
 
 // getAccountSyncFolders returns the folders to sync for an account.

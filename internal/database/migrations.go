@@ -1461,4 +1461,12 @@ var migrations = []Migration{
 			ALTER TABLE accounts ADD COLUMN pgp_hide_subject INTEGER NOT NULL DEFAULT 1;
 		`,
 	},
+	{
+		Version: 49,
+		SQL: `
+			-- Per-folder opt-in for new-mail notifications outside the inbox
+			-- (#553). Off by default; the inbox notifies regardless.
+			ALTER TABLE folders ADD COLUMN notify_new_mail INTEGER NOT NULL DEFAULT 0;
+		`,
+	},
 }

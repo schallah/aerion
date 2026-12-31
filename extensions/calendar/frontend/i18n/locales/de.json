@@ -49,6 +49,12 @@
       "syncingGeneric": "Synchronisierung läuft…",
       "syncError": "Synchronisierung fehlgeschlagen"
     },
+    "sidePanel": {
+      "show": "Kalenderleiste einblenden",
+      "hide": "Kalenderleiste ausblenden",
+      "resize": "Breite der Kalenderleiste ändern",
+      "weekShort": "KW"
+    },
     "viewSwitcher": {
       "month": "Monat",
       "week": "Woche",

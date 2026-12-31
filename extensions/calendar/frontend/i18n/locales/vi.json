@@ -49,6 +49,12 @@
       "syncingGeneric": "Đang đồng bộ...",
       "syncError": "Đồng bộ thất bại"
     },
+    "sidePanel": {
+      "show": "Hiện bảng lịch",
+      "hide": "Ẩn bảng lịch",
+      "resize": "Đổi độ rộng bảng lịch",
+      "weekShort": "Tuần"
+    },
     "viewSwitcher": {
       "month": "Tháng",
       "week": "Tuần",

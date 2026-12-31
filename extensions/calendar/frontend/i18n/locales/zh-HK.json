@@ -49,6 +49,12 @@
       "syncingGeneric": "正在同步…",
       "syncError": "同步失敗"
     },
+    "sidePanel": {
+      "show": "顯示日曆面板",
+      "hide": "隱藏日曆面板",
+      "resize": "調整日曆面板寬度",
+      "weekShort": "週"
+    },
     "viewSwitcher": {
       "month": "月",
       "week": "週",

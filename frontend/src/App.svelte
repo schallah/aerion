@@ -19,7 +19,8 @@
   import ExtensionRail from './lib/components/rail/ExtensionRail.svelte'
   import ContactsPane from '$extensions/contacts/frontend/components/ContactsPane.svelte'
   import CalendarPane from '$extensions/calendar/frontend/components/CalendarPane.svelte'
-  import { refreshExtensionRegistry, getRailTabs } from '$lib/stores/extensionRegistry.svelte'
+  import CalendarSidePanel from '$extensions/calendar/frontend/components/SidePanel.svelte'
+  import { refreshExtensionRegistry, getRailTabs, isExtensionEnabled } from '$lib/stores/extensionRegistry.svelte'
   import { KEY } from '$lib/keyboard/shortcuts'
   import { matches, resolveAction, getKeymapProblems, getKeymapPath, type KeymapProblem } from '$lib/keyboard/keymap'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
@@ -906,6 +907,11 @@
   let sidebarWidth = $state(240)
   let listWidth = $state(420)
 
+  // Width left of the window for the viewer and the calendar side panel,
+  // i.e. without the 48px rail, sidebar, list and the two 4px resize handles.
+  let windowWidth = $state(window.innerWidth)
+  const viewerRoom = $derived(windowWidth - 48 - sidebarWidth - listWidth - 8)
+
   // Resizing state
   let isResizingSidebar = $state(false)
   let isResizingList = $state(false)
@@ -1587,7 +1593,7 @@
   }
 </script>
 
-<svelte:window onmousemove={handleMouseMove} onmouseup={handleMouseUp} onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
+<svelte:window bind:innerWidth={windowWidth} onmousemove={handleMouseMove} onmouseup={handleMouseUp} onkeydown={handleGlobalKeyDown} onkeyup={handleGlobalKeyUp} />
 
 <div class="flex flex-col h-full w-full overflow-hidden bg-background">
   <!-- Custom Title Bar -->
@@ -1729,6 +1735,10 @@
       />
     </main>
     </div>
+
+    {#if getActiveExtension() === 'mail' && getLayoutMode() === 'full' && isExtensionEnabled('calendar')}
+      <CalendarSidePanel room={viewerRoom} />
+    {/if}
   </div>
 </div>
 

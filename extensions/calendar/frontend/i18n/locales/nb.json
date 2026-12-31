@@ -49,6 +49,12 @@
       "syncingGeneric": "Synkroniserer…",
       "syncError": "Synkronisering mislyktes"
     },
+    "sidePanel": {
+      "show": "Vis kalenderpanel",
+      "hide": "Skjul kalenderpanel",
+      "resize": "Endre bredden på kalenderpanelet",
+      "weekShort": "Uke"
+    },
     "viewSwitcher": {
       "month": "Måned",
       "week": "Uke",

@@ -49,6 +49,12 @@
       "syncingGeneric": "Syncing…",
       "syncError": "Sync failed"
     },
+    "sidePanel": {
+      "show": "Show calendar panel",
+      "hide": "Hide calendar panel",
+      "resize": "Resize calendar panel",
+      "weekShort": "Wk"
+    },
     "viewSwitcher": {
       "month": "Month",
       "week": "Week",

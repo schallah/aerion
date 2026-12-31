@@ -13,6 +13,7 @@ import type { ActionDef } from '$lib/keyboard/actions'
 
 export const ACTIONS: ActionDef[] = [
   { id: 'contacts.edit', defaults: ['e'], description: 'Edit the focused contact' },
+  { id: 'contacts.compose', defaults: ['m'], description: 'Write an email to the open contact, or to the selected contact group (Bcc)' },
   { id: 'contacts.new', defaults: ['Ctrl+n'], description: 'Open the new-contact dialog (pre-targeted to the focused address book)' },
   { id: 'contacts.sync_all', defaults: ['Ctrl+Shift+a'], description: 'Sync every contact source (same chord as mail\'s "sync all accounts")' },
   { id: 'contacts.sync_source', defaults: ['Ctrl+Shift+s'], description: 'Sync the contact source focused in the sidebar' },
@@ -23,6 +24,7 @@ registerActions('contacts', ACTIONS)
 // Action ids, grouped for the pane component's registrations.
 export const KEY = {
   CONTACT_EDIT: 'contacts.edit',
+  CONTACT_COMPOSE: 'contacts.compose',
   CONTACT_NEW: 'contacts.new',
   CONTACT_SYNC_ALL: 'contacts.sync_all',
   CONTACT_SYNC_FOCUSED: 'contacts.sync_source',

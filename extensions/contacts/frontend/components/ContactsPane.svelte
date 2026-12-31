@@ -11,6 +11,7 @@
   import { contactsView, reloadContacts, selectSource, activateContact } from '$extensions/contacts/frontend/stores/contactsView.svelte'
   import { contactAddressbooks } from '$extensions/contacts/frontend/stores/contactAddressbooks.svelte'
   import { contactSourcesStore } from '$extensions/contacts/frontend/stores/contactSources.svelte'
+  import { groupRecipients, recipientOf, type ComposeRecipients, type GroupField } from '$extensions/contacts/frontend/stores/composeRecipients'
   import { toasts } from '$lib/stores/toast'
   import { registerExtensionShortcut } from '$lib/stores/extensionShortcuts.svelte'
   import { KEY } from '$extensions/contacts/frontend/keyboard/shortcuts'
@@ -18,6 +19,13 @@
   import { EventsOn } from '$wailsjs/runtime/runtime'
   // @ts-ignore - wailsjs bindings
   import type { v1 } from '$wailsjs/go/models'
+
+  interface Props {
+    /** Opens the host's composer with these recipients. */
+    onCompose: (recipients: ComposeRecipients) => void
+  }
+
+  const { onCompose }: Props = $props()
 
   // Conflict events fire when a CardDAV write loses the optimistic-concurrency
   // race (server's ETag changed between read and PUT/DELETE). The Wails
@@ -91,6 +99,37 @@
     showEdit = true
   }
 
+  function composeToContact(contact: v1.Contact, email?: string) {
+    const recipient = recipientOf(contact, email)
+    if (recipient) onCompose({ to: [recipient] })
+  }
+
+  async function composeToGroup(addressbookId: string, group: string, field: GroupField) {
+    try {
+      const { recipients, skipped } = await groupRecipients(addressbookId, group)
+      if (recipients.length === 0) {
+        toasts.warning($_('contacts.toast.groupWithoutEmail'))
+        return
+      }
+      if (skipped > 0) toasts.warning($_('contacts.toast.groupSkipped', { values: { count: skipped } }))
+      onCompose({ [field]: recipients })
+    } catch (err) {
+      console.error('Failed to collect the recipients of a group:', err)
+      toasts.error($_('contacts.toast.failedGroupCompose'))
+    }
+  }
+
+  // 'm' writes to the open contact, or else to the selected group. The group
+  // goes to Bcc, so a quick key press never exposes everyone's address.
+  function composeToSelection() {
+    const { detail, selectedAddressbookId, selectedGroup } = contactsView
+    if (detail) {
+      composeToContact(detail)
+      return
+    }
+    if (selectedGroup) void composeToGroup(selectedAddressbookId, selectedGroup, 'bcc')
+  }
+
   async function handleCreated(id: string, sourceId: string, addressbookId: string) {
     // After a successful Add, switch the sidebar to the source the contact
     // landed in so the user sees it in context. Local lands in 'local:manual';
@@ -110,6 +149,7 @@
   const unregEdit = registerExtensionShortcut('contacts', KEY.CONTACT_EDIT, () => {
     openEdit(contactsView.detail)
   })
+  const unregCompose = registerExtensionShortcut('contacts', KEY.CONTACT_COMPOSE, composeToSelection)
   // Ctrl/Cmd+N opens the new-contact dialog. AddContactDialog's own
   // autoFillFromSidebar reads contactsView.selectedSourceId, so the
   // pre-selected addressbook tracks whatever the sidebar has focused
@@ -162,15 +202,20 @@
   }
 
   onDestroy(unregEdit)
+  onDestroy(unregCompose)
   onDestroy(unregNew)
   onDestroy(unregSyncAll)
   onDestroy(unregSyncFocused)
 </script>
 
 <PaneLayout>
-  <ContactsSidebar onSelect={handleSourceSelected} onOpenSettings={() => { showSettings = true }} />
+  <ContactsSidebar
+    onSelect={handleSourceSelected}
+    onOpenSettings={() => { showSettings = true }}
+    onComposeGroup={composeToGroup}
+  />
   <ContactList onAdd={openAdd} />
-  <ContactDetail onEdit={openEdit} />
+  <ContactDetail onEdit={openEdit} onCompose={composeToContact} onComposeGroup={composeToGroup} />
 </PaneLayout>
 
 <AddContactDialog bind:open={showAdd} onCreated={handleCreated} />

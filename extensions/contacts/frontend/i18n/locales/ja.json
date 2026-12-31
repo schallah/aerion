@@ -48,6 +48,8 @@
     "detail": {
       "emptyState": "連絡先を選択すると詳細が表示されます。",
       "edit": "編集",
+      "compose": "Write email",
+      "composeTo": "Write email to {email}",
       "copyTooltip": "クリックしてコピー",
       "readonlyHint": "読み取り専用",
       "cardDAVReadOnlyNote": "このソースは読み取り専用です。編集を有効にするには、設定 → 連絡先ソースを開き、このソースを編集して「書き込みアクセスを有効化」をオンにしてください。",
@@ -152,6 +154,12 @@
       "successMessage": "{name} の連絡先同期を設定しました",
       "completeMessage": "連絡先同期が設定されました。"
     },
+    "group": {
+      "count": "{count, plural, one {# contact} other {# contacts}}",
+      "composeBcc": "Email all (Bcc)",
+      "composeTo": "Email all (To)",
+      "bccNote": "With Bcc, recipients do not see each other's addresses."
+    },
     "toast": {
       "conflict": "この連絡先は別の場所で変更されました。編集は破棄され、最新版で更新されました。",
       "deleted": "連絡先を削除しました",
@@ -166,7 +174,10 @@
       "syncSucceeded": "連絡先を同期しました",
       "syncAllSucceeded": "すべての連絡先ソースを同期しました",
       "syncNoSource": "先にサイドバーでCardDAVソースを選択してください。",
-      "failedAddressbookView": "Failed to save the address book view"
+      "failedAddressbookView": "Failed to save the address book view",
+      "groupWithoutEmail": "No contact in this group has an email address.",
+      "groupSkipped": "{count, plural, one {# contact without an email address was} other {# contacts without an email address were}} left out.",
+      "failedGroupCompose": "Failed to collect the email addresses of this group."
     }
   }
 }

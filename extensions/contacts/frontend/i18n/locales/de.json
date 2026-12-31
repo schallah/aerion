@@ -48,6 +48,8 @@
     "detail": {
       "emptyState": "Wähle einen Kontakt aus, um Details anzuzeigen.",
       "edit": "Bearbeiten",
+      "compose": "E-Mail schreiben",
+      "composeTo": "E-Mail an {email} schreiben",
       "copyTooltip": "Klicken zum Kopieren",
       "readonlyHint": "Schreibgeschützt",
       "cardDAVReadOnlyNote": "Diese Quelle ist schreibgeschützt. Um die Bearbeitung zu aktivieren, öffne Einstellungen → Kontaktquellen, bearbeite diese Quelle und aktiviere „Schreibzugriff aktivieren“.",
@@ -152,6 +154,12 @@
       "successMessage": "Kontaktsynchronisierung für {name} eingerichtet",
       "completeMessage": "Kontaktsynchronisierung ist eingerichtet."
     },
+    "group": {
+      "count": "{count, plural, one {# Kontakt} other {# Kontakte}}",
+      "composeBcc": "E-Mail an alle (Bcc)",
+      "composeTo": "E-Mail an alle (An)",
+      "bccNote": "Bei Bcc sehen die Empfänger die Adressen der anderen nicht."
+    },
     "toast": {
       "conflict": "Dieser Kontakt wurde andernorts geändert. Deine Bearbeitung wurde verworfen und der Kontakt mit der neuesten Version aktualisiert.",
       "deleted": "Kontakt gelöscht",
@@ -166,7 +174,10 @@
       "syncSucceeded": "Kontakte synchronisiert",
       "syncAllSucceeded": "Alle Kontaktquellen synchronisiert",
       "syncNoSource": "Wähle zuerst eine CardDAV-Quelle in der Seitenleiste aus.",
-      "failedAddressbookView": "Die Ansicht des Adressbuchs konnte nicht gespeichert werden"
+      "failedAddressbookView": "Die Ansicht des Adressbuchs konnte nicht gespeichert werden",
+      "groupWithoutEmail": "Kein Kontakt in dieser Gruppe hat eine E-Mail-Adresse.",
+      "groupSkipped": "{count, plural, one {# Kontakt ohne E-Mail-Adresse wurde} other {# Kontakte ohne E-Mail-Adresse wurden}} ausgelassen.",
+      "failedGroupCompose": "Die E-Mail-Adressen dieser Gruppe konnten nicht gelesen werden."
     }
   }
 }

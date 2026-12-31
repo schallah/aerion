@@ -48,6 +48,8 @@
     "detail": {
       "emptyState": "Ayrıntıları görüntülemek için bir kişi seçin.",
       "edit": "Düzenle",
+      "compose": "Write email",
+      "composeTo": "Write email to {email}",
       "copyTooltip": "Kopyalamak için tıklayın",
       "readonlyHint": "Salt okunur",
       "cardDAVReadOnlyNote": "Bu kaynak salt okunur. Düzenlemeyi etkinleştirmek için Ayarlar → Kişi Kaynakları bölümünü açın, bu kaynağı düzenleyin ve \"Yazma erişimini etkinleştir\" seçeneğini açın.",
@@ -152,6 +154,12 @@
       "successMessage": "{name} için kişi senkronizasyonu kuruldu",
       "completeMessage": "Kişi senkronizasyonu kuruldu."
     },
+    "group": {
+      "count": "{count, plural, one {# contact} other {# contacts}}",
+      "composeBcc": "Email all (Bcc)",
+      "composeTo": "Email all (To)",
+      "bccNote": "With Bcc, recipients do not see each other's addresses."
+    },
     "toast": {
       "conflict": "Bu kişi başka bir yerde değiştirildi. Düzenlemeniz yok sayıldı — en son sürümle yenilendi.",
       "deleted": "Kişi silindi",
@@ -166,7 +174,10 @@
       "syncSucceeded": "Kişiler senkronize edildi",
       "syncAllSucceeded": "Tüm kişi kaynakları senkronize edildi",
       "syncNoSource": "Önce kenar çubuğunda bir CardDAV kaynağı seçin.",
-      "failedAddressbookView": "Failed to save the address book view"
+      "failedAddressbookView": "Failed to save the address book view",
+      "groupWithoutEmail": "No contact in this group has an email address.",
+      "groupSkipped": "{count, plural, one {# contact without an email address was} other {# contacts without an email address were}} left out.",
+      "failedGroupCompose": "Failed to collect the email addresses of this group."
     }
   }
 }

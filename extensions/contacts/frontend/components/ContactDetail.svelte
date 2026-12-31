@@ -8,6 +8,9 @@
   import { contactsView, deleteLocalContact } from '$extensions/contacts/frontend/stores/contactsView.svelte'
   import { contactSourcesStore } from '$extensions/contacts/frontend/stores/contactSources.svelte'
   import { toasts } from '$lib/stores/toast'
+  import ContactGroupSummary from './ContactGroupSummary.svelte'
+  import { contactAddressbooks } from '$extensions/contacts/frontend/stores/contactAddressbooks.svelte'
+  import type { GroupField } from '$extensions/contacts/frontend/stores/composeRecipients'
   import { isExternalURL, onExternalLinkClick } from '$lib/components/kit/openExternal'
   // @ts-ignore - wailsjs bindings
   import type { v1 } from '$wailsjs/go/models'
@@ -17,11 +20,20 @@
   // calls onEdit; ContactsPane owns the dialog itself.
   interface Props {
     onEdit?: (contact: v1.Contact) => void
+    /** Write to the contact; without `email` to its primary address. */
+    onCompose: (contact: v1.Contact, email?: string) => void
+    onComposeGroup: (addressbookId: string, group: string, field: GroupField) => void
   }
-  let { onEdit }: Props = $props()
+  let { onEdit, onCompose, onComposeGroup }: Props = $props()
 
   let contact = $derived(contactsView.detail)
   let primaryEmail = $derived(contact && contact.emails && contact.emails.length > 0 ? contact.emails[0] : '')
+
+  let group = $derived(
+    contactAddressbooks
+      .find(contactsView.selectedAddressbookId)
+      ?.groups.find(g => g.name === contactsView.selectedGroup),
+  )
 
   // Local records are always writable. CardDAV records are writable when the
   // source's `writable` flag is enabled (Settings → source → "Enable write
@@ -80,50 +92,81 @@
   }
 </script>
 
+{#snippet groupSummary()}
+  {#if group}
+    <ContactGroupSummary
+      name={group.name}
+      count={group.count}
+      onCompose={(field) => onComposeGroup(contactsView.selectedAddressbookId, contactsView.selectedGroup, field)}
+    />
+  {/if}
+{/snippet}
+
 <DetailPane
   empty={!contact}
   emptyIcon="mdi:account-multiple-outline"
   emptyText={$_('contacts.detail.emptyState')}
+  emptyState={group ? groupSummary : undefined}
 >
   {#snippet header()}
     {#if contact}
-      <Avatar
-        email={primaryEmail}
-        name={contact.name}
-        density="large"
-        photoData={contact.photoData}
-        photoMediaType={contact.photoMediaType}
-      />
-      <h1 class="m-0 text-xl font-semibold text-foreground flex-1 min-w-0 truncate">
-        {contact.name || $_('contacts.common.unnamed')}
-      </h1>
-      {#if isWritable}
-        <div class="flex items-center gap-1 flex-shrink-0">
-          <Button variant="outline" size="sm" onclick={() => { if (contact) onEdit?.(contact) }}>
-            <Icon icon="mdi:pencil" class="w-4 h-4 mr-1" />
-            {$_('contacts.detail.edit')}
-          </Button>
+      <div class="contact-header flex flex-1 min-w-0 items-center gap-3">
+        <Avatar
+          email={primaryEmail}
+          name={contact.name}
+          density="large"
+          photoData={contact.photoData}
+          photoMediaType={contact.photoMediaType}
+        />
+        <h1 class="m-0 text-xl font-semibold text-foreground flex-1 min-w-0 truncate">
+          {contact.name || $_('contacts.common.unnamed')}
+        </h1>
+        {#if primaryEmail}
           <Button
             variant="outline"
             size="sm"
-            class="text-destructive hover:text-destructive"
-            onclick={() => { showDeleteConfirm = true }}
+            class="flex-shrink-0"
+            title={$_('contacts.detail.compose')}
+            onclick={() => { if (contact) onCompose(contact) }}
           >
-            <Icon icon="mdi:delete-outline" class="w-4 h-4 mr-1" />
-            {$_('contacts.common.delete')}
+            <Icon icon="mdi:email-outline" class="w-4 h-4" />
+            <span class="action-label">{$_('contacts.detail.compose')}</span>
           </Button>
-        </div>
-      {:else if readonlyKind !== 'none'}
-        <div
-          class="flex items-center gap-1.5 flex-shrink-0 text-xs text-muted-foreground"
-          title={readonlyKind === 'oauth'
-            ? $_('contacts.detail.oauthReadOnlyNote')
-            : $_('contacts.detail.cardDAVReadOnlyNote')}
-        >
-          <Icon icon="mdi:lock-outline" class="w-4 h-4" />
-          <span>{$_('contacts.detail.readonlyHint')}</span>
-        </div>
-      {/if}
+        {/if}
+        {#if isWritable}
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              title={$_('contacts.detail.edit')}
+              onclick={() => { if (contact) onEdit?.(contact) }}
+            >
+              <Icon icon="mdi:pencil" class="w-4 h-4" />
+              <span class="action-label">{$_('contacts.detail.edit')}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              class="text-destructive hover:text-destructive"
+              title={$_('contacts.common.delete')}
+              onclick={() => { showDeleteConfirm = true }}
+            >
+              <Icon icon="mdi:delete-outline" class="w-4 h-4" />
+              <span class="action-label">{$_('contacts.common.delete')}</span>
+            </Button>
+          </div>
+        {:else if readonlyKind !== 'none'}
+          <div
+            class="flex items-center gap-1.5 flex-shrink-0 text-xs text-muted-foreground"
+            title={readonlyKind === 'oauth'
+              ? $_('contacts.detail.oauthReadOnlyNote')
+              : $_('contacts.detail.cardDAVReadOnlyNote')}
+          >
+            <Icon icon="mdi:lock-outline" class="w-4 h-4" />
+            <span>{$_('contacts.detail.readonlyHint')}</span>
+          </div>
+        {/if}
+      </div>
     {/if}
   {/snippet}
 
@@ -148,6 +191,17 @@
                 {/if}
                 {#if item.isPrimary}
                   <span class="text-xs text-primary">{$_('contacts.common.primary')}</span>
+                {/if}
+                {#if contact.emailItems.length > 1}
+                  <button
+                    type="button"
+                    class="self-center rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted"
+                    title={$_('contacts.detail.composeTo', { values: { email: item.email } })}
+                    aria-label={$_('contacts.detail.composeTo', { values: { email: item.email } })}
+                    onclick={() => { if (contact) onCompose(contact, item.email) }}
+                  >
+                    <Icon icon="mdi:email-outline" class="w-4 h-4" />
+                  </button>
                 {/if}
               </div>
             {/each}
@@ -300,3 +354,26 @@
   loading={deleting}
   onConfirm={confirmDelete}
 />
+
+<style>
+  /* In a narrow pane the buttons keep only their icon, so the name stays readable. */
+  .contact-header {
+    container-type: inline-size;
+  }
+
+  .action-label {
+    margin-left: 0.25rem;
+  }
+
+  @container (max-width: 600px) {
+    .action-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+</style>

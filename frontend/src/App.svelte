@@ -776,6 +776,48 @@
     showComposer = true
   }
 
+  // Longest mailto URL the detached composer accepts (maxMailtoURLLength in app.go)
+  const MAX_MAILTO_URL_LENGTH = 2048
+
+  // Handle compose to one or more recipients (from an extension pane). A message
+  // needs a To address to be sent, so a Bcc-only one is addressed to the sender.
+  function handleComposeToRecipients(recipients: { to?: { name: string; address: string }[]; bcc?: { name: string; address: string }[] }) {
+    const accountId = resolveAccountId(selectedAccountId)
+    if (!accountId) {
+      addToast({
+        type: 'error',
+        message: $_('toast.noAccountConfigured'),
+      })
+      return
+    }
+
+    const { bcc = [] } = recipients
+    const sender = accountStore.accounts.find(a => a.account.id === accountId)?.account.email ?? ''
+    const to = recipients.to ?? [{ name: '', address: sender }]
+    const join = (list: { address: string }[]) => list.map(r => encodeURIComponent(r.address)).join(',')
+    const mailtoURL = `mailto:${join(to)}${bcc.length > 0 ? `?bcc=${join(bcc)}` : ''}`
+    // A long recipient list does not fit into the URL and opens inline.
+    if (getComposerMode() === 'detached' && mailtoURL.length <= MAX_MAILTO_URL_LENGTH) {
+      OpenComposerWindow(accountId, 'new', '', '', mailtoURL)
+      return
+    }
+
+    composerAccountId = accountId
+    composerDraftId = null
+    composerInitialMessage = new smtp.ComposeMessage({
+      from: new smtp.Address({ name: '', address: '' }),
+      to: to.map(r => new smtp.Address(r)),
+      cc: [],
+      bcc: bcc.map(r => new smtp.Address(r)),
+      subject: '',
+      text_body: '',
+      html_body: '',
+      attachments: [],
+      request_read_receipt: false,
+    })
+    showComposer = true
+  }
+
   // Handle mailto: URL data (from command line launch)
   interface MailtoData {
     to?: string[]
@@ -1023,7 +1065,8 @@
     // input element (consistent with mail's inInput guard below) so extension
     // shortcuts don't fire from inside text fields. See [[extension-sdk-pattern]]
     // and frontend/src/lib/stores/extensionShortcuts.svelte.ts.
-    if (!inInput && dispatchExtensionShortcut(e)) {
+    // The composer can be open above an extension pane; it owns the keyboard.
+    if (!inInput && !showComposer && dispatchExtensionShortcut(e)) {
       e.preventDefault()
       e.stopPropagation()
       return
@@ -1557,7 +1600,7 @@
     <ExtensionRail />
 
     {#if getActiveExtension() === 'contacts'}
-      <ContactsPane />
+      <ContactsPane onCompose={handleComposeToRecipients} />
     {/if}
 
     {#if getActiveExtension() === 'calendar'}

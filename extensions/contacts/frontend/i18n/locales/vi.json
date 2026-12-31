@@ -48,6 +48,8 @@
     "detail": {
       "emptyState": "Chọn một liên hệ để xem chi tiết.",
       "edit": "Chỉnh sửa",
+      "compose": "Write email",
+      "composeTo": "Write email to {email}",
       "copyTooltip": "Nhấn để sao chép",
       "readonlyHint": "Chỉ đọc",
       "cardDAVReadOnlyNote": "Nguồn này chỉ đọc. Để có thể chỉnh sửa, mở Cài đặt → Nguồn danh bạ, chỉnh sửa nguồn này và bật \"Cho phép ghi\".",
@@ -152,6 +154,12 @@
       "successMessage": "Đã thiết lập đồng bộ danh bạ cho {name}",
       "completeMessage": "Đồng bộ danh bạ đã được thiết lập."
     },
+    "group": {
+      "count": "{count, plural, one {# contact} other {# contacts}}",
+      "composeBcc": "Email all (Bcc)",
+      "composeTo": "Email all (To)",
+      "bccNote": "With Bcc, recipients do not see each other's addresses."
+    },
     "toast": {
       "conflict": "Liên hệ này vừa bị thay đổi từ nơi khác. Chỉnh sửa của bạn đã bị huỷ bỏ và đã được làm mới về phiên bản mới nhất.",
       "deleted": "Đã xoá liên hệ",
@@ -166,7 +174,10 @@
       "syncSucceeded": "Đã đồng bộ danh bạ",
       "syncAllSucceeded": "Đã đồng bộ tất cả nguồn danh bạ",
       "syncNoSource": "Chọn nguồn CardDAV trong thanh bên trước.",
-      "failedAddressbookView": "Failed to save the address book view"
+      "failedAddressbookView": "Failed to save the address book view",
+      "groupWithoutEmail": "No contact in this group has an email address.",
+      "groupSkipped": "{count, plural, one {# contact without an email address was} other {# contacts without an email address were}} left out.",
+      "failedGroupCompose": "Failed to collect the email addresses of this group."
     }
   }
 }

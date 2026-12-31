@@ -330,6 +330,7 @@ Mirrors mail's "Folder Navigation" shortcuts. These fire regardless of which con
 | Shortcut | Action | Id |
 |----------|--------|----|
 | `E` | Edit the currently-focused contact | `contacts.edit` |
+| `M` | Write an email to the open contact, or to all contacts of the selected contact group (Bcc) when no contact is open | `contacts.compose` |
 | `Ctrl+N` | Open the new-contact dialog (pre-targeted to the sidebar-focused addressbook; falls back to local when the focused source isn't writable) | `contacts.new` |
 | `Ctrl+Shift+A` | Sync all contact sources (same chord as Mail's "sync all accounts" — fires whichever handler matches the active rail) | `contacts.sync_all` |
 | `Ctrl+Shift+S` | Sync the contact source currently focused in the sidebar (no-op with warning toast when a built-in entry like "All" / "Local" is focused) | `contacts.sync_source` |

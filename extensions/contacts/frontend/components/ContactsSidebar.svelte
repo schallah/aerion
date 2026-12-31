@@ -12,15 +12,17 @@
   import { contactSourcesStore } from '$extensions/contacts/frontend/stores/contactSources.svelte'
   import { contactsView, reloadContacts, selectSource } from '$extensions/contacts/frontend/stores/contactsView.svelte'
   import { toasts } from '$lib/stores/toast'
+  import type { GroupField } from '$extensions/contacts/frontend/stores/composeRecipients'
   // @ts-ignore - wailsjs bindings
   import type { backend } from '$wailsjs/go/models'
 
   interface Props {
     onSelect: () => void
     onOpenSettings?: () => void
+    onComposeGroup: (addressbookId: string, group: string, field: GroupField) => void
   }
 
-  const { onSelect, onOpenSettings }: Props = $props()
+  const { onSelect, onOpenSettings, onComposeGroup }: Props = $props()
 
   onMount(() => {
     contactSourcesStore.load()
@@ -121,8 +123,15 @@
   onSelect={pick}
 >
   {#snippet item(it: SidebarItem, { active })}
-    {#if it.group}
-      <ContactGroupItem name={it.label} count={it.group.count} {active} onclick={() => pick(it.id)} />
+    {#if it.book && it.group}
+      {@const { book, group } = it}
+      <ContactGroupItem
+        name={it.label}
+        count={group.count}
+        {active}
+        onclick={() => pick(it.id)}
+        onCompose={(field) => onComposeGroup(book.id, group.name, field)}
+      />
     {:else if it.book}
       {@const book = it.book}
       <AddressbookItem

@@ -48,6 +48,8 @@
     "detail": {
       "emptyState": "选择一个联系人以查看详细信息。",
       "edit": "编辑",
+      "compose": "Write email",
+      "composeTo": "Write email to {email}",
       "copyTooltip": "点击复制",
       "readonlyHint": "只读",
       "cardDAVReadOnlyNote": "此来源为只读。若要启用编辑，请打开 设置 → 联系人来源，编辑此来源，并开启“启用写入权限”。",
@@ -152,6 +154,12 @@
       "successMessage": "已为 {name} 设置联系人同步",
       "completeMessage": "联系人同步已设置。"
     },
+    "group": {
+      "count": "{count, plural, one {# contact} other {# contacts}}",
+      "composeBcc": "Email all (Bcc)",
+      "composeTo": "Email all (To)",
+      "bccNote": "With Bcc, recipients do not see each other's addresses."
+    },
     "toast": {
       "conflict": "此联系人已在别处被更改。您的编辑已被放弃 — 已刷新为最新版本。",
       "deleted": "联系人已删除",
@@ -166,7 +174,10 @@
       "syncSucceeded": "联系人已同步",
       "syncAllSucceeded": "所有联系人来源已同步",
       "syncNoSource": "请先在侧边栏中选择一个 CardDAV 来源。",
-      "failedAddressbookView": "Failed to save the address book view"
+      "failedAddressbookView": "Failed to save the address book view",
+      "groupWithoutEmail": "No contact in this group has an email address.",
+      "groupSkipped": "{count, plural, one {# contact without an email address was} other {# contacts without an email address were}} left out.",
+      "failedGroupCompose": "Failed to collect the email addresses of this group."
     }
   }
 }

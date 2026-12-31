@@ -48,6 +48,8 @@
     "detail": {
       "emptyState": "Velg en kontakt for å se detaljer.",
       "edit": "Rediger",
+      "compose": "Write email",
+      "composeTo": "Write email to {email}",
       "copyTooltip": "Klikk for å kopiere",
       "readonlyHint": "Skrivebeskyttet",
       "cardDAVReadOnlyNote": "Denne kilden er skrivebeskyttet. For å aktivere redigering, åpne Innstillinger → Kontaktkilder, rediger denne kilden, og slå på «Aktiver skrivetilgang».",
@@ -152,6 +154,12 @@
       "successMessage": "Kontaktsynkronisering satt opp for {name}",
       "completeMessage": "Kontaktsynkronisering er satt opp."
     },
+    "group": {
+      "count": "{count, plural, one {# contact} other {# contacts}}",
+      "composeBcc": "Email all (Bcc)",
+      "composeTo": "Email all (To)",
+      "bccNote": "With Bcc, recipients do not see each other's addresses."
+    },
     "toast": {
       "conflict": "Denne kontakten ble endret et annet sted. Redigeringen din ble forkastet – oppdatert med den nyeste versjonen.",
       "deleted": "Kontakt slettet",
@@ -166,7 +174,10 @@
       "syncSucceeded": "Kontakter synkronisert",
       "syncAllSucceeded": "Alle kontaktkilder synkronisert",
       "syncNoSource": "Velg en CardDAV-kilde i sidefeltet først.",
-      "failedAddressbookView": "Failed to save the address book view"
+      "failedAddressbookView": "Failed to save the address book view",
+      "groupWithoutEmail": "No contact in this group has an email address.",
+      "groupSkipped": "{count, plural, one {# contact without an email address was} other {# contacts without an email address were}} left out.",
+      "failedGroupCompose": "Failed to collect the email addresses of this group."
     }
   }
 }

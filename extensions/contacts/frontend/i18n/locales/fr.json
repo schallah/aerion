@@ -48,6 +48,8 @@
     "detail": {
       "emptyState": "Sélectionnez un contact pour voir les détails.",
       "edit": "Modifier",
+      "compose": "Write email",
+      "composeTo": "Write email to {email}",
       "copyTooltip": "Cliquer pour copier",
       "readonlyHint": "Lecture seule",
       "cardDAVReadOnlyNote": "Cette source est en lecture seule. Pour activer l'édition, ouvrez Paramètres → Sources de contacts, modifiez cette source et activez « Activer l'accès en écriture ».",
@@ -152,6 +154,12 @@
       "successMessage": "Synchronisation des contacts configurée pour {name}",
       "completeMessage": "La synchronisation des contacts est configurée."
     },
+    "group": {
+      "count": "{count, plural, one {# contact} other {# contacts}}",
+      "composeBcc": "Email all (Bcc)",
+      "composeTo": "Email all (To)",
+      "bccNote": "With Bcc, recipients do not see each other's addresses."
+    },
     "toast": {
       "conflict": "Ce contact a été modifié ailleurs. Vos modifications ont été ignorées — actualisé avec la dernière version.",
       "deleted": "Contact supprimé",
@@ -166,7 +174,10 @@
       "syncSucceeded": "Contacts synchronisés",
       "syncAllSucceeded": "Toutes les sources de contacts synchronisées",
       "syncNoSource": "Sélectionnez d'abord une source CardDAV dans la barre latérale.",
-      "failedAddressbookView": "Failed to save the address book view"
+      "failedAddressbookView": "Failed to save the address book view",
+      "groupWithoutEmail": "No contact in this group has an email address.",
+      "groupSkipped": "{count, plural, one {# contact without an email address was} other {# contacts without an email address were}} left out.",
+      "failedGroupCompose": "Failed to collect the email addresses of this group."
     }
   }
 }

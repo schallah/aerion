@@ -1461,4 +1461,19 @@ var migrations = []Migration{
 			ALTER TABLE accounts ADD COLUMN pgp_hide_subject INTEGER NOT NULL DEFAULT 1;
 		`,
 	},
+	{
+		Version: 49,
+		SQL: `
+			-- Authentication-Results headers of a message (#552), as JSON.
+			-- They are stored unjudged because what counts as the user's own
+			-- provider can change later. NULL means the headers have not been
+			-- looked at yet (message synced before this version); they are
+			-- then fetched when the message is opened.
+			ALTER TABLE messages ADD COLUMN auth_results TEXT;
+
+			-- Name of the server whose Authentication-Results are trusted.
+			-- Empty: detected from the account's IMAP host.
+			ALTER TABLE accounts ADD COLUMN trusted_auth_server TEXT NOT NULL DEFAULT '';
+		`,
+	},
 }

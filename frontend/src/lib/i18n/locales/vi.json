@@ -171,7 +171,17 @@
     "focusMessage": "Tập trung thư",
     "exitFocus": "Thoát chế độ tập trung",
     "darkMailToLight": "Hiển thị email này không có bộ lọc tối",
-    "darkMailToDark": "Áp dụng bộ lọc tối cho email này"
+    "darkMailToDark": "Áp dụng bộ lọc tối cho email này",
+    "authPass": "Đã xác minh tên miền người gửi",
+    "authPassNote": "Chỉ tên miền được xác minh. Điều này không có nghĩa là thư an toàn.",
+    "authFail": "Không thể xác minh thư này đến từ {domain}",
+    "authFailNote": "Điều này cũng có thể xảy ra với thư được chuyển tiếp và danh sách gửi thư.",
+    "authNone": "Chưa xác minh được tên miền người gửi",
+    "authNoneNote": "Nhà cung cấp email của bạn không báo kết quả DMARC nào dùng được.",
+    "authUnchecked": "Chưa kiểm tra tên miền người gửi",
+    "authUncheckedNote": "Không tìm thấy kết quả nào từ nhà cung cấp email của bạn trong thư này.",
+    "authCheckedBy": "Được kiểm tra bởi {server}",
+    "authOtherServers": "Đã bỏ qua kết quả từ: {servers}. Nếu đây là máy chủ của nhà cung cấp, hãy nhập vào phần Bảo mật trong cài đặt tài khoản."
   },
   "composer": {
     "newMessage": "Thư mới",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "Không thể nhập khóa người nhận. Kiểm tra định dạng tệp.",
     "berConversionTitle": "Định dạng chứng chỉ cũ",
     "berConversionMessage": "Chứng chỉ này dùng mã hóa BER cũ và cần chuyển đổi sang định dạng DER chuẩn trước khi nhập. Quá trình chuyển đổi không làm mất dữ liệu và không thay đổi nội dung chứng chỉ. Bạn có muốn tiếp tục không?",
-    "berConversionConfirm": "Chuyển đổi & Nhập"
+    "berConversionConfirm": "Chuyển đổi & Nhập",
+    "trustedAuthServer": "Máy chủ xác thực tin cậy",
+    "trustedAuthServerAuto": "Tự động phát hiện",
+    "trustedAuthServerHelp": "Tên máy chủ mà nhà cung cấp ghi trong tiêu đề Authentication-Results. Chỉ kết quả từ máy chủ này được dùng để xác minh người gửi.",
+    "trustedAuthServerSaved": "Đã lưu máy chủ xác thực",
+    "failedToUpdateTrustedAuthServer": "Không thể cập nhật máy chủ xác thực"
   },
   "contactSource": {
     "title": "Nguồn danh bạ",

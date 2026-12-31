@@ -171,7 +171,17 @@
     "focusMessage": "İletiye odaklan",
     "exitFocus": "Odak modundan çık",
     "darkMailToLight": "Bu e-postayı koyu filtre olmadan göster",
-    "darkMailToDark": "Bu e-postaya koyu filtre uygula"
+    "darkMailToDark": "Bu e-postaya koyu filtre uygula",
+    "authPass": "Gönderen alan adı doğrulandı",
+    "authPassNote": "Yalnızca alan adı doğrulandı. Bu, iletinin güvenli olduğu anlamına gelmez.",
+    "authFail": "Bu iletinin {domain} adresinden geldiği doğrulanamadı",
+    "authFailNote": "Bu durum yönlendirilen iletilerde ve posta listelerinde de görülebilir.",
+    "authNone": "Gönderen alan adı doğrulanmadı",
+    "authNoneNote": "E-posta sağlayıcınız kullanılabilir bir DMARC sonucu bildirmedi.",
+    "authUnchecked": "Gönderen alan adı denetlenmedi",
+    "authUncheckedNote": "Bu iletide e-posta sağlayıcınızdan gelen bir sonuç bulunamadı.",
+    "authCheckedBy": "Denetleyen: {server}",
+    "authOtherServers": "Yok sayılan sonuçların kaynağı: {servers}. Bu, sağlayıcınızın sunucusuysa hesap ayarlarında Güvenlik bölümüne girin."
   },
   "composer": {
     "newMessage": "Yeni İleti",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "Alıcı anahtarı içe aktarılamadı. Dosya biçimini denetleyin.",
     "berConversionTitle": "Eski Sertifika Biçimi",
     "berConversionMessage": "Bu sertifika, içe aktarmadan önce standart DER biçimine dönüştürülmesi gereken eski BER kodlamasını kullanıyor. Dönüştürme kayıpsızdır ve sertifika verilerini değiştirmez. Devam etmek istiyor musunuz?",
-    "berConversionConfirm": "Dönüştür ve İçe Aktar"
+    "berConversionConfirm": "Dönüştür ve İçe Aktar",
+    "trustedAuthServer": "Güvenilen kimlik doğrulama sunucusu",
+    "trustedAuthServerAuto": "Otomatik algıla",
+    "trustedAuthServerHelp": "Sağlayıcınızın Authentication-Results üst bilgisine yazdığı sunucu adı. Gönderenleri doğrulamak için yalnızca bu sunucunun sonuçları kullanılır.",
+    "trustedAuthServerSaved": "Kimlik doğrulama sunucusu kaydedildi",
+    "failedToUpdateTrustedAuthServer": "Kimlik doğrulama sunucusu güncellenemedi"
   },
   "contactSource": {
     "title": "Kişi Kaynakları",

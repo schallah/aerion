@@ -171,7 +171,17 @@
     "focusMessage": "Enfocar mensaje",
     "exitFocus": "Salir del modo enfoque",
     "darkMailToLight": "Mostrar este correo sin filtro oscuro",
-    "darkMailToDark": "Aplicar filtro oscuro a este correo"
+    "darkMailToDark": "Aplicar filtro oscuro a este correo",
+    "authPass": "Dominio del remitente verificado",
+    "authPassNote": "Solo se ha verificado el dominio. Esto no significa que el mensaje sea seguro.",
+    "authFail": "No se pudo verificar que este mensaje provenga de {domain}",
+    "authFailNote": "También puede ocurrir con correos reenviados y listas de correo.",
+    "authNone": "Dominio del remitente no verificado",
+    "authNoneNote": "Tu proveedor de correo no informó de ningún resultado DMARC utilizable.",
+    "authUnchecked": "Dominio del remitente no comprobado",
+    "authUncheckedNote": "No se encontraron resultados de tu proveedor de correo en este mensaje.",
+    "authCheckedBy": "Comprobado por {server}",
+    "authOtherServers": "Resultados ignorados de: {servers}. Si es el servidor de tu proveedor, indícalo en los ajustes de la cuenta, en Seguridad."
   },
   "composer": {
     "newMessage": "Nuevo mensaje",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "No se pudo importar la clave del destinatario. Revisa el formato del archivo.",
     "berConversionTitle": "Formato de certificado heredado",
     "berConversionMessage": "Este certificado usa la codificación BER heredada, que debe convertirse al formato estándar DER antes de importarlo. La conversión no pierde información ni altera los datos del certificado. ¿Quieres continuar?",
-    "berConversionConfirm": "Convertir e importar"
+    "berConversionConfirm": "Convertir e importar",
+    "trustedAuthServer": "Servidor de autenticación de confianza",
+    "trustedAuthServerAuto": "Detectar automáticamente",
+    "trustedAuthServerHelp": "Nombre del servidor que tu proveedor escribe en la cabecera Authentication-Results. Solo se usan los resultados de este servidor para verificar remitentes.",
+    "trustedAuthServerSaved": "Servidor de autenticación guardado",
+    "failedToUpdateTrustedAuthServer": "No se pudo actualizar el servidor de autenticación"
   },
   "contactSource": {
     "title": "Fuentes de contactos",

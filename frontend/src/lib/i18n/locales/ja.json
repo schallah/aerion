@@ -171,7 +171,17 @@
     "focusMessage": "メッセージにフォーカス",
     "exitFocus": "フォーカスモードを終了",
     "darkMailToLight": "このメールをダークフィルタなしで表示",
-    "darkMailToDark": "このメールにダークフィルタを適用"
+    "darkMailToDark": "このメールにダークフィルタを適用",
+    "authPass": "送信者のドメインを確認済み",
+    "authPassNote": "確認されたのはドメインのみです。メッセージが安全であることを意味するものではありません。",
+    "authFail": "このメッセージが {domain} から送信されたことを確認できませんでした",
+    "authFailNote": "転送メールやメーリングリストでも起こることがあります。",
+    "authNone": "送信者のドメインは未確認",
+    "authNoneNote": "メールプロバイダーから有効な DMARC の結果が報告されていません。",
+    "authUnchecked": "送信者のドメインは未検査",
+    "authUncheckedNote": "このメッセージにはメールプロバイダーによる結果が見つかりませんでした。",
+    "authCheckedBy": "検査したサーバー: {server}",
+    "authOtherServers": "無視された結果の送信元: {servers}。プロバイダーのサーバーである場合は、アカウント設定の「セキュリティ」で入力してください。"
   },
   "composer": {
     "newMessage": "新しいメッセージ",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "受信者のキーのインポートに失敗しました。ファイル形式を確認してください。",
     "berConversionTitle": "レガシー証明書形式",
     "berConversionMessage": "この証明書はレガシー BER エンコーディングを使用しており、インポート前に標準の DER 形式への変換が必要です。変換はロスレスで、証明書データは変更されません。続行しますか？",
-    "berConversionConfirm": "変換してインポート"
+    "berConversionConfirm": "変換してインポート",
+    "trustedAuthServer": "信頼する認証サーバー",
+    "trustedAuthServerAuto": "自動検出",
+    "trustedAuthServerHelp": "プロバイダーが Authentication-Results ヘッダーに記載するサーバー名です。送信者の確認にはこのサーバーの結果のみが使用されます。",
+    "trustedAuthServerSaved": "認証サーバーを保存しました",
+    "failedToUpdateTrustedAuthServer": "認証サーバーを更新できませんでした"
   },
   "contactSource": {
     "title": "連絡先ソース",

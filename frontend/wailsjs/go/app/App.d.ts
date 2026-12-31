@@ -15,6 +15,7 @@ import {imap} from '../models';
 import {settings} from '../models';
 import {pgp} from '../models';
 import {smime} from '../models';
+import {authresults} from '../models';
 import {appstate} from '../models';
 import {sync} from '../models';
 import {draft} from '../models';
@@ -364,6 +365,8 @@ export function GetSearchCount(arg1:string,arg2:string,arg3:string,arg4:string):
 
 export function GetSearchCountUnifiedInbox(arg1:string,arg2:string):Promise<number>;
 
+export function GetSenderAuthentication(arg1:string):Promise<authresults.Verdict>;
+
 export function GetShowMessageListCircles():Promise<boolean>;
 
 export function GetShowMessageListProfilePics():Promise<boolean>;
@@ -391,6 +394,8 @@ export function GetSystemTheme():Promise<string>;
 export function GetTermsAccepted():Promise<boolean>;
 
 export function GetThemeMode():Promise<string>;
+
+export function GetTrustedAuthServer(arg1:string):Promise<string>;
 
 export function GetTrustedCertificates(arg1:Array<string>):Promise<Array<certificate.CertificateInfo>>;
 
@@ -665,6 +670,8 @@ export function SetStartHidden(arg1:boolean):Promise<void>;
 export function SetTermsAccepted(arg1:boolean):Promise<void>;
 
 export function SetThemeMode(arg1:string):Promise<void>;
+
+export function SetTrustedAuthServer(arg1:string,arg2:string):Promise<void>;
 
 export function ShowWindow():Promise<void>;
 

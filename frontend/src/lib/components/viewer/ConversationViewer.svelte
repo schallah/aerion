@@ -11,6 +11,7 @@
   import { message as messageModels } from '../../../../wailsjs/go/models'
   import AttachmentList from './AttachmentList.svelte'
   import EmailBody, { type PrintableBody } from './EmailBody.svelte'
+  import SenderAuthentication from './SenderAuthentication.svelte'
   import { toasts } from '$lib/stores/toast'
   import { setFocusedPane, isInputElement, isComposerOpen } from '$lib/stores/keyboard.svelte'
   import { matches } from '$lib/keyboard/keymap'
@@ -1675,6 +1676,9 @@
                 {#if isExpanded}
                   <div class="px-4 pb-4 pt-0">
                     <div class="ml-13 pl-3 border-l-2 border-border">
+                      <!-- SPF/DKIM/DMARC results reported by the mail provider -->
+                      <SenderAuthentication messageId={msg.id} />
+
                       <!-- Read Receipt Banner -->
                       {#if shouldShowReadReceiptBanner(msg) && readReceiptPolicy === 'ask'}
                         <div class="flex items-center justify-between gap-3 px-3 py-2 mb-4 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-md">

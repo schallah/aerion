@@ -171,7 +171,17 @@
     "focusMessage": "Zaměřit zprávu",
     "exitFocus": "Ukončit režim zaměření",
     "darkMailToLight": "Zobrazit tento e-mail bez tmavého filtru",
-    "darkMailToDark": "Použít tmavý filtr na tento e-mail"
+    "darkMailToDark": "Použít tmavý filtr na tento e-mail",
+    "authPass": "Doména odesílatele ověřena",
+    "authPassNote": "Byla ověřena pouze doména. Neznamená to, že je zpráva bezpečná.",
+    "authFail": "Nepodařilo se ověřit, že tato zpráva pochází z {domain}",
+    "authFailNote": "Může k tomu dojít i u přeposlaných zpráv a e-mailových konferencí.",
+    "authNone": "Doména odesílatele neověřena",
+    "authNoneNote": "Váš poskytovatel pošty nenahlásil žádný použitelný výsledek DMARC.",
+    "authUnchecked": "Doména odesílatele nezkontrolována",
+    "authUncheckedNote": "V této zprávě nebyly nalezeny žádné výsledky od vašeho poskytovatele pošty.",
+    "authCheckedBy": "Zkontroloval {server}",
+    "authOtherServers": "Ignorované výsledky z: {servers}. Pokud jde o server vašeho poskytovatele, zadejte ho v nastavení účtu v části Zabezpečení."
   },
   "composer": {
     "newMessage": "Nová zpráva",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "Import klíče příjemce se nezdařil. Zkontrolujte formát souboru.",
     "berConversionTitle": "Zastaralý formát certifikátu",
     "berConversionMessage": "Tento certifikát používá zastaralé kódování BER, které vyžaduje převod do standardního formátu DER před importem. Převod je bezeztrátový a nemění data certifikátu. Chcete pokračovat?",
-    "berConversionConfirm": "Převést a importovat"
+    "berConversionConfirm": "Převést a importovat",
+    "trustedAuthServer": "Důvěryhodný ověřovací server",
+    "trustedAuthServerAuto": "Zjistit automaticky",
+    "trustedAuthServerHelp": "Název serveru, který váš poskytovatel zapisuje do hlavičky Authentication-Results. K ověření odesílatelů se používají pouze výsledky z tohoto serveru.",
+    "trustedAuthServerSaved": "Ověřovací server uložen",
+    "failedToUpdateTrustedAuthServer": "Nepodařilo se aktualizovat ověřovací server"
   },
   "contactSource": {
     "title": "Zdroje kontaktů",

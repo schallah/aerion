@@ -11,6 +11,7 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
+	"github.com/hkdb/aerion/internal/authresults"
 	"github.com/hkdb/aerion/internal/message"
 )
 
@@ -132,6 +133,7 @@ func (e *Engine) recoverFailedHeaderBatch(ctx context.Context, client *imapclien
 				m.References = string(refsJSON)
 			}
 			m.ReadReceiptTo = e.extractDispositionNotificationTo(headerBytes)
+			m.AuthResults = authresults.Encode(authresults.Extract(headerBytes))
 		}
 
 		if err := e.messageStore.Upsert(m); err != nil {

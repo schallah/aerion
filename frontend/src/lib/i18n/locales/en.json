@@ -171,7 +171,17 @@
     "focusMessage": "Focus message",
     "exitFocus": "Exit focus mode",
     "darkMailToLight": "Show this email without dark filter",
-    "darkMailToDark": "Apply dark filter to this email"
+    "darkMailToDark": "Apply dark filter to this email",
+    "authPass": "Sender domain verified",
+    "authPassNote": "Only the domain was verified. This does not mean the message is safe.",
+    "authFail": "Couldn't verify that this message came from {domain}",
+    "authFailNote": "This can also happen with forwarded mail and mailing lists.",
+    "authNone": "Sender domain not verified",
+    "authNoneNote": "Your mail provider reported no usable DMARC result.",
+    "authUnchecked": "Sender domain not checked",
+    "authUncheckedNote": "No results from your mail provider were found in this message.",
+    "authCheckedBy": "Checked by {server}",
+    "authOtherServers": "Ignored results from: {servers}. If this is your provider's server, enter it in the account settings under Security."
   },
   "composer": {
     "newMessage": "New Message",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "Failed to import recipient key. Check the file format.",
     "berConversionTitle": "Legacy Certificate Format",
     "berConversionMessage": "This certificate uses legacy BER encoding which requires conversion to the standard DER format before import. The conversion is lossless and does not alter the certificate data. Would you like to proceed?",
-    "berConversionConfirm": "Convert & Import"
+    "berConversionConfirm": "Convert & Import",
+    "trustedAuthServer": "Trusted authentication server",
+    "trustedAuthServerAuto": "Detect automatically",
+    "trustedAuthServerHelp": "Server name your provider writes in the Authentication-Results header. Only results from this server are used to verify senders.",
+    "trustedAuthServerSaved": "Authentication server saved",
+    "failedToUpdateTrustedAuthServer": "Failed to update the authentication server"
   },
   "contactSource": {
     "title": "Contact Sources",

@@ -171,7 +171,17 @@
     "focusMessage": "Schermo intero per questo messaggio",
     "exitFocus": "Esci dalla modalità a schermo intero",
     "darkMailToLight": "Mostra questo messaggio di posta elettronica senza il filtro scuro",
-    "darkMailToDark": "Applica il filtro scuro a questo messaggio di posta elettronica"
+    "darkMailToDark": "Applica il filtro scuro a questo messaggio di posta elettronica",
+    "authPass": "Dominio del mittente verificato",
+    "authPassNote": "È stato verificato solo il dominio. Non significa che il messaggio sia sicuro.",
+    "authFail": "Impossibile verificare che questo messaggio provenga da {domain}",
+    "authFailNote": "Può succedere anche con messaggi inoltrati e mailing list.",
+    "authNone": "Dominio del mittente non verificato",
+    "authNoneNote": "Il tuo provider di posta non ha indicato alcun risultato DMARC utilizzabile.",
+    "authUnchecked": "Dominio del mittente non controllato",
+    "authUncheckedNote": "In questo messaggio non sono stati trovati risultati del tuo provider di posta.",
+    "authCheckedBy": "Controllato da {server}",
+    "authOtherServers": "Risultati ignorati da: {servers}. Se è il server del tuo provider, inseriscilo nelle impostazioni dell'account, in Sicurezza."
   },
   "composer": {
     "newMessage": "Nuovo messaggio",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "Impossibile importare la chiave del destinatario. Controlla il formato del file.",
     "berConversionTitle": "Formato del certificato legacy",
     "berConversionMessage": "Questo certificato utilizza la codifica BER legacy, che richiede la conversione nel formato standard DER prima dell'importazione. La conversione è senza perdita di dati e non altera le informazioni contenute nel certificato. Vuoi procedere?",
-    "berConversionConfirm": "Converti e importa"
+    "berConversionConfirm": "Converti e importa",
+    "trustedAuthServer": "Server di autenticazione attendibile",
+    "trustedAuthServerAuto": "Rileva automaticamente",
+    "trustedAuthServerHelp": "Nome del server che il tuo provider scrive nell'intestazione Authentication-Results. Solo i risultati di questo server vengono usati per verificare i mittenti.",
+    "trustedAuthServerSaved": "Server di autenticazione salvato",
+    "failedToUpdateTrustedAuthServer": "Impossibile aggiornare il server di autenticazione"
   },
   "contactSource": {
     "title": "Fonti dei contatti",

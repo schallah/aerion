@@ -188,14 +188,16 @@ func TestMigrationV32_LocalRecordIDsRewrittenToUUIDs(t *testing.T) {
 	// reply_forward_identity_id + v41's smtp_auth_mechanism + v44's
 	// imap_require_id on accounts so the re-application's ADD COLUMNs
 	// don't collide.
-	for _, col := range []string{"no_outgoing_server", "smtp_username", "encrypted_smtp_password", "reply_forward_identity_id", "oauth_stable_id", "imap_auth_mechanism", "smtp_auth_mechanism", "imap_require_id", "pgp_hide_subject"} {
+	for _, col := range []string{"no_outgoing_server", "smtp_username", "encrypted_smtp_password", "reply_forward_identity_id", "oauth_stable_id", "imap_auth_mechanism", "smtp_auth_mechanism", "imap_require_id", "pgp_hide_subject", "trusted_auth_server"} {
 		if _, err := db.Exec(`ALTER TABLE accounts DROP COLUMN ` + col); err != nil {
 			t.Fatalf("drop accounts.%s for re-migrate: %v", col, err)
 		}
 	}
 	// Same for v39's body_failed on messages.
-	if _, err := db.Exec(`ALTER TABLE messages DROP COLUMN body_failed`); err != nil {
-		t.Fatalf("drop messages.body_failed for re-migrate: %v", err)
+	for _, col := range []string{"body_failed", "auth_results"} {
+		if _, err := db.Exec(`ALTER TABLE messages DROP COLUMN ` + col); err != nil {
+			t.Fatalf("drop messages.%s for re-migrate: %v", col, err)
+		}
 	}
 	// And v43's reply_to on drafts.
 	if _, err := db.Exec(`ALTER TABLE drafts DROP COLUMN reply_to`); err != nil {
@@ -348,14 +350,16 @@ func TestMigrationV33_CleansExistingOrphans(t *testing.T) {
 		}
 	}
 	// Same for v37 + v38 + v40 + v41 + v42's accounts columns.
-	for _, col := range []string{"no_outgoing_server", "smtp_username", "encrypted_smtp_password", "reply_forward_identity_id", "oauth_stable_id", "imap_auth_mechanism", "smtp_auth_mechanism", "imap_require_id", "pgp_hide_subject"} {
+	for _, col := range []string{"no_outgoing_server", "smtp_username", "encrypted_smtp_password", "reply_forward_identity_id", "oauth_stable_id", "imap_auth_mechanism", "smtp_auth_mechanism", "imap_require_id", "pgp_hide_subject", "trusted_auth_server"} {
 		if _, err := db.Exec(`ALTER TABLE accounts DROP COLUMN ` + col); err != nil {
 			t.Fatalf("drop accounts.%s for re-migrate: %v", col, err)
 		}
 	}
 	// And v39's body_failed on messages.
-	if _, err := db.Exec(`ALTER TABLE messages DROP COLUMN body_failed`); err != nil {
-		t.Fatalf("drop messages.body_failed for re-migrate: %v", err)
+	for _, col := range []string{"body_failed", "auth_results"} {
+		if _, err := db.Exec(`ALTER TABLE messages DROP COLUMN ` + col); err != nil {
+			t.Fatalf("drop messages.%s for re-migrate: %v", col, err)
+		}
 	}
 	// And v43's reply_to on drafts.
 	if _, err := db.Exec(`ALTER TABLE drafts DROP COLUMN reply_to`); err != nil {

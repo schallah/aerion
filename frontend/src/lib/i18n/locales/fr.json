@@ -171,7 +171,17 @@
     "focusMessage": "Mode focus (message)",
     "exitFocus": "Quitter le mode focus",
     "darkMailToLight": "Afficher cet e-mail sans filtre sombre",
-    "darkMailToDark": "Appliquer le filtre sombre à cet e-mail"
+    "darkMailToDark": "Appliquer le filtre sombre à cet e-mail",
+    "authPass": "Domaine de l'expéditeur vérifié",
+    "authPassNote": "Seul le domaine a été vérifié. Cela ne signifie pas que le message est sûr.",
+    "authFail": "Impossible de vérifier que ce message provient de {domain}",
+    "authFailNote": "Cela peut aussi arriver avec les messages transférés et les listes de diffusion.",
+    "authNone": "Domaine de l'expéditeur non vérifié",
+    "authNoneNote": "Votre fournisseur de messagerie n'a signalé aucun résultat DMARC exploitable.",
+    "authUnchecked": "Domaine de l'expéditeur non contrôlé",
+    "authUncheckedNote": "Aucun résultat de votre fournisseur de messagerie n'a été trouvé dans ce message.",
+    "authCheckedBy": "Contrôlé par {server}",
+    "authOtherServers": "Résultats ignorés de : {servers}. S'il s'agit du serveur de votre fournisseur, indiquez-le dans les paramètres du compte, sous Sécurité."
   },
   "composer": {
     "newMessage": "Nouveau message",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "Échec de l'import de la clé destinataire.",
     "berConversionTitle": "Format de certificat hérité",
     "berConversionMessage": "Ce certificat utilise l'encodage BER et doit être converti en DER standard. La conversion est sans perte. Voulez-vous continuer ?",
-    "berConversionConfirm": "Convertir et Importer"
+    "berConversionConfirm": "Convertir et Importer",
+    "trustedAuthServer": "Serveur d'authentification de confiance",
+    "trustedAuthServerAuto": "Détecter automatiquement",
+    "trustedAuthServerHelp": "Nom du serveur que votre fournisseur inscrit dans l'en-tête Authentication-Results. Seuls les résultats de ce serveur servent à vérifier les expéditeurs.",
+    "trustedAuthServerSaved": "Serveur d'authentification enregistré",
+    "failedToUpdateTrustedAuthServer": "Échec de la mise à jour du serveur d'authentification"
   },
   "contactSource": {
     "title": "Sources de contacts",

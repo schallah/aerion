@@ -12,6 +12,8 @@
   import { contactSourcesStore } from '$lib/stores/contactSources.svelte'
   import { isAccountExpanded, setAccountExpanded, isUnifiedInboxExpanded, setUnifiedInboxExpanded, setFolderCollapsed, getUIState, getUIStateVersion, saveUIState } from '$lib/stores/uiState.svelte'
   import { setFocusedPane } from '$lib/stores/keyboard.svelte'
+  import { bindings } from '$lib/keyboard/keymap'
+  import { formatChord } from '$lib/keyboard/chord'
   import { _ } from '$lib/i18n'
   // @ts-ignore - wailsjs path
   import { account, folder } from '../../../../wailsjs/go/models'
@@ -115,6 +117,7 @@
     onUnifiedFolderSelect?: (accountId: string, folderId: string, folderPath: string, folderName: string, folderType: string) => void
     onUnifiedInboxSelect?: () => void
     onCompose?: () => void
+    onSearch?: () => void
     onMessagesMoved?: () => void
     selectedAccountId?: string | null
     selectedFolderId?: string | null
@@ -130,6 +133,7 @@
     onUnifiedFolderSelect,
     onUnifiedInboxSelect,
     onCompose,
+    onSearch,
     onMessagesMoved,
     selectedAccountId = null,
     selectedFolderId = null,
@@ -142,6 +146,12 @@
 
   // Unified inbox state
   let unifiedUnreadCount = $state(0)
+
+  // Tooltip of the search button, with the current (rebindable) shortcut
+  const searchTitle = $derived.by(() => {
+    const chords = bindings('global.command_palette').map(formatChord).join(' / ')
+    return chords ? `${$_('common.search')} (${chords})` : $_('common.search')
+  })
 
   // Dialog state
   let showAccountDialog = $state(false)
@@ -596,6 +606,14 @@
       >
         <Icon icon="mdi:pencil" class="w-4 h-4" />
         <span>{$_('sidebar.compose')}</span>
+      </button>
+      <button
+        class="p-2 rounded-md hover:bg-muted transition-colors flex-shrink-0"
+        title={searchTitle}
+        aria-label={searchTitle}
+        onclick={onSearch}
+      >
+        <Icon icon="mdi:magnify" class="w-5 h-5 text-muted-foreground" />
       </button>
       {#if showBackButton}
         <button

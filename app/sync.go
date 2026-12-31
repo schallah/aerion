@@ -19,9 +19,26 @@ import (
 // Sync API - Exposed to frontend via Wails bindings
 // ============================================================================
 
+// syncFolderDebounce is how soon after a sync request SyncFolder ignores the
+// next one for the same folder.
+const syncFolderDebounce = 500 * time.Millisecond
+
+// syncDraftsFolder syncs the Drafts folder after a draft was saved or deleted.
+// Unlike SyncFolder it waits until a request is no longer ignored: sending or
+// discarding right after an autosave would otherwise leave the deleted draft
+// in the sidebar count until the next scheduled sync.
+func (a *App) syncDraftsFolder(accountID, folderID string) error {
+	a.syncMu.Lock()
+	wait := syncFolderDebounce - time.Since(a.syncLastRequest[accountID+":"+folderID])
+	a.syncMu.Unlock()
+	if wait > 0 {
+		time.Sleep(wait)
+	}
+	return a.SyncFolder(accountID, folderID)
+}
+
 // SyncFolder synchronizes messages for a folder with the IMAP server
 func (a *App) SyncFolder(accountID, folderID string) error {
-	const debounceMs = 500
 	log := logging.WithComponent("app")
 
 	// Use composite key to allow multiple folders to sync concurrently
@@ -31,7 +48,7 @@ func (a *App) SyncFolder(accountID, folderID string) error {
 
 	// Check debounce - if last request for this folder was within 500ms, skip
 	if lastReq, exists := a.syncLastRequest[syncKey]; exists {
-		if time.Since(lastReq) < time.Duration(debounceMs)*time.Millisecond {
+		if time.Since(lastReq) < syncFolderDebounce {
 			a.syncMu.Unlock()
 			log.Info().Str("account", accountID).Str("folder", folderID).Msg("SyncFolder debounced, skipping")
 			return nil // Silently ignore

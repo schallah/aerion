@@ -161,7 +161,15 @@
         </span>
       {/if}
       <span class="flex-1"></span>
-      {#if tree.folder.unreadCount > 0}
+      {#if tree.folder.type === 'drafts'}
+        <!-- Drafts are always read, so show how many there are, in a quieter
+             style than unread mail -->
+        {#if tree.folder.totalCount > 0}
+          <span class="px-1.5 py-0.5 text-xs font-medium rounded-full border border-border text-muted-foreground">
+            {tree.folder.totalCount}
+          </span>
+        {/if}
+      {:else if tree.folder.unreadCount > 0}
         <span
           class="px-1.5 py-0.5 text-xs font-medium rounded-full bg-primary text-primary-foreground"
         >

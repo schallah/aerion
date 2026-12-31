@@ -1,6 +1,7 @@
 import {
   GetAccounts,
   GetFolderTree,
+  GetFolders,
   SyncAccountComplete,
   SyncAllComplete,
   CancelAllSyncs,
@@ -93,6 +94,7 @@ class AccountStore {
       // Update folder counts locally instead of reloading from DB
       for (const acc of this.accounts) {
         this.updateFolderCountsInTree(acc.folders, folderCounts)
+        void this.refreshDraftsTotal(acc, folderCounts)
       }
       // Trigger reactivity by reassigning the array reference
       this.accounts = [...this.accounts]
@@ -281,6 +283,34 @@ class AccountStore {
         this.updateFolderCountsInTree(tree.children, counts)
       }
     }
+  }
+
+  /**
+   * The sidebar shows the number of drafts, but the counts event only carries
+   * unread counts: fetch the total when the Drafts folder is among them.
+   */
+  private async refreshDraftsTotal(acc: AccountWithFolders, counts: Record<string, number>): Promise<void> {
+    const drafts = this.findDraftsFolder(acc.folders)
+    if (!drafts || counts[drafts.id] === undefined) return
+    try {
+      const current = (await GetFolders(acc.account.id))?.find((f) => f.id === drafts.id)
+      // Look the folder up again: the tree may have been reloaded meanwhile
+      const shown = this.findDraftsFolder(this.accounts.find((a) => a.account.id === acc.account.id)?.folders ?? [])
+      if (!current || !shown || shown.totalCount === current.totalCount) return
+      shown.totalCount = current.totalCount
+      this.accounts = [...this.accounts]
+    } catch (err) {
+      console.error('Failed to refresh the drafts count:', err)
+    }
+  }
+
+  private findDraftsFolder(trees: folder.FolderTree[]): folder.Folder | null {
+    for (const tree of trees) {
+      if (tree.folder?.type === 'drafts') return tree.folder
+      const found = this.findDraftsFolder(tree.children ?? [])
+      if (found) return found
+    }
+    return null
   }
 
   /**

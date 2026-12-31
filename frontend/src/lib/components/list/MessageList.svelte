@@ -507,8 +507,7 @@
         selectedThreadId = pendingSelectThreadId
         pendingSelectThreadId = null
         scrollToIndex(conversations.findIndex(c => c.threadId === selectedThreadId))
-      }
-      if (!pendingSelectThreadId && (folderChanged || !selectedThreadId)) {
+      } else if (!pendingSelectThreadId && (folderChanged || !selectedThreadId)) {
         selectedThreadId = conversations[0].threadId
       }
       totalCount = count

@@ -288,7 +288,8 @@
 </script>
 
 <div bind:this={containerElement} class="relative">
-  <div class="flex flex-wrap items-center gap-1">
+  <!-- Limited height: many recipients must not push subject and body out of view -->
+  <div class="flex flex-wrap items-center gap-1 max-h-32 overflow-y-auto">
     <!-- Recipient chips -->
     {#each recipients as recipient, index (recipient.address + ':' + index)}
       <div

@@ -74,25 +74,23 @@ var migrations = []extensions.Migration{
 			);
 		`,
 	},
-	{
-		Version: 3,
-		SQL: `
-			-- addressbook_view: how the sidebar shows a CardDAV addressbook.
-			-- "hidden" is display-only and unrelated to core's
-			-- contact_source_addressbooks.enabled, which controls syncing.
-			--
-			-- addressbook_id mirrors core's contact_source_addressbooks.id;
-			-- no FK across DBs. A row is only written once the user changes
-			-- something, and orphans are inert.
-
-			CREATE TABLE addressbook_view (
-				addressbook_id   TEXT PRIMARY KEY,
-				hidden           INTEGER NOT NULL DEFAULT 0,
-				groups_collapsed INTEGER NOT NULL DEFAULT 0
-			);
-		`,
-	},
 }
+
+// localSchema holds tables that only this build needs. They have no migration
+// number, so the next official migration of this extension is not skipped.
+//
+// addressbook_view: how the sidebar shows a CardDAV addressbook. "hidden" is
+// display-only and unrelated to core's contact_source_addressbooks.enabled,
+// which controls syncing. addressbook_id mirrors core's
+// contact_source_addressbooks.id; no FK across DBs. A row is only written once
+// the user changes something, and orphans are inert.
+const localSchema = `
+	CREATE TABLE IF NOT EXISTS addressbook_view (
+		addressbook_id   TEXT PRIMARY KEY,
+		hidden           INTEGER NOT NULL DEFAULT 0,
+		groups_collapsed INTEGER NOT NULL DEFAULT 0
+	);
+`
 
 // Store wraps the per-extension DB for the Contacts extension. Phase 2b.3
 // gives it its first real use: per-record OAuth ETag tracking for Google
@@ -109,6 +107,10 @@ func NewStore(dataDir string) (*Store, error) {
 	s, err := extensions.OpenStore(dataDir, "contacts", migrations)
 	if err != nil {
 		return nil, err
+	}
+	if _, err := s.DB().Exec(localSchema); err != nil {
+		_ = s.Close()
+		return nil, fmt.Errorf("contacts: create local tables: %w", err)
 	}
 	return &Store{Store: s}, nil
 }

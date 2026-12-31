@@ -41,6 +41,21 @@ type Folder struct {
 	// Sync state
 	LastSync   *time.Time `json:"lastSync,omitempty"`
 	Subscribed bool       `json:"subscribed"` // IMAP subscription state
+
+	// NotifyNewMail raises a desktop notification for new mail in this folder.
+	// Local preference, off by default. The inbox always notifies.
+	NotifyNewMail bool `json:"notifyNewMail"`
+}
+
+// CanNotify returns true if the user can turn on new-mail notifications for
+// this folder. The inbox always notifies; Sent and Drafts only hold the user's
+// own messages.
+func (f *Folder) CanNotify() bool {
+	switch f.Type {
+	case TypeInbox, TypeSent, TypeDrafts:
+		return false
+	}
+	return true
 }
 
 // IsSpecial returns true if this is a special folder (inbox, sent, etc.)

@@ -818,6 +818,10 @@ export function GetUnifiedInboxUnreadCount() {
   return window['go']['app']['App']['GetUnifiedInboxUnreadCount']();
 }
 
+export function GetUnreadBadge() {
+  return window['go']['app']['App']['GetUnreadBadge']();
+}
+
 export function GetUnverifiedRecipientPGPKeys(arg1) {
   return window['go']['app']['App']['GetUnverifiedRecipientPGPKeys'](arg1);
 }
@@ -892,6 +896,10 @@ export function IsOAuthConfigured(arg1) {
 
 export function IsReady() {
   return window['go']['app']['App']['IsReady']();
+}
+
+export function IsUnreadBadgeSupported() {
+  return window['go']['app']['App']['IsUnreadBadgeSupported']();
 }
 
 export function LinkAccountContactSource(arg1, arg2, arg3) {
@@ -1242,6 +1250,10 @@ export function SetExtensionEnabled(arg1, arg2) {
   return window['go']['app']['App']['SetExtensionEnabled'](arg1, arg2);
 }
 
+export function SetFolderNotify(arg1, arg2) {
+  return window['go']['app']['App']['SetFolderNotify'](arg1, arg2);
+}
+
 export function SetLanguage(arg1) {
   return window['go']['app']['App']['SetLanguage'](arg1);
 }
@@ -1348,6 +1360,10 @@ export function SetThemeMode(arg1) {
 
 export function SetTrustedAuthServer(arg1, arg2) {
   return window['go']['app']['App']['SetTrustedAuthServer'](arg1, arg2);
+}
+
+export function SetUnreadBadge(arg1) {
+  return window['go']['app']['App']['SetUnreadBadge'](arg1);
 }
 
 export function ShowWindow() {

@@ -565,6 +565,13 @@ func (a *App) handleNewMailNotification(info sync.NewMailInfo) {
 		Int("count", info.Count).
 		Msg("New mail notification")
 
+	// Folder syncs already name the newest arrival. The inbox path only knows
+	// the count, so take the most recent conversation (sorted by newest first).
+	if info.FolderName != "" {
+		a.sendSystemNotification(info, info.Subject, info.FromName, info.FromEmail, info.ThreadID)
+		return
+	}
+
 	// Get the most recent conversation for the notification
 	var subject, fromName, fromEmail, threadID string
 
@@ -603,10 +610,16 @@ func (a *App) sendSystemNotification(info sync.NewMailInfo, subject, fromName, f
 		}
 		title = "New email from " + sender
 		body = subject
+		if info.FolderName != "" {
+			title += " in " + info.FolderName
+		}
 	} else {
 		// Multiple messages notification
 		title = "New emails"
 		body = info.AccountName
+		if info.FolderName != "" {
+			body += " - " + info.FolderName
+		}
 	}
 
 	// Use the notifier if available

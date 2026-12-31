@@ -221,7 +221,7 @@ func (db *DB) Migrate() error {
 		}
 	}
 
-	return nil
+	return db.ensureLocalColumns()
 }
 
 func (db *DB) applyMigration(m Migration) error {

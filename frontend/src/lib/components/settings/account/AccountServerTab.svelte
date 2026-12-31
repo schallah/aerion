@@ -12,10 +12,11 @@
   // @ts-ignore - wailsjs path
   import { account, certificate, app } from '../../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs path
-  import { GetAccountFoldersForMapping, GetAutoDetectedFolders, GetTrustedCertificates, RemoveTrustedCertificate, GetFolders, SubscribeFolder, UnsubscribeFolder, SubscribeAllFolders } from '../../../../../wailsjs/go/app/App'
+  import { GetAccountFoldersForMapping, GetAutoDetectedFolders, GetTrustedCertificates, RemoveTrustedCertificate, GetFolders, SubscribeFolder, UnsubscribeFolder, SetFolderNotify, SubscribeAllFolders } from '../../../../../wailsjs/go/app/App'
   // @ts-ignore - wailsjs path
   import { folder } from '../../../../../wailsjs/go/models'
   import { Button } from '$lib/components/ui/button'
+  import FolderSyncList from './FolderSyncList.svelte'
   import { _ } from '$lib/i18n'
   import ConfirmDialog from '$lib/components/ui/confirm-dialog/ConfirmDialog.svelte'
 
@@ -182,8 +183,6 @@
   let loadingSyncFolders = $state(false)
   let syncFolders = $state<folder.Folder[]>([])
 
-  const coreFolderTypes = ['inbox', 'drafts', 'sent']
-
   async function loadSyncFolders() {
     if (syncFolders.length > 0) return
     loadingSyncFolders = true
@@ -226,6 +225,18 @@
       )
     } catch (err) {
       console.error('Failed to update folder subscription:', err)
+    }
+  }
+
+  async function handleFolderNotifyToggle(f: folder.Folder, enabled: boolean) {
+    try {
+      await SetFolderNotify(f.id, enabled)
+      // Update local state
+      syncFolders = syncFolders.map(sf =>
+        sf.id === f.id ? { ...sf, notifyNewMail: enabled } as folder.Folder : sf
+      )
+    } catch (err) {
+      console.error('Failed to update folder notifications:', err)
     }
   }
 
@@ -783,33 +794,19 @@
             />
           </div>
 
-          <!-- Folder checklist (when sync all is off) -->
-          {#if !syncAllFolders}
-            {#if loadingSyncFolders}
-              <div class="flex items-center gap-2 text-sm text-muted-foreground">
-                <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
-                {$_('account.loadingFolders')}
-              </div>
-            {:else}
-              <div class="space-y-1 max-h-48 overflow-y-auto">
-                {#each syncFolders as f (f.id)}
-                  {@const isCore = coreFolderTypes.includes(f.type)}
-                  <label class="flex items-center gap-2 cursor-pointer py-0.5 {isCore ? 'opacity-60' : ''}">
-                    <input
-                      type="checkbox"
-                      checked={isCore || f.subscribed}
-                      disabled={isCore}
-                      onchange={(e) => handleFolderSubscriptionToggle(f, (e.target as HTMLInputElement).checked)}
-                      class="rounded border-border"
-                    />
-                    <span class="text-sm truncate">{f.path}</span>
-                    {#if isCore}
-                      <span class="text-xs text-muted-foreground">({$_('account.alwaysSynced')})</span>
-                    {/if}
-                  </label>
-                {/each}
-              </div>
-            {/if}
+          <!-- Folder checklist: sync (fixed when sync all is on) and notifications -->
+          {#if loadingSyncFolders}
+            <div class="flex items-center gap-2 text-sm text-muted-foreground">
+              <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+              {$_('account.loadingFolders')}
+            </div>
+          {:else}
+            <FolderSyncList
+              folders={syncFolders}
+              syncAll={syncAllFolders}
+              onSubscriptionToggle={handleFolderSubscriptionToggle}
+              onNotifyToggle={handleFolderNotifyToggle}
+            />
           {/if}
         {/if}
       </div>

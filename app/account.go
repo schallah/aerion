@@ -306,6 +306,7 @@ func (a *App) RemoveAccount(id string) error {
 
 	// Scale database connection pool after removing account
 	a.updateDBConnectionPool()
+	a.refreshUnreadBadge()
 
 	log.Info().Str("account_id", id).Msg("Account removed")
 	return nil
@@ -317,6 +318,7 @@ func (a *App) SetAccountEnabled(id string, enabled bool) error {
 	if err != nil {
 		return err
 	}
+	a.refreshUnreadBadge()
 
 	// Update IDLE manager
 	if a.idleManager != nil {

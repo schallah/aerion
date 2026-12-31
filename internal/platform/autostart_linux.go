@@ -12,13 +12,13 @@ import (
 )
 
 const (
-	autostartFilename = "io.github.hkdb.Aerion.desktop"
+	autostartFilename = "io.github.schallah.Aerion.desktop"
 	desktopEntryTmpl  = `[Desktop Entry]
 Type=Application
 Name=Aerion
 Comment=Aerion Email Client
 Exec=%s
-Icon=io.github.hkdb.Aerion
+Icon=io.github.schallah.Aerion
 Terminal=false
 Categories=Network;Email;
 X-GNOME-Autostart-enabled=true

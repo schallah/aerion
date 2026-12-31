@@ -42,6 +42,7 @@ const (
 	KeyShowMessageListProfilePics = "show_message_list_profile_pics" // render contact photos in the message-list avatar slot (default off)
 	KeyAlwaysShowMessageCheckbox  = "always_show_message_checkbox"   // reserve a fixed checkbox column instead of the hover/swipe slide-reveal (default off)
 	KeyShowViewerCircles          = "show_viewer_circles"
+	KeyUnreadBadge                = "unread_badge"            // unread badge on the taskbar icon (default off)
 	KeyLastSeenVersion            = "last_seen_version"       // for "What's new in this version" launch dialog
 	KeyOAuthWarningDisabled       = "oauth_warning_disabled"  // user toggled "Don't show again" on the missing-OAuth-creds launch warning
 	KeySpellcheckEnabled          = "spellcheck_enabled"      // composer spellcheck master toggle (defaults on)
@@ -996,6 +997,25 @@ func (s *Store) SetDarkComposerBody(enabled bool) error {
 		value = "true"
 	}
 	return s.Set(KeyDarkComposerBody, value)
+}
+
+// GetUnreadBadge returns whether the taskbar icon shows a badge while there is
+// unread mail. Off by default.
+func (s *Store) GetUnreadBadge() (bool, error) {
+	value, err := s.Get(KeyUnreadBadge)
+	if err != nil {
+		return false, err
+	}
+	return value == "true", nil
+}
+
+// SetUnreadBadge persists the unread-badge toggle.
+func (s *Store) SetUnreadBadge(enabled bool) error {
+	value := "false"
+	if enabled {
+		value = "true"
+	}
+	return s.Set(KeyUnreadBadge, value)
 }
 
 // ReadNativeTitleBar opens the database directly to read the native_titlebar setting.

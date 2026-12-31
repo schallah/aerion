@@ -223,7 +223,7 @@ func runMainMode(mailtoData *app.MailtoData, rawMailtoArg string) {
 		},
 		Linux: &linux.Options{
 			WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand,
-			ProgramName:      "io.github.hkdb.Aerion",
+			ProgramName:      "io.github.schallah.Aerion",
 		},
 	})
 
@@ -316,7 +316,7 @@ func runComposerMode() {
 		},
 		Linux: &linux.Options{
 			WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand,
-			ProgramName:      "io.github.hkdb.Aerion",
+			ProgramName:      "io.github.schallah.Aerion",
 		},
 	})
 

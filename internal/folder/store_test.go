@@ -322,3 +322,84 @@ func TestAdjustCounts(t *testing.T) {
 		t.Fatal("AdjustCounts on an unknown folder returned nil error")
 	}
 }
+
+func TestNotifyNewMailSurvivesUpdate(t *testing.T) {
+	db := openTestDB(t)
+	createTestAccount(t, db, "acc1")
+	store := NewStore(db)
+
+	f := &Folder{AccountID: "acc1", Name: "Lists", Path: "Lists", Type: TypeFolder}
+	if err := store.Create(f); err != nil {
+		t.Fatal(err)
+	}
+
+	// A sync reads the folder, the user flips the switch, the sync writes back.
+	stale, err := store.Get(f.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stale.NotifyNewMail {
+		t.Fatal("notifications must be off by default")
+	}
+	if err := store.SetNotifyNewMail(f.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Update(stale); err != nil {
+		t.Fatal(err)
+	}
+
+	folders, err := store.List("acc1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(folders) != 1 || !folders[0].NotifyNewMail {
+		t.Fatalf("setting lost after Update: %+v", folders)
+	}
+}
+
+func TestCanNotify(t *testing.T) {
+	want := map[Type]bool{
+		TypeInbox: false, TypeSent: false, TypeDrafts: false,
+		TypeFolder: true, TypeArchive: true, TypeSpam: true, TypeTrash: true,
+	}
+	for typ, exp := range want {
+		if got := (&Folder{Type: typ}).CanNotify(); got != exp {
+			t.Errorf("CanNotify(%s) = %v, want %v", typ, got, exp)
+		}
+	}
+}
+
+func TestCountUnreadForBadge(t *testing.T) {
+	db := openTestDB(t)
+	store := NewStore(db)
+	createTestAccount(t, db, "on")
+	createTestAccount(t, db, "off")
+	if _, err := db.Exec(`UPDATE accounts SET enabled = 0 WHERE id = 'off'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if n, err := store.CountUnreadForBadge(); err != nil || n != 0 {
+		t.Fatalf("empty database: got %d, %v", n, err)
+	}
+
+	for _, f := range []*Folder{
+		{ID: "inbox", AccountID: "on", Name: "Inbox", Path: "INBOX", Type: TypeInbox, UnreadCount: 3},
+		{ID: "lists", AccountID: "on", Name: "Lists", Path: "Lists", Type: TypeFolder, UnreadCount: 5},
+		{ID: "spam", AccountID: "on", Name: "Spam", Path: "Spam", Type: TypeSpam, UnreadCount: 100},
+		{ID: "off-inbox", AccountID: "off", Name: "Inbox", Path: "INBOX", Type: TypeInbox, UnreadCount: 1000},
+	} {
+		if err := store.Create(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := store.CountUnreadForBadge(); err != nil || n != 3 {
+		t.Fatalf("inbox only: got %d, %v, want 3", n, err)
+	}
+
+	if err := store.SetNotifyNewMail("lists", true); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := store.CountUnreadForBadge(); err != nil || n != 8 {
+		t.Fatalf("inbox and notifying folder: got %d, %v, want 8", n, err)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/hkdb/aerion/internal/logging"
+	"github.com/hkdb/aerion/internal/platform"
 	"github.com/hkdb/aerion/internal/settings"
 	"github.com/hkdb/aerion/internal/smtp"
 )
@@ -99,6 +100,25 @@ func (a *App) GetAlwaysShowMessageCheckbox() (bool, error) {
 // SetAlwaysShowMessageCheckbox enables or disables the always-reserved checkbox column
 func (a *App) SetAlwaysShowMessageCheckbox(enabled bool) error {
 	return a.settingsStore.SetAlwaysShowMessageCheckbox(enabled)
+}
+
+// IsUnreadBadgeSupported returns whether this platform can show an unread badge
+func (a *App) IsUnreadBadgeSupported() bool {
+	return platform.UnreadBadgeSupported()
+}
+
+// GetUnreadBadge returns whether the taskbar icon shows a badge for unread mail
+func (a *App) GetUnreadBadge() (bool, error) {
+	return a.settingsStore.GetUnreadBadge()
+}
+
+// SetUnreadBadge enables or disables the unread badge on the taskbar icon
+func (a *App) SetUnreadBadge(enabled bool) error {
+	if err := a.settingsStore.SetUnreadBadge(enabled); err != nil {
+		return err
+	}
+	a.refreshUnreadBadge()
+	return nil
 }
 
 // GetShowMessageListCircles returns whether colored sender circles are shown in the message list

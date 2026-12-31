@@ -48,6 +48,12 @@
       "syncingGeneric": "同期中…",
       "syncError": "同期に失敗しました"
     },
+    "sidePanel": {
+      "show": "カレンダーパネルを表示",
+      "hide": "カレンダーパネルを非表示",
+      "resize": "カレンダーパネルの幅を変更",
+      "weekShort": "週"
+    },
     "viewSwitcher": {
       "month": "月",
       "week": "週",

@@ -48,6 +48,12 @@
       "syncingGeneric": "正在同步…",
       "syncError": "同步失败"
     },
+    "sidePanel": {
+      "show": "显示日历面板",
+      "hide": "隐藏日历面板",
+      "resize": "调整日历面板宽度",
+      "weekShort": "周"
+    },
     "viewSwitcher": {
       "month": "月",
       "week": "周",

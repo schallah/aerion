@@ -48,6 +48,12 @@
       "syncingGeneric": "Sincronizando…",
       "syncError": "Error de sincronización"
     },
+    "sidePanel": {
+      "show": "Mostrar el panel de calendario",
+      "hide": "Ocultar el panel de calendario",
+      "resize": "Cambiar el ancho del panel de calendario",
+      "weekShort": "Sem."
+    },
     "viewSwitcher": {
       "month": "Mes",
       "week": "Semana",

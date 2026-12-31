@@ -48,6 +48,12 @@
       "syncingGeneric": "Synchronizace…",
       "syncError": "Synchronizace selhala"
     },
+    "sidePanel": {
+      "show": "Zobrazit panel kalendáře",
+      "hide": "Skrýt panel kalendáře",
+      "resize": "Změnit šířku panelu kalendáře",
+      "weekShort": "Týd."
+    },
     "viewSwitcher": {
       "month": "Měsíc",
       "week": "Týden",

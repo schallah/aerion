@@ -48,6 +48,12 @@
       "syncingGeneric": "Senkronize ediliyor…",
       "syncError": "Senkronizasyon başarısız"
     },
+    "sidePanel": {
+      "show": "Takvim panelini göster",
+      "hide": "Takvim panelini gizle",
+      "resize": "Takvim paneli genişliğini değiştir",
+      "weekShort": "Hf."
+    },
     "viewSwitcher": {
       "month": "Ay",
       "week": "Hafta",

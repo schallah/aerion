@@ -37,6 +37,7 @@
       "errorName": "El nombre de la fuente es obligatorio."
     },
     "sidebar": {
+      "subscriptions": "Subscribed calendars",
       "title": "Calendarios",
       "addSource": "Agregar fuente CalDAV",
       "settings": "Configuración del calendario",

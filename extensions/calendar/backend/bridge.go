@@ -280,6 +280,18 @@ func (b *CalendarBridge) Calendar_AddICSSource(name, url, color string) (string,
 	return sourceID, nil
 }
 
+// Calendar_GetICSSourceURL returns the full address of an .ics subscription.
+// The source DTO only carries the host, because the address may be secret.
+func (b *CalendarBridge) Calendar_GetICSSourceURL(sourceID string) (string, error) {
+	if !b.gateEnabled() {
+		return "", errors.New("calendar: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return "", err
+	}
+	return b.api.ICSSourceURL(sourceID)
+}
+
 // Calendar_AddLocalSource creates a local (non-CalDAV) source. Calendars
 // added under it via Calendar_AddLocalCalendar live entirely in the
 // extension's SQLite — no remote sync. Idempotent on (name).

@@ -70,6 +70,8 @@ export function Calendar_ForceSyncSource(arg1:string):Promise<void>;
 
 export function Calendar_GetEvent(arg1:string):Promise<backend.Event>;
 
+export function Calendar_GetICSSourceURL(arg1:string):Promise<string>;
+
 export function Calendar_GrantCalendarAccess(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function Calendar_ListCalendars(arg1:string):Promise<Array<backend.Calendar>>;

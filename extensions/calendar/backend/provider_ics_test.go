@@ -520,3 +520,30 @@ func TestICSEvents_NotCountedAsBusyAndNoRSVP(t *testing.T) {
 		t.Errorf("RSVP changed the stored event to %q", got)
 	}
 }
+
+func TestICSSourceURL(t *testing.T) {
+	f := newICSFixture(t, twoEvents())
+	want := f.secrets.values[f.sourceID]
+	if got, err := f.api.ICSSourceURL(f.sourceID); err != nil || got != want || !strings.Contains(got, icsTestToken) {
+		t.Errorf("got %q, %v; want the full address", got, err)
+	}
+
+	f.secrets.values[f.sourceID] = "https://user:geheim@example.com/a.ics"
+	if got, err := f.api.ICSSourceURL(f.sourceID); err != nil || got != "https://user:xxxxx@example.com/a.ics" {
+		t.Errorf("got %q, %v; want the password masked", got, err)
+	}
+
+	// Without a stored address the dialog falls back to the host.
+	_ = f.secrets.Delete(f.sourceID)
+	if got, err := f.api.ICSSourceURL(f.sourceID); err != nil || got != "" {
+		t.Errorf("got %q, %v; want empty", got, err)
+	}
+
+	srcID, _ := seedGoogleSource(t, f.store, "primary")
+	if _, err := f.api.ICSSourceURL(srcID); err == nil {
+		t.Error("want an error for a source that is not a subscription")
+	}
+	if _, err := f.api.ICSSourceURL("missing"); err == nil {
+		t.Error("want an error for an unknown source")
+	}
+}

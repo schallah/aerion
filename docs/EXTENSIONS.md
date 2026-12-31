@@ -1280,6 +1280,7 @@ Bound by the Calendar extension's bridge (gated on `extension_calendar_enabled`;
 | Method | Purpose |
 |---|---|
 | `App.Calendar_AddICSSource(name, url, color string) (string, error)` | Subscribes to a published `.ics` feed (`https`, `http` or `webcal` URL) as a read-only source with one calendar. Downloads and checks the feed first; on error nothing is created. The full URL is kept in `Storage.Secrets` because it may contain an access token. Errors never contain it. |
+| `App.Calendar_GetICSSourceURL(sourceID string) (string, error)` | Full address of an `.ics` subscription, read from `Storage.Secrets` for the settings dialog. A password inside the URL is masked. The source DTO only carries the host. |
 
 ### Frontend logger
 

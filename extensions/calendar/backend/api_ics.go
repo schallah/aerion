@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -82,4 +83,25 @@ func (a *API) AddICSSource(name, rawURL, color string) (string, error) {
 		return "", fmt.Errorf("store subscription URL: %w", err)
 	}
 	return sourceID, nil
+}
+
+// ICSSourceURL returns the full address of a subscription for the settings
+// dialog. A password inside the address is masked.
+func (a *API) ICSSourceURL(sourceID string) (string, error) {
+	src, err := a.store.GetSource(sourceID)
+	if err != nil {
+		return "", fmt.Errorf("look up source: %w", err)
+	}
+	if src.Type != SourceTypeICS {
+		return "", errors.New("calendar: not an ICS subscription")
+	}
+	feedURL, err := a.secrets.Get(sourceID)
+	if err != nil {
+		return "", fmt.Errorf("read subscription URL: %w", err)
+	}
+	u, err := url.Parse(feedURL)
+	if err != nil {
+		return "", errICSURLInvalid
+	}
+	return u.Redacted(), nil
 }

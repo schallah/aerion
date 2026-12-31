@@ -37,6 +37,7 @@
       "errorName": "Kildenavn er påkrevd."
     },
     "sidebar": {
+      "subscriptions": "Subscribed calendars",
       "title": "Kalendere",
       "addSource": "Legg til CalDAV-kilde",
       "settings": "Kalenderinnstillinger",

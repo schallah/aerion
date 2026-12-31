@@ -37,6 +37,7 @@
       "errorName": "Le nom de la source est requis."
     },
     "sidebar": {
+      "subscriptions": "Subscribed calendars",
       "title": "Calendriers",
       "addSource": "Ajouter une source CalDAV",
       "settings": "Paramètres du calendrier",

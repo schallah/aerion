@@ -37,6 +37,7 @@
       "errorName": "ソース名は必須です。"
     },
     "sidebar": {
+      "subscriptions": "Subscribed calendars",
       "title": "カレンダー",
       "addSource": "CalDAVソースを追加",
       "settings": "カレンダー設定",

@@ -16,6 +16,7 @@
   import AddLocalCalendarDialog from './AddLocalCalendarDialog.svelte'
   import AddGoogleCalendarDialog from './AddGoogleCalendarDialog.svelte'
   import AddMicrosoftCalendarDialog from './AddMicrosoftCalendarDialog.svelte'
+  import SubscriptionUrl from './SubscriptionUrl.svelte'
   import AddICSSourceDialog from './AddICSSourceDialog.svelte'
   import Icon from '@iconify/svelte'
   import { toasts } from '$lib/stores/toast'
@@ -594,6 +595,9 @@
             <div class="text-xs text-muted-foreground">
               {calendarCountLabel(src)} · {lastSyncLabel(src)}
             </div>
+            {#if src.type === 'ics'}
+              <SubscriptionUrl source={src} />
+            {/if}
             {#if src.lastError}
               <div class="flex items-start gap-1 text-xs text-destructive min-w-0" title={src.lastError}>
                 <Icon icon="mdi:alert-circle" class="w-3 h-3 shrink-0 mt-0.5" />

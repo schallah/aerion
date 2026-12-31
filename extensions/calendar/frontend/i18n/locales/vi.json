@@ -37,6 +37,7 @@
       "errorName": "Tên nguồn là bắt buộc."
     },
     "sidebar": {
+      "subscriptions": "Subscribed calendars",
       "title": "Lịch",
       "addSource": "Thêm nguồn CalDAV",
       "settings": "Cài đặt lịch",

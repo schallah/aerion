@@ -102,6 +102,10 @@ export function Calendar_GetEvent(arg1) {
   return window['go']['app']['App']['Calendar_GetEvent'](arg1);
 }
 
+export function Calendar_GetICSSourceURL(arg1) {
+  return window['go']['app']['App']['Calendar_GetICSSourceURL'](arg1);
+}
+
 export function Calendar_GrantCalendarAccess(arg1, arg2, arg3) {
   return window['go']['app']['App']['Calendar_GrantCalendarAccess'](arg1, arg2, arg3);
 }

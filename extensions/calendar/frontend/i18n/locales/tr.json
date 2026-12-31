@@ -37,6 +37,7 @@
       "errorName": "Kaynak adı zorunludur."
     },
     "sidebar": {
+      "subscriptions": "Subscribed calendars",
       "title": "Takvimler",
       "addSource": "CalDAV kaynağı ekle",
       "settings": "Takvim ayarları",

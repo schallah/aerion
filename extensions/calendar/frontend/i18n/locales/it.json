@@ -37,6 +37,7 @@
       "errorName": "È necessario specificare il nome della fonte."
     },
     "sidebar": {
+      "subscriptions": "Subscribed calendars",
       "title": "Calendari",
       "addSource": "Aggiungi fonte CalDAV",
       "settings": "Impostazioni del calendario",

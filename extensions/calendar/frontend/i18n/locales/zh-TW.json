@@ -37,6 +37,7 @@
       "errorName": "來源名稱為必填欄位。"
     },
     "sidebar": {
+      "subscriptions": "Subscribed calendars",
       "title": "日曆",
       "addSource": "新增 CalDAV 來源",
       "settings": "日曆設定",

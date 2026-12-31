@@ -37,6 +37,7 @@
       "errorName": "Der Name der Quelle ist erforderlich."
     },
     "sidebar": {
+      "subscriptions": "Abonnierte Kalender",
       "title": "Kalender",
       "addSource": "CalDAV-Quelle hinzufügen",
       "settings": "Kalender-Einstellungen",

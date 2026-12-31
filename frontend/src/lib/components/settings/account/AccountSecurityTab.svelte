@@ -4,6 +4,7 @@
   import { Button } from '$lib/components/ui/button'
   import { addToast } from '$lib/stores/toast'
   import { _ } from '$lib/i18n'
+  import SenderVerificationSection from './SenderVerificationSection.svelte'
   // @ts-ignore - wailsjs path
   import { smime } from '../../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs path
@@ -535,6 +536,8 @@
       <Icon icon="mdi:loading" class="w-6 h-6 animate-spin text-muted-foreground" />
     </div>
   {:else}
+    <SenderVerificationSection {accountId} />
+
     <!-- PGP Section -->
     <div class="space-y-4">
       <button

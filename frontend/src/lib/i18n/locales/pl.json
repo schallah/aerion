@@ -171,7 +171,17 @@
     "focusMessage": "Skupienie na wiadomości",
     "exitFocus": "Wyjście z trybu skupienia",
     "darkMailToLight": "Pokaż tę wiadomość bez ciemnego filtra",
-    "darkMailToDark": "Zastosuj ciemny filtr do tej wiadomości"
+    "darkMailToDark": "Zastosuj ciemny filtr do tej wiadomości",
+    "authPass": "Domena nadawcy zweryfikowana",
+    "authPassNote": "Zweryfikowano tylko domenę. Nie oznacza to, że wiadomość jest bezpieczna.",
+    "authFail": "Nie udało się potwierdzić, że ta wiadomość pochodzi z {domain}",
+    "authFailNote": "Może się to zdarzyć również w przypadku wiadomości przekazanych dalej i list dyskusyjnych.",
+    "authNone": "Domena nadawcy niezweryfikowana",
+    "authNoneNote": "Twój dostawca poczty nie podał użytecznego wyniku DMARC.",
+    "authUnchecked": "Domena nadawcy niesprawdzona",
+    "authUncheckedNote": "W tej wiadomości nie znaleziono wyników od Twojego dostawcy poczty.",
+    "authCheckedBy": "Sprawdzone przez {server}",
+    "authOtherServers": "Zignorowane wyniki z: {servers}. Jeśli to serwer Twojego dostawcy, wpisz go w ustawieniach konta w sekcji Bezpieczeństwo."
   },
   "composer": {
     "newMessage": "Nowa wiadomość",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "Nie udało się zaimportować klucza odbiorcy. Sprawdź format pliku.",
     "berConversionTitle": "Starszy format certyfikatu",
     "berConversionMessage": "Ten certyfikat używa starszego kodowania BER, które wymaga konwersji do standardowego formatu DER przed importem. Konwersja nie powoduje utraty danych i nie zmienia danych certyfikatu. Czy chcesz kontynuować?",
-    "berConversionConfirm": "Konwertuj i importuj"
+    "berConversionConfirm": "Konwertuj i importuj",
+    "trustedAuthServer": "Zaufany serwer uwierzytelniania",
+    "trustedAuthServerAuto": "Wykryj automatycznie",
+    "trustedAuthServerHelp": "Nazwa serwera, którą Twój dostawca wpisuje w nagłówku Authentication-Results. Do weryfikacji nadawców używane są tylko wyniki z tego serwera.",
+    "trustedAuthServerSaved": "Zapisano serwer uwierzytelniania",
+    "failedToUpdateTrustedAuthServer": "Nie udało się zaktualizować serwera uwierzytelniania"
   },
   "contactSource": {
     "title": "Źródła kontaktów",

@@ -171,7 +171,17 @@
     "focusMessage": "Nachricht fokussieren",
     "exitFocus": "Fokusmodus beenden",
     "darkMailToLight": "Diese E-Mail ohne Dunkelfilter anzeigen",
-    "darkMailToDark": "Dunkelfilter auf diese E-Mail anwenden"
+    "darkMailToDark": "Dunkelfilter auf diese E-Mail anwenden",
+    "authPass": "Absenderdomain bestätigt",
+    "authPassNote": "Nur die Domain wurde bestätigt. Das heißt nicht, dass die Nachricht sicher ist.",
+    "authFail": "Es ließ sich nicht bestätigen, dass diese Nachricht von {domain} stammt",
+    "authFailNote": "Das kann auch bei weitergeleiteten Mails und Mailinglisten vorkommen.",
+    "authNone": "Absenderdomain nicht bestätigt",
+    "authNoneNote": "Dein Mailanbieter hat kein verwertbares DMARC-Ergebnis gemeldet.",
+    "authUnchecked": "Absenderdomain nicht geprüft",
+    "authUncheckedNote": "In dieser Nachricht wurden keine Ergebnisse deines Mailanbieters gefunden.",
+    "authCheckedBy": "Geprüft von {server}",
+    "authOtherServers": "Ignorierte Ergebnisse von: {servers}. Falls das der Server deines Anbieters ist, trage ihn in den Kontoeinstellungen unter Sicherheit ein."
   },
   "composer": {
     "newMessage": "Neue Nachricht",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "Empfängerschlüssel konnte nicht importiert werden. Dateiformat prüfen.",
     "berConversionTitle": "Altes Zertifikatsformat",
     "berConversionMessage": "Dieses Zertifikat verwendet die veraltete BER-Kodierung, die vor dem Import in das Standard-DER-Format konvertiert werden muss. Die Konvertierung ist verlustfrei und ändert die Zertifikatsdaten nicht. Möchtest du fortfahren?",
-    "berConversionConfirm": "Konvertieren & Importieren"
+    "berConversionConfirm": "Konvertieren & Importieren",
+    "trustedAuthServer": "Vertrauenswürdiger Prüfserver",
+    "trustedAuthServerAuto": "Automatisch erkennen",
+    "trustedAuthServerHelp": "Servername, den dein Anbieter in den Authentication-Results-Header schreibt. Nur Ergebnisse dieses Servers werden zur Prüfung von Absendern verwendet.",
+    "trustedAuthServerSaved": "Prüfserver gespeichert",
+    "failedToUpdateTrustedAuthServer": "Prüfserver konnte nicht aktualisiert werden"
   },
   "contactSource": {
     "title": "Kontaktquellen",

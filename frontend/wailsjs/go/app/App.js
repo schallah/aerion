@@ -722,6 +722,10 @@ export function GetSearchCountUnifiedInbox(arg1, arg2) {
   return window['go']['app']['App']['GetSearchCountUnifiedInbox'](arg1, arg2);
 }
 
+export function GetSenderAuthentication(arg1) {
+  return window['go']['app']['App']['GetSenderAuthentication'](arg1);
+}
+
 export function GetShowMessageListCircles() {
   return window['go']['app']['App']['GetShowMessageListCircles']();
 }
@@ -776,6 +780,10 @@ export function GetTermsAccepted() {
 
 export function GetThemeMode() {
   return window['go']['app']['App']['GetThemeMode']();
+}
+
+export function GetTrustedAuthServer(arg1) {
+  return window['go']['app']['App']['GetTrustedAuthServer'](arg1);
 }
 
 export function GetTrustedCertificates(arg1) {
@@ -1324,6 +1332,10 @@ export function SetTermsAccepted(arg1) {
 
 export function SetThemeMode(arg1) {
   return window['go']['app']['App']['SetThemeMode'](arg1);
+}
+
+export function SetTrustedAuthServer(arg1, arg2) {
+  return window['go']['app']['App']['SetTrustedAuthServer'](arg1, arg2);
 }
 
 export function ShowWindow() {

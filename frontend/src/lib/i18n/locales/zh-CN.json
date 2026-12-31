@@ -171,7 +171,17 @@
     "focusMessage": "专注模式（消息）",
     "exitFocus": "退出专注模式",
     "darkMailToLight": "不对此邮件应用深色滤镜",
-    "darkMailToDark": "对此邮件应用深色滤镜"
+    "darkMailToDark": "对此邮件应用深色滤镜",
+    "authPass": "发件人域名已验证",
+    "authPassNote": "仅验证了域名，并不表示邮件是安全的。",
+    "authFail": "无法验证此邮件来自 {domain}",
+    "authFailNote": "转发的邮件和邮件列表也可能出现这种情况。",
+    "authNone": "发件人域名未验证",
+    "authNoneNote": "您的邮件服务商未报告可用的 DMARC 结果。",
+    "authUnchecked": "发件人域名未检查",
+    "authUncheckedNote": "在此邮件中未找到您的邮件服务商提供的结果。",
+    "authCheckedBy": "检查服务器：{server}",
+    "authOtherServers": "已忽略来自以下服务器的结果：{servers}。如果这是您的服务商的服务器，请在账户设置的“安全”中填写。"
   },
   "composer": {
     "newMessage": "新邮件",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "收件人密钥导入失败。请检查文件格式。",
     "berConversionTitle": "旧版证书格式",
     "berConversionMessage": "此证书使用旧版 BER 编码，导入前需要转换为标准 DER 格式。转换过程不会改变证书数据。是否继续？",
-    "berConversionConfirm": "转换并导入"
+    "berConversionConfirm": "转换并导入",
+    "trustedAuthServer": "受信任的验证服务器",
+    "trustedAuthServerAuto": "自动检测",
+    "trustedAuthServerHelp": "您的服务商写入 Authentication-Results 标头的服务器名称。仅使用该服务器的结果来验证发件人。",
+    "trustedAuthServerSaved": "验证服务器已保存",
+    "failedToUpdateTrustedAuthServer": "更新验证服务器失败"
   },
   "contactSource": {
     "title": "联系人来源",

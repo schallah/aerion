@@ -411,3 +411,23 @@ func TestSetIMAPRequireID(t *testing.T) {
 		t.Fatal("SetIMAPRequireID on an unknown account returned nil error")
 	}
 }
+
+func TestTrustedAuthServer(t *testing.T) {
+	s := NewStore(openTestDB(t))
+	acc, err := s.Create(validAccountConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := s.GetTrustedAuthServer(acc.ID); err != nil || got != "" {
+		t.Errorf("default = %q, %v, want empty", got, err)
+	}
+	for _, want := range []string{"mx.example.net", ""} {
+		if err := s.SetTrustedAuthServer(acc.ID, want); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.GetTrustedAuthServer(acc.ID); err != nil || got != want {
+			t.Errorf("got %q, %v, want %q", got, err, want)
+		}
+	}
+}

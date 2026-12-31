@@ -171,7 +171,17 @@
     "focusMessage": "專注模式（訊息）",
     "exitFocus": "退出專注模式",
     "darkMailToLight": "不對此郵件套用深色濾鏡",
-    "darkMailToDark": "對此郵件套用深色濾鏡"
+    "darkMailToDark": "對此郵件套用深色濾鏡",
+    "authPass": "寄件者網域已驗證",
+    "authPassNote": "僅驗證了網域，並不表示郵件是安全的。",
+    "authFail": "無法驗證此郵件來自 {domain}",
+    "authFailNote": "轉寄的郵件和郵件論壇也可能出現這種情況。",
+    "authNone": "寄件者網域未驗證",
+    "authNoneNote": "您的郵件服務商未回報可用的 DMARC 結果。",
+    "authUnchecked": "寄件者網域未檢查",
+    "authUncheckedNote": "在此郵件中找不到您的郵件服務商提供的結果。",
+    "authCheckedBy": "檢查伺服器：{server}",
+    "authOtherServers": "已忽略來自以下伺服器的結果：{servers}。如果這是您的服務商的伺服器，請在帳戶設定的「安全性」中填寫。"
   },
   "composer": {
     "newMessage": "新郵件",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "收件人金鑰匯入失敗。請檢查檔案格式。",
     "berConversionTitle": "舊版憑證格式",
     "berConversionMessage": "此憑證使用舊版 BER 編碼，匯入前需要轉換為標準 DER 格式。轉換過程不會改變憑證資料。是否繼續？",
-    "berConversionConfirm": "轉換並匯入"
+    "berConversionConfirm": "轉換並匯入",
+    "trustedAuthServer": "受信任的驗證伺服器",
+    "trustedAuthServerAuto": "自動偵測",
+    "trustedAuthServerHelp": "您的服務商寫入 Authentication-Results 標頭的伺服器名稱。僅使用該伺服器的結果來驗證寄件者。",
+    "trustedAuthServerSaved": "驗證伺服器已儲存",
+    "failedToUpdateTrustedAuthServer": "更新驗證伺服器失敗"
   },
   "contactSource": {
     "title": "聯絡人來源",

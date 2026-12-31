@@ -171,7 +171,17 @@
     "focusMessage": "Fokuser på melding",
     "exitFocus": "Avslutt fokus-modus",
     "darkMailToLight": "Vis denne e-posten uten mørkt filter",
-    "darkMailToDark": "Bruk mørkt filter på denne e-posten"
+    "darkMailToDark": "Bruk mørkt filter på denne e-posten",
+    "authPass": "Avsenderdomenet er bekreftet",
+    "authPassNote": "Bare domenet er bekreftet. Det betyr ikke at meldingen er trygg.",
+    "authFail": "Kunne ikke bekrefte at denne meldingen kom fra {domain}",
+    "authFailNote": "Dette kan også skje med videresendt e-post og e-postlister.",
+    "authNone": "Avsenderdomenet er ikke bekreftet",
+    "authNoneNote": "E-postleverandøren din oppga ikke noe brukbart DMARC-resultat.",
+    "authUnchecked": "Avsenderdomenet er ikke kontrollert",
+    "authUncheckedNote": "Fant ingen resultater fra e-postleverandøren din i denne meldingen.",
+    "authCheckedBy": "Kontrollert av {server}",
+    "authOtherServers": "Ignorerte resultater fra: {servers}. Hvis dette er leverandørens server, kan du legge den inn i kontoinnstillingene under Sikkerhet."
   },
   "composer": {
     "newMessage": "Ny melding",
@@ -807,7 +817,12 @@
     "recipientKeyImportFailed": "Klarte ikke å importere mottakernøkkel. Sjekk filformatet og prøv igjen.",
     "berConversionTitle": "Gammelt sertifikatformat",
     "berConversionMessage": "Dette sertifikatet bruker gammel BER-koding som krever konvertering til DER-formatet før import. Denne konverteringen vil ikke endre dataene i sertifikatet. Vil du fortsette?",
-    "berConversionConfirm": "Konverter & importer"
+    "berConversionConfirm": "Konverter & importer",
+    "trustedAuthServer": "Klarert autentiseringsserver",
+    "trustedAuthServerAuto": "Oppdag automatisk",
+    "trustedAuthServerHelp": "Servernavnet leverandøren din skriver i Authentication-Results-headeren. Bare resultater fra denne serveren brukes til å bekrefte avsendere.",
+    "trustedAuthServerSaved": "Autentiseringsserver lagret",
+    "failedToUpdateTrustedAuthServer": "Kunne ikke oppdatere autentiseringsserveren"
   },
   "contactSource": {
     "title": "Kontaktkilder",

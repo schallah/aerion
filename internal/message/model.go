@@ -55,6 +55,10 @@ type Message struct {
 	ReadReceiptTo      string `json:"readReceiptTo,omitempty"` // Email requesting receipt (from Disposition-Notification-To header)
 	ReadReceiptHandled bool   `json:"readReceiptHandled"`      // Whether user has responded (sent or ignored)
 
+	// Authentication-Results headers as JSON (see package authresults). Only
+	// written on insert; read through Store.GetAuthResults.
+	AuthResults string `json:"-"`
+
 	// S/MIME status (empty = not S/MIME)
 	SMIMEStatus        string `json:"smimeStatus,omitempty"`
 	SMIMESignerEmail   string `json:"smimeSignerEmail,omitempty"`

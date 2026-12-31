@@ -762,3 +762,18 @@ func (s *Store) SetDefaultIdentity(accountID, identityID string) error {
 
 	return tx.Commit()
 }
+
+// GetTrustedAuthServer returns the server name whose Authentication-Results
+// headers are trusted for an account. Empty means automatic detection.
+func (s *Store) GetTrustedAuthServer(accountID string) (string, error) {
+	var server string
+	err := s.db.QueryRow("SELECT trusted_auth_server FROM accounts WHERE id = ?", accountID).Scan(&server)
+	return server, err
+}
+
+// SetTrustedAuthServer updates the server name whose Authentication-Results
+// headers are trusted for an account.
+func (s *Store) SetTrustedAuthServer(accountID, server string) error {
+	_, err := s.db.Exec("UPDATE accounts SET trusted_auth_server = ? WHERE id = ?", server, accountID)
+	return err
+}

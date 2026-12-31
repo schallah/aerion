@@ -890,6 +890,65 @@ export namespace appstate {
 
 }
 
+export namespace authresults {
+	
+	export class Check {
+	    method: string;
+	    result: string;
+	    domain?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Check(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.method = source["method"];
+	        this.result = source["result"];
+	        this.domain = source["domain"];
+	    }
+	}
+	export class Verdict {
+	    status: string;
+	    domain: string;
+	    server?: string;
+	    checks: Check[];
+	    otherServers: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Verdict(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.status = source["status"];
+	        this.domain = source["domain"];
+	        this.server = source["server"];
+	        this.checks = this.convertValues(source["checks"], Check);
+	        this.otherServers = source["otherServers"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace backend {
 	
 	export class ContactGroup {

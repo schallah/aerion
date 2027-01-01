@@ -304,7 +304,17 @@
       "errorFile": "Diese Datei lässt sich nicht als Kalender lesen.",
       "errorPartial": "{imported} importiert, {failed} nicht: {error}. Du kannst den Import wiederholen, dabei entstehen keine doppelten Termine.",
       "toastDone": "{imported, plural, one {# Termin importiert} other {# Termine importiert}}",
-      "toastDoneExisting": "{imported, plural, one {# Termin importiert} other {# Termine importiert}}, {existing} schon vorhanden"
+      "toastDoneExisting": "{imported, plural, one {# Termin importiert} other {# Termine importiert}}, {existing} schon vorhanden",
+      "historyLabel": "Letzte Importe",
+      "undo": "Rückgängig",
+      "undoNamed": "Import von {name} rückgängig machen",
+      "undoRunning": "Import wird rückgängig gemacht…",
+      "undoConfirmTitle": "Import rückgängig machen?",
+      "undoConfirmDescription": "Löscht {count, plural, one {den Termin} other {die # Termine}} aus „{name}“ wieder aus dem Kalender „{calendar}“. Termine, die vorher schon da waren oder die du seitdem geändert hast, bleiben stehen.",
+      "toastUndone": "Import rückgängig gemacht, {removed, plural, one {# Termin} other {# Termine}} gelöscht",
+      "toastUndoneEdited": "Import rückgängig gemacht, {removed, plural, one {# Termin} other {# Termine}} gelöscht. {edited, plural, one {# geänderter Termin bleibt} other {# geänderte Termine bleiben}} stehen.",
+      "errorUndo": "Der Import wurde nicht rückgängig gemacht: {error}",
+      "errorUndoPartial": "{removed} gelöscht, {failed} nicht: {error}. Du kannst es noch einmal versuchen."
     },
     "attendees": {
       "label": "Teilnehmer",

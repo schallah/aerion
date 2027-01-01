@@ -35,8 +35,10 @@ type ICSImportPreview struct {
 }
 
 // ICSImportResult counts what became of the events. Whatever is neither
-// imported nor existing failed; Error then holds the last reason.
+// imported nor existing failed; Error then holds the last reason. ID identifies
+// the import for UndoICSImport; empty when it created nothing.
 type ICSImportResult struct {
+	ID       string `json:"id,omitempty"`
 	Total    int    `json:"total"`
 	Imported int    `json:"imported"`
 	Existing int    `json:"existing"` // already in the calendar, left as they are
@@ -79,7 +81,10 @@ func (a *API) PreviewICSImport(content string) (*ICSImportPreview, error) {
 // An error is returned only when nothing was attempted; what goes wrong later
 // is part of the result. Nothing goes to the offline queue: without a
 // connection the import stops and can simply be repeated.
-func (a *API) ImportICS(calendarID, content string, progress func(done, total int)) (*ICSImportResult, error) {
+func (a *API) ImportICS(calendarID, fileName, content string, progress func(done, total int)) (*ICSImportResult, error) {
+	a.importMu.Lock()
+	defer a.importMu.Unlock()
+
 	cal, src, err := a.lookupCalendarAndSource(calendarID)
 	if err != nil {
 		return nil, err
@@ -89,8 +94,7 @@ func (a *API) ImportICS(calendarID, content string, progress func(done, total in
 	if src.Type != SourceTypeLocal && src.Type != SourceTypeCalDAV {
 		return nil, errICSImportTarget
 	}
-	// Local calendars carry no flag of their own.
-	if !src.Writable || (src.Type == SourceTypeCalDAV && !cal.Writable) {
+	if !icsImportAllowed(*src, *cal) {
 		return nil, ErrNotWritable
 	}
 	feed, err := readICSImport(content)
@@ -102,6 +106,10 @@ func (a *API) ImportICS(calendarID, content string, progress func(done, total in
 		return nil, err
 	}
 
+	importID, err := a.beginICSImport(cal.ID, fileName)
+	if err != nil {
+		return nil, err
+	}
 	res := &ICSImportResult{Total: len(feed)}
 	failures := 0
 	for i, fe := range feed {
@@ -110,7 +118,7 @@ func (a *API) ImportICS(calendarID, content string, progress func(done, total in
 			progress(i+1, len(feed))
 			continue
 		}
-		err := a.importICSEvent(*src, *cal, fe)
+		err := a.importICSEvent(*src, *cal, importID, fe)
 		progress(i+1, len(feed))
 		switch {
 		case err == nil:
@@ -128,11 +136,24 @@ func (a *API) ImportICS(calendarID, content string, progress func(done, total in
 			break
 		}
 	}
+	if res.Imported > 0 {
+		res.ID = importID
+		return res, nil
+	}
+	if _, err := a.store.DB().Exec(`DELETE FROM ics_imports WHERE id = ?`, importID); err != nil {
+		return nil, fmt.Errorf("delete empty import record: %w", err)
+	}
 	return res, nil
 }
 
+// icsImportAllowed reports whether the calendar accepts changes. Local
+// calendars carry no flag of their own.
+func icsImportAllowed(src Source, cal Calendar) bool {
+	return src.Writable && (src.Type == SourceTypeLocal || cal.Writable)
+}
+
 // importICSEvent writes one event to the server first, then to the store.
-func (a *API) importICSEvent(src Source, cal Calendar, fe icsFeedEvent) error {
+func (a *API) importICSEvent(src Source, cal Calendar, importID string, fe icsFeedEvent) error {
 	upd, err := prepareICSUpdate(fe, uuid.NewString(), cal.ID, time.Now())
 	if err != nil {
 		return err
@@ -156,6 +177,9 @@ func (a *API) importICSEvent(src Source, cal Calendar, fe icsFeedEvent) error {
 		}
 	}
 	return a.store.WithTx(func(tx *sql.Tx) error {
+		if err := recordICSEventTx(tx, importID, upd); err != nil {
+			return err
+		}
 		// A sync may have fetched the event since it was pushed.
 		var id string
 		err := tx.QueryRow(`SELECT id FROM events WHERE calendar_id = ? AND uid = ?`, cal.ID, fe.uid).Scan(&id)

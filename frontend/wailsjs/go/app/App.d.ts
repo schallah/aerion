@@ -75,13 +75,15 @@ export function Calendar_GetICSSourceURL(arg1:string):Promise<string>;
 
 export function Calendar_GrantCalendarAccess(arg1:string,arg2:string,arg3:string):Promise<void>;
 
-export function Calendar_ImportICS(arg1:string,arg2:string):Promise<backend.ICSImportResult>;
+export function Calendar_ImportICS(arg1:string,arg2:string,arg3:string):Promise<backend.ICSImportResult>;
 
 export function Calendar_ListCalendars(arg1:string):Promise<Array<backend.Calendar>>;
 
 export function Calendar_ListEventsInRange(arg1:Array<string>,arg2:number,arg3:number):Promise<Array<backend.EventInstance>>;
 
 export function Calendar_ListGoogleCalendarsForAccount(arg1:string):Promise<Array<backend.GoogleCalendarChoice>>;
+
+export function Calendar_ListICSImports():Promise<Array<backend.ICSImportRecord>>;
 
 export function Calendar_ListMicrosoftCalendarsForAccount(arg1:string):Promise<Array<backend.MicrosoftCalendarChoice>>;
 
@@ -116,6 +118,8 @@ export function Calendar_SetTimeFormat(arg1:string):Promise<void>;
 export function Calendar_SyncAllSources():Promise<void>;
 
 export function Calendar_SyncSource(arg1:string):Promise<void>;
+
+export function Calendar_UndoICSImport(arg1:string):Promise<backend.ICSUndoResult>;
 
 export function Calendar_UpdateEvent(arg1:backend.EventUpdateInput,arg2:string):Promise<void>;
 

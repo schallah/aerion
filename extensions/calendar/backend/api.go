@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -69,6 +70,8 @@ type API struct {
 	secrets coreapi.Secrets
 	auth    coreapi.Auth
 	queue   *PendingQueue
+
+	importMu sync.Mutex // one .ics import or undo at a time
 }
 
 // NewAPI constructs the API. store + secrets are required; auth and queue

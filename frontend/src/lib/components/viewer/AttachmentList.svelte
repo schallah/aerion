@@ -226,6 +226,50 @@
   }
 </script>
 
+{#snippet row(
+  att: { filename: string; contentType: string; size: number },
+  isDownloading: boolean,
+  onOpen: () => void,
+  onDownload: () => void,
+  isInline = false
+)}
+  <div class="flex items-center rounded-md border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
+    <button
+      class="flex flex-1 min-w-0 items-center gap-3 p-2 rounded-md text-left cursor-pointer disabled:cursor-default"
+      title={`${$_('attachment.open')}: ${displayName(att.filename)}`}
+      onclick={onOpen}
+      disabled={isDownloading}
+    >
+      <span class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center">
+        <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
+      </span>
+      <span class="flex-1 min-w-0">
+        <span class="block font-medium text-sm text-foreground truncate">
+          {displayName(att.filename)}
+        </span>
+        <span class="block text-xs text-muted-foreground">
+          {formatSize(att.size)}
+          {#if isInline}
+            <span class="ml-2 text-primary">{$_('attachment.inline')}</span>
+          {/if}
+        </span>
+      </span>
+    </button>
+    <button
+      class="flex-shrink-0 m-2 p-2 rounded-md hover:bg-muted transition-colors"
+      title={$_('attachment.download')}
+      aria-label={`${$_('attachment.download')}: ${displayName(att.filename)}`}
+      onclick={onDownload}
+      disabled={isDownloading}
+    >
+      <Icon
+        icon={isDownloading ? 'mdi:loading' : 'mdi:download'}
+        class="w-4 h-4 text-muted-foreground {isDownloading ? 'animate-spin' : ''}"
+      />
+    </button>
+  </div>
+{/snippet}
+
 {#if loading && !isEncrypted}
   <div class="flex items-center gap-2 text-sm text-muted-foreground">
     <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
@@ -235,41 +279,7 @@
   <div class="space-y-2">
     {#each encryptedAttachments as att (att.filename)}
       {@const isDownloading = downloadingIds.has(att.filename)}
-      <div class="flex items-center gap-3 p-2 rounded-md border border-border bg-muted/30 hover:bg-muted/50 transition-colors group">
-        <div class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center">
-          <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
-        </div>
-        <div class="flex-1 min-w-0">
-          <div class="font-medium text-sm text-foreground truncate" title={displayName(att.filename)}>
-            {displayName(att.filename)}
-          </div>
-          <div class="text-xs text-muted-foreground">
-            {formatSize(att.size)}
-          </div>
-        </div>
-        <div class="flex items-center gap-1 flex-shrink-0">
-          {#if isDownloading}
-            <div class="p-2">
-              <Icon icon="mdi:loading" class="w-4 h-4 animate-spin text-muted-foreground" />
-            </div>
-          {:else}
-            <button
-              class="p-2 rounded-md hover:bg-muted transition-colors opacity-0 group-hover:opacity-100"
-              title={$_('attachment.open')}
-              onclick={() => handleEncryptedOpen(att)}
-            >
-              <Icon icon="mdi:open-in-new" class="w-4 h-4 text-muted-foreground" />
-            </button>
-            <button
-              class="p-2 rounded-md hover:bg-muted transition-colors opacity-0 group-hover:opacity-100"
-              title={$_('attachment.download')}
-              onclick={() => handleEncryptedDownload(att)}
-            >
-              <Icon icon="mdi:download" class="w-4 h-4 text-muted-foreground" />
-            </button>
-          {/if}
-        </div>
-      </div>
+      {@render row(att, isDownloading, () => handleEncryptedOpen(att), () => handleEncryptedDownload(att))}
     {/each}
 
     {#if encryptedAttachments.length > 1}
@@ -292,44 +302,7 @@
   <div class="space-y-2">
     {#each attachments as att (att.id)}
       {@const isDownloading = downloadingIds.has(att.id)}
-      <div class="flex items-center gap-3 p-2 rounded-md border border-border bg-muted/30 hover:bg-muted/50 transition-colors group">
-        <div class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center">
-          <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
-        </div>
-        <div class="flex-1 min-w-0">
-          <div class="font-medium text-sm text-foreground truncate" title={displayName(att.filename)}>
-            {displayName(att.filename)}
-          </div>
-          <div class="text-xs text-muted-foreground">
-            {formatSize(att.size)}
-            {#if att.isInline}
-              <span class="ml-2 text-primary">{$_('attachment.inline')}</span>
-            {/if}
-          </div>
-        </div>
-        <div class="flex items-center gap-1 flex-shrink-0">
-          {#if isDownloading}
-            <div class="p-2">
-              <Icon icon="mdi:loading" class="w-4 h-4 animate-spin text-muted-foreground" />
-            </div>
-          {:else}
-            <button
-              class="p-2 rounded-md hover:bg-muted transition-colors opacity-0 group-hover:opacity-100"
-              title={$_('attachment.open')}
-              onclick={() => handleOpen(att)}
-            >
-              <Icon icon="mdi:open-in-new" class="w-4 h-4 text-muted-foreground" />
-            </button>
-            <button
-              class="p-2 rounded-md hover:bg-muted transition-colors opacity-0 group-hover:opacity-100"
-              title={$_('attachment.download')}
-              onclick={() => handleDownload(att)}
-            >
-              <Icon icon="mdi:download" class="w-4 h-4 text-muted-foreground" />
-            </button>
-          {/if}
-        </div>
-      </div>
+      {@render row(att, isDownloading, () => handleOpen(att), () => handleDownload(att), att.isInline)}
     {/each}
 
     {#if attachments.length > 1}

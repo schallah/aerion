@@ -255,7 +255,10 @@
       "timeFormatHelp": "Sposób wyświetlania i wpisywania godzin we wszystkich widokach kalendarza, edytorze wydarzeń i przypomnieniach.",
       "timeFormatAuto": "Automatycznie (zgodnie z językiem)",
       "timeFormat12h": "12-godzinny (1:30 PM)",
-      "timeFormat24h": "24-godzinny (13:30)"
+      "timeFormat24h": "24-godzinny (13:30)",
+      "viewSection": "Widok",
+      "weekStart": "Pierwszy dzień tygodnia",
+      "weekStartAuto": "Automatycznie (zgodnie z językiem)"
     },
     "localCalendar": {
       "title": "Dodaj kalendarz lokalny",

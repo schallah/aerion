@@ -255,7 +255,10 @@
       "timeFormatHelp": "Cómo se muestran e ingresan las horas en todas las vistas del calendario, el editor de eventos y los recordatorios.",
       "timeFormatAuto": "Automático (según el idioma)",
       "timeFormat12h": "12 horas (1:30 PM)",
-      "timeFormat24h": "24 horas (13:30)"
+      "timeFormat24h": "24 horas (13:30)",
+      "viewSection": "Vista",
+      "weekStart": "Primer día de la semana",
+      "weekStartAuto": "Automático (según el idioma)"
     },
     "localCalendar": {
       "title": "Agregar calendario local",

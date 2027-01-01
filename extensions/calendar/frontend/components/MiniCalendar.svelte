@@ -13,6 +13,8 @@
   import { cn } from '$lib/utils'
   import { calendarView } from '$extensions/calendar/frontend/stores/calendarView.svelte'
   import { isoWeek } from '$extensions/calendar/frontend/lib/isoWeek'
+  import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
+  import { orderedWeekdays } from '$extensions/calendar/frontend/lib/weekStart'
   import { toTzDate } from '$extensions/calendar/frontend/lib/tzMath'
 
   interface Props {
@@ -38,15 +40,9 @@
   }
 
   // ── Days level ──────────────────────────────────────────────────────
-  const weekdayLabels = $derived([
-    $_('calendar.month.weekdayShort.mon'),
-    $_('calendar.month.weekdayShort.tue'),
-    $_('calendar.month.weekdayShort.wed'),
-    $_('calendar.month.weekdayShort.thu'),
-    $_('calendar.month.weekdayShort.fri'),
-    $_('calendar.month.weekdayShort.sat'),
-    $_('calendar.month.weekdayShort.sun'),
-  ])
+  const weekdayLabels = $derived(
+    orderedWeekdays(calendarSettings.effectiveWeekStart).map(day => $_(`calendar.month.weekdayShort.${day}`))
+  )
 
   // 6 rows × 7 cols from the grid start, same math as MonthView
   const dayRows = $derived.by(() => {

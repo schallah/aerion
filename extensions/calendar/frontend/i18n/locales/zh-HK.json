@@ -255,7 +255,10 @@
       "timeFormatHelp": "在所有日曆檢視、活動編輯器和提醒中顯示和輸入時間的方式。",
       "timeFormatAuto": "自動（依語言）",
       "timeFormat12h": "12 小時制（下午 1:30）",
-      "timeFormat24h": "24 小時制（13:30）"
+      "timeFormat24h": "24 小時制（13:30）",
+      "viewSection": "檢視",
+      "weekStart": "每週第一天",
+      "weekStartAuto": "自動（依語言）"
     },
     "localCalendar": {
       "title": "新增本機日曆",

@@ -16,7 +16,7 @@
   import { sidePanel } from '$extensions/calendar/frontend/stores/sidePanel.svelte'
   import { clockOptions } from '$extensions/calendar/frontend/lib/timeFormat'
   import { logger } from '$extensions/calendar/frontend/lib/logger'
-  import { isoWeekOfMonday } from '$extensions/calendar/frontend/lib/isoWeek'
+  import { isoWeek } from '$extensions/calendar/frontend/lib/isoWeek'
   import { toTzDate } from '$extensions/calendar/frontend/lib/tzMath'
   import { setActiveExtension } from '$lib/stores/uiState.svelte'
   // @ts-ignore - wailsjs bindings
@@ -87,7 +87,7 @@
           isPicked: date.getTime() === startMs,
         }
       })
-      return { number: isoWeekOfMonday(toTzDate(monday)), days }
+      return { number: isoWeek(toTzDate(monday)), days }
     })
   })
 

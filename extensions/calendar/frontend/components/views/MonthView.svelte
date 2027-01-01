@@ -17,6 +17,7 @@
   import { calendarView } from '$extensions/calendar/frontend/stores/calendarView.svelte'
   import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
   import { events } from '$extensions/calendar/frontend/stores/events.svelte'
+  import { isoWeek } from '$extensions/calendar/frontend/lib/isoWeek'
   import { toTzDate } from '$extensions/calendar/frontend/lib/tzMath'
   // @ts-ignore - wailsjs bindings
   import type { backend } from '$wailsjs/go/models'
@@ -76,13 +77,14 @@
   }
 
   // Slice the 42 cells into 6 week-rows, each with precomputed day-start unix
-  // timestamps + the row's end (exclusive).
+  // timestamps + the row's end (exclusive). Rows start on Sunday but ISO weeks
+  // on Monday, so the week number is the one of Monday to Saturday.
   const weekRows = $derived.by(() => {
-    const rows: { cells: Cell[]; dayStartsUnix: number[]; rowEndUnix: number }[] = []
+    const rows: { weekNumber: number; cells: Cell[]; dayStartsUnix: number[]; rowEndUnix: number }[] = []
     for (let w = 0; w < 6; w++) {
       const rowCells = cells.slice(w * 7, w * 7 + 7)
       const dayStartsUnix = rowCells.map(c => Math.floor(c.date.getTime() / 1000))
-      rows.push({ cells: rowCells, dayStartsUnix, rowEndUnix: dayStartsUnix[6] + 86400 })
+      rows.push({ weekNumber: isoWeek(toTzDate(rowCells[1].date)), cells: rowCells, dayStartsUnix, rowEndUnix: dayStartsUnix[6] + 86400 })
     }
     return rows
   })
@@ -192,6 +194,9 @@
     calendarView.selectEvent(inst.id, inst)
   }
 
+  // Narrow week-number column, then the 7 days
+  const gridColumns = '2rem repeat(7, minmax(0, 1fr))'
+
   const noSources = $derived(calendarSources.sources.length === 0)
 </script>
 
@@ -204,7 +209,10 @@
 
   {#if !noSources}
     <!-- Weekday header row -->
-    <div class="grid grid-cols-7 border-b border-border bg-muted/20">
+    <div class="grid border-b border-border bg-muted/20" style:grid-template-columns={gridColumns}>
+      <div class="flex items-center justify-center text-[10px] text-muted-foreground border-r border-border">
+        {$_('calendar.sidePanel.weekShort')}
+      </div>
       {#each weekdayLabels as label, i (i)}
         <div class="px-2 py-1 text-[11px] font-medium text-muted-foreground uppercase tracking-wide text-center">
           {label}
@@ -218,9 +226,19 @@
         {@const band = bandRows[w]}
         {@const pillCap = Math.max(0, eventCapacity - band.laneCount)}
         <div
-          class="relative grid grid-cols-7 border-b border-border min-h-0 overflow-hidden"
+          class="relative grid border-b border-border min-h-0 overflow-hidden"
+          style:grid-template-columns={gridColumns}
           style:grid-template-rows={`auto ${band.laneCount > 0 ? `repeat(${band.laneCount}, minmax(0, auto)) ` : ''}1fr`}
         >
+          <!-- ISO week number -->
+          <div
+            class="pt-1 text-[10px] leading-5 text-muted-foreground text-center bg-muted/20 border-r border-border"
+            style:grid-column="1"
+            style:grid-row="1 / -1"
+          >
+            {row.weekNumber}
+          </div>
+
           <!-- Background cell layer: borders, hover, empty-area click → DayView -->
           {#each row.cells as cell, i (i)}
             <button
@@ -228,7 +246,7 @@
               aria-label={String(toTzDate(cell.date).getDate())}
               class="border-r border-border min-h-0 hover:bg-muted/30 transition-colors
                      {cell.isOtherMonth ? 'bg-muted/10' : 'bg-background'}"
-              style:grid-column={`${i + 1}`}
+              style:grid-column={`${i + 2}`}
               style:grid-row="1 / -1"
               onclick={() => onCellClick(cell.date)}
             ></button>
@@ -238,7 +256,7 @@
           {#each row.cells as cell, i (i)}
             <div
               class="pointer-events-none px-1 pt-1 pb-1 flex items-start justify-start"
-              style:grid-column={`${i + 1}`}
+              style:grid-column={`${i + 2}`}
               style:grid-row="1"
             >
               <span
@@ -255,7 +273,7 @@
           {#each band.blocks as block (block.instance.id + ':' + block.instance.instanceStartUnix)}
             <div
               class="pointer-events-auto px-1 min-w-0"
-              style:grid-column={`${block.startColIdx + 1} / ${block.endColIdx + 2}`}
+              style:grid-column={`${block.startColIdx + 2} / ${block.endColIdx + 3}`}
               style:grid-row={`${block.laneIdx + 2}`}
             >
               <EventCard
@@ -275,7 +293,7 @@
             {@const overflow = cellPills.length - visible.length}
             <div
               class="pointer-events-none flex flex-col gap-0.5 px-1 pb-1 min-h-0 overflow-hidden"
-              style:grid-column={`${i + 1}`}
+              style:grid-column={`${i + 2}`}
               style:grid-row={`${2 + band.laneCount} / -1`}
             >
               {#each visible as inst (inst.id + ':' + inst.instanceStartUnix)}

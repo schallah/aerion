@@ -12,6 +12,7 @@
   import { Popover } from 'bits-ui'
   import { cn } from '$lib/utils'
   import { calendarView } from '$extensions/calendar/frontend/stores/calendarView.svelte'
+  import { isoWeek } from '$extensions/calendar/frontend/lib/isoWeek'
   import { toTzDate } from '$extensions/calendar/frontend/lib/tzMath'
 
   interface Props {
@@ -66,7 +67,8 @@
           isAnchor: date.getTime() === anchor,
         })
       }
-      rows.push({ cells, isAnchorWeek: calendarView.weekStart(calendarView.anchorDate).getTime() === cells[0].date.getTime() })
+      // Rows start on Sunday, ISO weeks on Monday
+      rows.push({ weekNumber: isoWeek(toTzDate(cells[1].date)), cells, isAnchorWeek: calendarView.weekStart(calendarView.anchorDate).getTime() === cells[0].date.getTime() })
     }
     return rows
   })
@@ -190,17 +192,19 @@
       </div>
 
       {#if level === 'days'}
-        <div class="grid grid-cols-7 mb-1">
+        <div class="grid grid-cols-8 mb-1">
+          <div class="mr-1 border-r border-border text-center text-[10px] text-muted-foreground py-0.5">{$_('calendar.sidePanel.weekShort')}</div>
           {#each weekdayLabels as wd (wd)}
             <div class="text-center text-[10px] font-medium text-muted-foreground py-0.5">{wd}</div>
           {/each}
         </div>
         {#each dayRows as row, r (r)}
           <div
-            class="grid grid-cols-7 rounded-md
+            class="grid grid-cols-8 rounded-md
                    {weekMode ? 'hover:bg-muted transition-colors' : ''}
                    {weekMode && row.isAnchorWeek ? 'bg-primary/20' : ''}"
           >
+            <div class="mr-1 border-r border-border text-center text-[10px] leading-8 text-muted-foreground">{row.weekNumber}</div>
             {#each row.cells as cell (cell.date.getTime())}
               <button
                 type="button"

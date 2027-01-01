@@ -330,6 +330,10 @@ func NewStore(dataDir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	if _, err := s.DB().Exec(icsImportSchema); err != nil {
+		_ = s.Close()
+		return nil, fmt.Errorf("calendar: create import tables: %w", err)
+	}
 	return &Store{Store: s}, nil
 }
 

@@ -307,23 +307,52 @@ func (b *CalendarBridge) Calendar_PreviewICSImport(content string) (*ICSImportPr
 // Calendar_ImportICS copies the events of an .ics file into a local or CalDAV
 // calendar. Events that are already there stay untouched. Publishes
 // `calendar:import-progress` with done and total along the way.
-func (b *CalendarBridge) Calendar_ImportICS(calendarID, content string) (*ICSImportResult, error) {
+func (b *CalendarBridge) Calendar_ImportICS(calendarID, fileName, content string) (*ICSImportResult, error) {
 	if !b.gateEnabled() {
 		return nil, errors.New("calendar: extension disabled")
 	}
 	if err := b.ensureInit(); err != nil {
 		return nil, err
 	}
-	bus := b.deps.Core.Events()
-	res, err := b.api.ImportICS(calendarID, content, func(done, total int) {
-		_ = bus.Publish("calendar:import-progress", map[string]any{"done": done, "total": total})
-	})
+	res, err := b.api.ImportICS(calendarID, fileName, content, b.publishImportProgress)
 	if err != nil {
 		return nil, err
 	}
 	// Redraws the open views and re-arms the reminders.
-	_ = bus.Publish("calendar:sync-complete", map[string]any{"sourceId": ""})
+	_ = b.deps.Core.Events().Publish("calendar:sync-complete", map[string]any{"sourceId": ""})
 	return res, nil
+}
+
+// Calendar_ListICSImports returns the last .ics imports that can be undone.
+func (b *CalendarBridge) Calendar_ListICSImports() ([]ICSImportRecord, error) {
+	if !b.gateEnabled() {
+		return nil, nil
+	}
+	if err := b.ensureInit(); err != nil {
+		return nil, err
+	}
+	return b.api.ListICSImports()
+}
+
+// Calendar_UndoICSImport deletes the events an import created, except those
+// edited since. Publishes `calendar:import-progress` like the import.
+func (b *CalendarBridge) Calendar_UndoICSImport(importID string) (*ICSUndoResult, error) {
+	if !b.gateEnabled() {
+		return nil, errors.New("calendar: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return nil, err
+	}
+	res, err := b.api.UndoICSImport(importID, b.publishImportProgress)
+	if err != nil {
+		return nil, err
+	}
+	_ = b.deps.Core.Events().Publish("calendar:sync-complete", map[string]any{"sourceId": ""})
+	return res, nil
+}
+
+func (b *CalendarBridge) publishImportProgress(done, total int) {
+	_ = b.deps.Core.Events().Publish("calendar:import-progress", map[string]any{"done": done, "total": total})
 }
 
 // Calendar_AddLocalSource creates a local (non-CalDAV) source. Calendars

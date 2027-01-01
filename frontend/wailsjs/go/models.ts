@@ -1434,7 +1434,28 @@ export namespace backend {
 	        this.lastUnix = source["lastUnix"];
 	    }
 	}
+	export class ICSImportRecord {
+	    id: string;
+	    fileName: string;
+	    calendarName: string;
+	    createdAt: number;
+	    events: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ICSImportRecord(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.fileName = source["fileName"];
+	        this.calendarName = source["calendarName"];
+	        this.createdAt = source["createdAt"];
+	        this.events = source["events"];
+	    }
+	}
 	export class ICSImportResult {
+	    id?: string;
 	    total: number;
 	    imported: number;
 	    existing: number;
@@ -1446,9 +1467,28 @@ export namespace backend {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
 	        this.total = source["total"];
 	        this.imported = source["imported"];
 	        this.existing = source["existing"];
+	        this.error = source["error"];
+	    }
+	}
+	export class ICSUndoResult {
+	    total: number;
+	    removed: number;
+	    edited: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ICSUndoResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.total = source["total"];
+	        this.removed = source["removed"];
+	        this.edited = source["edited"];
 	        this.error = source["error"];
 	    }
 	}

@@ -293,7 +293,17 @@
       "errorFile": "This file could not be read as a calendar.",
       "errorPartial": "{imported} imported, {failed} not: {error}. You can repeat the import, it creates no duplicates.",
       "toastDone": "{imported, plural, one {# event imported} other {# events imported}}",
-      "toastDoneExisting": "{imported, plural, one {# event imported} other {# events imported}}, {existing} already there"
+      "toastDoneExisting": "{imported, plural, one {# event imported} other {# events imported}}, {existing} already there",
+      "historyLabel": "Recent imports",
+      "undo": "Undo",
+      "undoNamed": "Undo import of {name}",
+      "undoRunning": "Undoing the import…",
+      "undoConfirmTitle": "Undo import?",
+      "undoConfirmDescription": "Deletes the {count, plural, one {event} other {# events}} that came from \"{name}\" from the calendar \"{calendar}\". Events that were there before or that you have edited since stay.",
+      "toastUndone": "Import undone, {removed, plural, one {# event} other {# events}} deleted",
+      "toastUndoneEdited": "Import undone, {removed, plural, one {# event} other {# events}} deleted. {edited, plural, one {# edited event stays} other {# edited events stay}}.",
+      "errorUndo": "The import was not undone: {error}",
+      "errorUndoPartial": "{removed} deleted, {failed} not: {error}. You can try again."
     },
     "attendees": {
       "label": "與會者",

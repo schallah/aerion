@@ -1,7 +1,8 @@
 <script lang="ts">
   // ImportICSDialog — copies the events of an .ics file into an existing local
   // or CalDAV calendar. The backend reads the file as soon as it is picked, so
-  // the user sees what is in it before anything is stored.
+  // the user sees what is in it before anything is stored. Past imports are
+  // listed below and can be undone; the success toast offers the same.
 
   import { _, locale } from 'svelte-i18n'
   import { tick } from 'svelte'
@@ -9,13 +10,15 @@
   import * as Select from '$lib/components/ui/select'
   import { Button } from '$lib/components/ui/button'
   import { Label } from '$lib/components/ui/label'
+  import ConfirmDialog from '$lib/components/kit/ConfirmDialog.svelte'
   import Icon from '@iconify/svelte'
   import { toasts } from '$lib/stores/toast'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
   import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
+  import { offerIcsImportUndo, undoIcsImport } from '$extensions/calendar/frontend/lib/undoIcsImport'
   // @ts-ignore - wailsjs bindings
-  import { Calendar_ImportICS, Calendar_PreviewICSImport } from '$wailsjs/go/app/App.js'
+  import { Calendar_ImportICS, Calendar_ListICSImports, Calendar_PreviewICSImport } from '$wailsjs/go/app/App.js'
   // @ts-ignore - wailsjs bindings
   import { EventsOn } from '$wailsjs/runtime/runtime.js'
   // @ts-ignore - wailsjs bindings
@@ -35,6 +38,11 @@
   let importing = $state(false)
   let progress = $state({ done: 0, total: 0 })
   let errorMessage = $state('')
+  let history = $state<backend.ICSImportRecord[]>([])
+  let undoTarget = $state<backend.ICSImportRecord | null>(null)
+  let undoing = $state(false)
+
+  const busy = $derived(importing || undoing)
 
   // Google and Outlook are missing on purpose, see ImportICS in the backend.
   const targets = $derived.by(() => {
@@ -54,8 +62,13 @@
     dateStyle: 'medium',
     timeZone: calendarSettings.effectiveTimezone,
   }))
+  const dateTimeFmt = $derived(new Intl.DateTimeFormat($locale || undefined, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: calendarSettings.effectiveTimezone,
+  }))
 
-  const canImport = $derived(!importing && !!preview && preview.events > 0 && calendarId !== '')
+  const canImport = $derived(!busy && !!preview && preview.events > 0 && calendarId !== '')
 
   $effect(() => {
     if (!open) return
@@ -70,7 +83,10 @@
     preview = null
     calendarId = ''
     importing = false
+    undoing = false
+    undoTarget = null
     errorMessage = ''
+    void loadHistory()
   })
 
   // Preselect the default calendar, if it can take an import.
@@ -81,9 +97,17 @@
   })
 
   $effect(() => {
-    if (!importing) return
+    if (!busy) return
     return EventsOn('calendar:import-progress', (d: { done: number; total: number }) => { progress = d })
   })
+
+  async function loadHistory() {
+    try {
+      history = (await Calendar_ListICSImports()) || []
+    } catch (err) {
+      console.error('Failed to list calendar imports:', err)
+    }
+  }
 
   async function handleFile(e: Event) {
     const input = e.currentTarget as HTMLInputElement
@@ -111,19 +135,16 @@
     try {
       // Let the effect above subscribe before the first progress event.
       await tick()
-      const res = await Calendar_ImportICS(calendarId, content)
+      const res = await Calendar_ImportICS(calendarId, fileName, content)
       const failed = res.total - res.imported - res.existing
       if (failed > 0) {
         errorMessage = $_('calendar.icsImport.errorPartial', {
           values: { imported: res.imported, failed, error: res.error ?? '' },
         })
+        await loadHistory()
         return
       }
-      toasts.success(
-        res.existing > 0
-          ? $_('calendar.icsImport.toastDoneExisting', { values: { imported: res.imported, existing: res.existing } })
-          : $_('calendar.icsImport.toastDone', { values: { imported: res.imported } }),
-      )
+      showDoneToast(res)
       open = false
     } catch (err) {
       errorMessage = (err as Error)?.message ?? String(err)
@@ -132,10 +153,33 @@
     }
   }
 
-  // Keep the dialog up during the import: its outcome would be lost.
+  function showDoneToast(res: backend.ICSImportResult) {
+    const message = res.existing > 0
+      ? $_('calendar.icsImport.toastDoneExisting', { values: { imported: res.imported, existing: res.existing } })
+      : $_('calendar.icsImport.toastDone', { values: { imported: res.imported } })
+    if (res.id) {
+      offerIcsImportUndo(res.id, message)
+      return
+    }
+    toasts.success(message)
+  }
+
+  async function handleUndo() {
+    if (!undoTarget || busy) return
+    const id = undoTarget.id
+    undoTarget = null
+    undoing = true
+    progress = { done: 0, total: 0 }
+    await tick()
+    errorMessage = await undoIcsImport(id)
+    await loadHistory()
+    undoing = false
+  }
+
+  // Keep the dialog up while it works: the outcome would be lost.
   function handleOpenChange(next: boolean) {
     if (next) return
-    open = importing
+    open = busy
   }
 </script>
 
@@ -150,7 +194,7 @@
       <div>
         <Label>{$_('calendar.icsImport.fileLabel')}</Label>
         <div class="flex items-center gap-2 mt-1 min-w-0">
-          <Button variant="outline" onclick={() => fileInput?.click()} disabled={importing}>
+          <Button variant="outline" onclick={() => fileInput?.click()} disabled={busy}>
             <Icon icon="mdi:folder-open-outline" class="w-4 h-4 mr-1" />
             {$_('calendar.icsImport.chooseFile')}
           </Button>
@@ -190,7 +234,7 @@
           <p class="text-xs text-destructive mt-1">{$_('calendar.icsImport.noCalendars')}</p>
         {/if}
         {#if targets.length > 0}
-          <Select.Root value={calendarId} disabled={importing} onValueChange={(v) => { if (v) calendarId = v }}>
+          <Select.Root value={calendarId} disabled={busy} onValueChange={(v) => { if (v) calendarId = v }}>
             <Select.Trigger class="h-9">
               {targets.find((c) => c.id === calendarId)?.name ?? ''}
             </Select.Trigger>
@@ -211,13 +255,41 @@
       {/if}
     </div>
 
+    {#if history.length > 0}
+      <div class="pt-3 border-t border-border mt-4">
+        <Label>{$_('calendar.icsImport.historyLabel')}</Label>
+        <ul class="mt-1 space-y-1 max-h-40 overflow-y-auto">
+          {#each history as item (item.id)}
+            <li class="flex items-center gap-2">
+              <div class="flex-1 min-w-0">
+                <div class="text-sm truncate" title={item.fileName}>{item.fileName}</div>
+                <div class="text-xs text-muted-foreground truncate">
+                  {dateTimeFmt.format(item.createdAt * 1000)} · {item.calendarName} · {$_('calendar.icsImport.summaryEvents', { values: { count: item.events } })}
+                </div>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                aria-label={$_('calendar.icsImport.undoNamed', { values: { name: item.fileName } })}
+                onclick={() => { undoTarget = item }}
+              >
+                <Icon icon="mdi:undo" class="w-4 h-4 mr-1" />
+                {$_('calendar.icsImport.undo')}
+              </Button>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+
     <div class="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
-      {#if importing && progress.total > 0}
+      {#if busy && progress.total > 0}
         <span class="text-xs text-muted-foreground mr-auto" role="status">
           {$_('calendar.icsImport.progress', { values: { done: progress.done, total: progress.total } })}
         </span>
       {/if}
-      <Button variant="ghost" onclick={() => { open = false }} disabled={importing}>
+      <Button variant="ghost" onclick={() => { open = false }} disabled={busy}>
         {$_('calendar.common.cancel')}
       </Button>
       <Button onclick={handleImport} disabled={!canImport}>
@@ -227,3 +299,16 @@
     </div>
   </Dialog.Content>
 </Dialog.Root>
+
+<ConfirmDialog
+  open={undoTarget !== null}
+  title={$_('calendar.icsImport.undoConfirmTitle')}
+  description={undoTarget ? $_('calendar.icsImport.undoConfirmDescription', {
+    values: { count: undoTarget.events, name: undoTarget.fileName, calendar: undoTarget.calendarName },
+  }) : ''}
+  confirmLabel={$_('calendar.icsImport.undo')}
+  cancelLabel={$_('calendar.common.cancel')}
+  variant="destructive"
+  onConfirm={handleUndo}
+  onCancel={() => { undoTarget = null }}
+/>

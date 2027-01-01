@@ -110,8 +110,8 @@ export function Calendar_GrantCalendarAccess(arg1, arg2, arg3) {
   return window['go']['app']['App']['Calendar_GrantCalendarAccess'](arg1, arg2, arg3);
 }
 
-export function Calendar_ImportICS(arg1, arg2) {
-  return window['go']['app']['App']['Calendar_ImportICS'](arg1, arg2);
+export function Calendar_ImportICS(arg1, arg2, arg3) {
+  return window['go']['app']['App']['Calendar_ImportICS'](arg1, arg2, arg3);
 }
 
 export function Calendar_ListCalendars(arg1) {
@@ -124,6 +124,10 @@ export function Calendar_ListEventsInRange(arg1, arg2, arg3) {
 
 export function Calendar_ListGoogleCalendarsForAccount(arg1) {
   return window['go']['app']['App']['Calendar_ListGoogleCalendarsForAccount'](arg1);
+}
+
+export function Calendar_ListICSImports() {
+  return window['go']['app']['App']['Calendar_ListICSImports']();
 }
 
 export function Calendar_ListMicrosoftCalendarsForAccount(arg1) {
@@ -188,6 +192,10 @@ export function Calendar_SyncAllSources() {
 
 export function Calendar_SyncSource(arg1) {
   return window['go']['app']['App']['Calendar_SyncSource'](arg1);
+}
+
+export function Calendar_UndoICSImport(arg1) {
+  return window['go']['app']['App']['Calendar_UndoICSImport'](arg1);
 }
 
 export function Calendar_UpdateEvent(arg1, arg2) {

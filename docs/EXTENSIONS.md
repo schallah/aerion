@@ -346,6 +346,7 @@ extensions/calendar/
     ├── ics_fetch.go       // feed download (conditional GET, size/redirect limits, URL-free errors)
     ├── ics_feed.go        // splits a feed into one VCALENDAR per UID + content hash
     ├── ics_import.go      // ImportICS: one-time copy of an .ics file into a local or CalDAV calendar
+    ├── ics_import_undo.go // record of each import + UndoICSImport
     ├── provider_ics.go    // icsProvider: diff feed vs. stored events; no write surface
     ├── sync.go            // per-source poll scheduler, CTag-based incremental sync
     ├── ical_convert.go    // VEVENT ↔ internal Event (emersion/go-ical)
@@ -1283,7 +1284,9 @@ Bound by the Calendar extension's bridge (gated on `extension_calendar_enabled`;
 | `App.Calendar_AddICSSource(name, url, color string) (string, error)` | Subscribes to a published `.ics` feed (`https`, `http` or `webcal` URL) as a read-only source with one calendar. Downloads and checks the feed first; on error nothing is created. The full URL is kept in `Storage.Secrets` because it may contain an access token. Errors never contain it. |
 | `App.Calendar_GetICSSourceURL(sourceID string) (string, error)` | Full address of an `.ics` subscription, read from `Storage.Secrets` for the settings dialog. A password inside the URL is masked. The source DTO only carries the host. |
 | `App.Calendar_PreviewICSImport(content string) (*ICSImportPreview, error)` | Reads the content of an `.ics` file and returns the number of events, reminders and damaged entries plus the date range. Stores nothing. |
-| `App.Calendar_ImportICS(calendarID, content string) (*ICSImportResult, error)` | Copies the events of an `.ics` file into a local or CalDAV calendar. Events whose UID is already there stay untouched, so a repeated import creates no duplicates. `ORGANIZER` and `ATTENDEE` are dropped so that no server sends invitations. Publishes `calendar:import-progress` (`done`, `total`), then `calendar:sync-complete`. |
+| `App.Calendar_ImportICS(calendarID, fileName, content string) (*ICSImportResult, error)` | Copies the events of an `.ics` file into a local or CalDAV calendar. Events whose UID is already there stay untouched, so a repeated import creates no duplicates. `ORGANIZER` and `ATTENDEE` are dropped so that no server sends invitations. Publishes `calendar:import-progress` (`done`, `total`), then `calendar:sync-complete`. |
+| `App.Calendar_ListICSImports() ([]ICSImportRecord, error)` | The last five `.ics` imports whose events still exist, newest first. |
+| `App.Calendar_UndoICSImport(importID string) (*ICSUndoResult, error)` | Deletes the events an import created. Syncs a CalDAV calendar first, so that events edited since the import, here or on another device, are recognized and stay. Without a connection nothing is deleted. |
 
 ### Frontend logger
 

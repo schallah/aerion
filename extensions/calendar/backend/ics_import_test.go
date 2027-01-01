@@ -1,7 +1,10 @@
 package backend
 
 import (
+	"crypto/sha256"
 	"database/sql"
+	"fmt"
+	"html"
 	"net/http"
 	"path"
 	"strings"
@@ -105,11 +108,11 @@ func TestPreviewICSImport(t *testing.T) {
 func TestImportICS_Local(t *testing.T) {
 	api, calID := newLocalImportAPI(t)
 	var steps []int
-	res, err := api.ImportICS(calID, importTestICS, func(done, _ int) { steps = append(steps, done) })
+	res, err := api.ImportICS(calID, "waste.ics", importTestICS, func(done, _ int) { steps = append(steps, done) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *res != (ICSImportResult{Total: 3, Imported: 3}) || len(steps) != 3 {
+	if res.ID == "" || *res != (ICSImportResult{ID: res.ID, Total: 3, Imported: 3}) || len(steps) != 3 {
 		t.Fatalf("first import: %+v, progress %v", *res, steps)
 	}
 	stored, err := api.store.listEventSyncStates(calID)
@@ -135,7 +138,7 @@ func TestImportICS_Local(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err = api.ImportICS(calID, importTestICS, noProgress)
+	res, err = api.ImportICS(calID, "waste.ics", importTestICS, noProgress)
 	if err != nil || *res != (ICSImportResult{Total: 3, Existing: 3}) {
 		t.Fatalf("second import: %+v, %v", res, err)
 	}
@@ -155,7 +158,20 @@ type importServer struct {
 func (s *importServer) handle(req recordedRequest, w http.ResponseWriter) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if req.method != http.MethodPut {
+	switch req.method {
+	case "REPORT":
+		s.report(w)
+		return
+	case http.MethodDelete:
+		if s.status != 0 {
+			w.WriteHeader(s.status)
+			return
+		}
+		delete(s.bodies, req.path)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	case http.MethodPut:
+	default:
 		w.WriteHeader(http.StatusOK)
 		return
 	}
@@ -171,6 +187,19 @@ func (s *importServer) handle(req recordedRequest, w http.ResponseWriter) {
 	s.bodies[req.path] = req.body
 	w.Header().Set("ETag", `"1"`)
 	w.WriteHeader(http.StatusCreated)
+}
+
+// report lists all resources, the way a sync asks for them. The ETag follows
+// the content.
+func (s *importServer) report(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.WriteHeader(http.StatusMultiStatus)
+	_, _ = fmt.Fprint(w, `<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">`)
+	for p, body := range s.bodies {
+		_, _ = fmt.Fprintf(w, `<D:response><D:href>%s</D:href><D:propstat><D:prop><D:getetag>"%x"</D:getetag><C:calendar-data>%s</C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`,
+			p, sha256.Sum256([]byte(body)), html.EscapeString(body))
+	}
+	_, _ = fmt.Fprint(w, `</D:multistatus>`)
 }
 
 func newCalDAVImportAPI(t *testing.T, fake *importServer, srcType string) (*API, string, func()) {
@@ -194,11 +223,11 @@ func TestImportICS_CalDAV(t *testing.T) {
 	// waste1 is already on the server, but this Aerion has not synced it yet.
 	fake := &importServer{bodies: map[string]string{"/cal/waste1.ics": "x"}}
 	api, calID, _ := newCalDAVImportAPI(t, fake, SourceTypeCalDAV)
-	res, err := api.ImportICS(calID, importTestICS, noProgress)
+	res, err := api.ImportICS(calID, "waste.ics", importTestICS, noProgress)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *res != (ICSImportResult{Total: 3, Imported: 2, Existing: 1}) {
+	if *res != (ICSImportResult{ID: res.ID, Total: 3, Imported: 2, Existing: 1}) {
 		t.Fatalf("got %+v", *res)
 	}
 	if fake.bodies["/cal/waste1.ics"] != "x" {
@@ -243,7 +272,7 @@ func TestImportICS_StopsWhenServerRefuses(t *testing.T) {
 
 	fake := &importServer{bodies: map[string]string{}, status: http.StatusForbidden}
 	api, calID, closeServer := newCalDAVImportAPI(t, fake, SourceTypeCalDAV)
-	res, err := api.ImportICS(calID, sb.String(), noProgress)
+	res, err := api.ImportICS(calID, "x.ics", sb.String(), noProgress)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +282,7 @@ func TestImportICS_StopsWhenServerRefuses(t *testing.T) {
 
 	closeServer()
 	steps := 0
-	res, err = api.ImportICS(calID, sb.String(), func(int, int) { steps++ })
+	res, err = api.ImportICS(calID, "x.ics", sb.String(), func(int, int) { steps++ })
 	if err != nil || res.Imported != 0 || res.Error == "" || steps != 1 {
 		t.Errorf("offline: %+v, %v after %d events", res, err, steps)
 	}
@@ -266,7 +295,7 @@ func TestImportICS_RefusesOtherCalendars(t *testing.T) {
 	for _, typ := range []string{SourceTypeGoogle, SourceTypeMicrosoft, SourceTypeICS} {
 		fake := &importServer{bodies: map[string]string{}}
 		api, calID, _ := newCalDAVImportAPI(t, fake, typ)
-		if _, err := api.ImportICS(calID, importTestICS, noProgress); err == nil || fake.puts != 0 {
+		if _, err := api.ImportICS(calID, "waste.ics", importTestICS, noProgress); err == nil || fake.puts != 0 {
 			t.Errorf("%s: err %v, %d requests", typ, err, fake.puts)
 		}
 	}

@@ -376,16 +376,35 @@ func (b *CalendarBridge) Calendar_UpdateEvent(in EventUpdateInput, scope string)
 	return nil
 }
 
-// Calendar_DeleteEvent removes an event. Scope semantics mirror
-// Calendar_UpdateEvent.
-func (b *CalendarBridge) Calendar_DeleteEvent(eventID, scope string) error {
+// Calendar_MoveEvent moves or resizes a non-recurring event, keeping all
+// its other fields. Backs the timeline's drag and resize.
+func (b *CalendarBridge) Calendar_MoveEvent(eventID string, dtstartUnix, dtendUnix int64, sendUpdates string) error {
 	if !b.gateEnabled() {
 		return errors.New("calendar: extension disabled")
 	}
 	if err := b.ensureInit(); err != nil {
 		return err
 	}
-	if err := b.api.DeleteEvent(eventID, EditScope(scope)); err != nil {
+	if err := b.api.MoveEvent(eventID, dtstartUnix, dtendUnix, sendUpdates); err != nil {
+		return err
+	}
+	if b.alarms != nil {
+		_ = b.alarms.Reevaluate()
+	}
+	return nil
+}
+
+// Calendar_DeleteEvent removes an event. Scope semantics mirror
+// Calendar_UpdateEvent; instanceUnix is the picked occurrence's
+// recurrenceIdUnix and is ignored for scope "all".
+func (b *CalendarBridge) Calendar_DeleteEvent(eventID, scope string, instanceUnix int64) error {
+	if !b.gateEnabled() {
+		return errors.New("calendar: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return err
+	}
+	if err := b.api.DeleteEvent(eventID, EditScope(scope), instanceUnix); err != nil {
 		return err
 	}
 	if b.alarms != nil {
@@ -561,6 +580,7 @@ func (b *CalendarBridge) Calendar_GetEvent(eventID string) (*Event, error) {
 	// breaks. Idempotent for providers that already store plaintext (Graph text
 	// bodies, Google) — no backslash escapes → returned unchanged.
 	ev.Description = unescapeICalText(ev.Description)
+	ev.ReminderMinutes = primaryReminderMinutes(ev.ICSBlob)
 
 	// One About-body engine, two modes. Exchange/Graph put full HTML straight
 	// into the DESCRIPTION column; sanitize + render as HTML. Everything else

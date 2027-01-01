@@ -661,18 +661,20 @@
   let discarding = false
   let savingComplete: Promise<void> = Promise.resolve()
 
-  // Actually save the draft
-  async function saveDraft() {
-    if (discarding) return
-    if (!hasContent()) return
+  // Actually save the draft. Returns false only when the save failed.
+  async function saveDraft(): Promise<boolean> {
+    // Wait out an in-flight save rather than dropping this one, so the
+    // newest edits still get saved. No await sits between this loop and
+    // isSaving = true, so concurrent callers can't both start a save.
+    while (isSaving) await savingComplete
 
-    // If a save is already in flight, skip — next edit will trigger a fresh save
-    if (isSaving) return
+    if (discarding || sending) return true
+    if (!hasContent()) return true
 
     // Check again for content changes before saving
     const currentHash = getContentHash()
     if (currentHash === lastContent && currentDraftId) {
-      return  // No changes since last save
+      return true  // No changes since last save
     }
 
     let resolveSaving: () => void
@@ -689,10 +691,12 @@
       saveError = ''
       syncStatus = result.syncStatus as 'pending' | 'synced' | 'failed'
       lastSavedAt = new Date()
+      return true
     } catch (err) {
       console.error('Failed to save draft:', err)
       saveStatus = 'error'
       saveError = (err as Error)?.message ?? String(err)
+      return false
     } finally {
       isSaving = false
       resolveSaving!()
@@ -1285,6 +1289,7 @@
   }
 
   async function handleSend() {
+    if (sending || poppingOut) return
     if (toRecipients.length === 0) {
       addToast({
         type: 'error',
@@ -1312,18 +1317,20 @@
 
   // Actually send the message (called directly or after confirmation)
   async function doSend() {
+    // Claim the send before any await so a second Ctrl+Enter or click can't
+    // start another one.
+    if (sending) return
+    sending = true
+
     // Cancel any pending draft save
     if (saveTimeoutId) {
       clearTimeout(saveTimeoutId)
       saveTimeoutId = null
     }
 
-    // Wait for any in-flight draft save to complete before sending
-    await savingComplete
-
-    sending = true
-
     try {
+      // Wait for any in-flight draft save to complete before sending
+      await savingComplete
       const message = buildMessage()
       await api.sendMessage(activeAccountId, message)
 
@@ -1406,13 +1413,13 @@
   // Save & Close: Save current content as draft, then close
   async function handleSaveAndClose() {
     closeLoading = 'save'
-    try {
-      if (hasContent()) {
-        await saveDraft()
-      }
-    } catch (err) {
-      console.error('Failed to save draft:', err)
-      // Still close even if save fails
+    const saved = await saveDraft()
+    if (!saved) {
+      // Keep the composer open so the message isn't lost.
+      closeLoading = null
+      handleKeepEditing()
+      addToast({ type: 'error', message: $_('composer.failedToSaveDraft') })
+      return
     }
     showCloseConfirm = false
     closeLoading = null

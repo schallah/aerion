@@ -171,7 +171,7 @@ func TestAddICSSource_CreatesReadOnlySubscription(t *testing.T) {
 	if _, err := f.api.CreateEvent(in); !errors.Is(err, ErrNotWritable) {
 		t.Errorf("CreateEvent: got %v, want ErrNotWritable", err)
 	}
-	if err := f.api.DeleteEvent(f.stored()["a"].ID, EditScopeAll); !errors.Is(err, ErrNotWritable) {
+	if err := f.api.DeleteEvent(f.stored()["a"].ID, EditScopeAll, 0); !errors.Is(err, ErrNotWritable) {
 		t.Errorf("DeleteEvent: got %v, want ErrNotWritable", err)
 	}
 	p := ProviderForSource(*src, ProviderDeps{Store: f.store, Secrets: f.secrets})

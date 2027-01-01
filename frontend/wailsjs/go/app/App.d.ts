@@ -61,7 +61,7 @@ export function Calendar_CreateEvent(arg1:backend.EventInput):Promise<string>;
 
 export function Calendar_DeleteCalendar(arg1:string):Promise<void>;
 
-export function Calendar_DeleteEvent(arg1:string,arg2:string):Promise<void>;
+export function Calendar_DeleteEvent(arg1:string,arg2:string,arg3:number):Promise<void>;
 
 export function Calendar_DeleteSource(arg1:string):Promise<void>;
 
@@ -86,6 +86,8 @@ export function Calendar_ListMicrosoftCalendarsForAccount(arg1:string):Promise<A
 export function Calendar_ListSources():Promise<Array<backend.Source>>;
 
 export function Calendar_LogFrontend(arg1:string,arg2:string):Promise<void>;
+
+export function Calendar_MoveEvent(arg1:string,arg2:number,arg3:number,arg4:string):Promise<void>;
 
 export function Calendar_QueryFreeBusy(arg1:Array<string>,arg2:Array<string>,arg3:number,arg4:number):Promise<Array<backend.FreeBusyResult>>;
 

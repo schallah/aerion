@@ -25,6 +25,7 @@
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
   import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
+  import type { SelectedOccurrence } from '$extensions/calendar/frontend/stores/calendarView.svelte'
   import { fromZonedTime, toZonedTime } from 'date-fns-tz'
   import { untrack } from 'svelte'
   // @ts-ignore - wailsjs bindings
@@ -41,6 +42,9 @@
     open: boolean
     mode?: ComposerMode
     existing?: backend.Event | null
+    // Clicked occurrence of a recurring event; scope this and
+    // this-and-future edit it instead of the series start.
+    occurrence?: SelectedOccurrence | null
     scope?: 'this' | 'this-and-future' | 'all'
     defaultStart?: Date | null
     defaultCalendarId?: string
@@ -52,6 +56,7 @@
     open = $bindable(false),
     mode = 'create',
     existing = null,
+    occurrence = null,
     scope = 'all',
     defaultStart = null,
     defaultCalendarId = '',
@@ -90,6 +95,13 @@
 
   let reminderChoice = $state('none')
   let reminderCustomMinutes = $state(15)
+
+  // Recurrence controls as loaded for an edit. While they're unchanged the
+  // backend keeps the event's own RRULE, which may carry parts (BYDAY,
+  // INTERVAL) these controls don't show.
+  let loadedRecurrence = ''
+  const recurrenceKey = () =>
+    [recurrenceFreq, recurrenceEnd, recurrenceUntilDate, recurrenceCount].join('|')
 
   // Phase C: attendees + organizer state. AttendeesSection binds these.
   let attendees = $state<backend.AttendeeInput[]>([])
@@ -344,8 +356,9 @@
     description = ev.description || ''
     descriptionHTML = ev.descriptionHTML || ''
     isAllDay = !!ev.isAllDay
-    const startInTz = toZonedTime(new Date(ev.dtstartUnix * 1000), tz)
-    const endInTz = toZonedTime(new Date(ev.dtendUnix * 1000), tz)
+    const single = scope !== 'all' && occurrence
+    const startInTz = toZonedTime(new Date((single ? occurrence.startUnix : ev.dtstartUnix) * 1000), tz)
+    const endInTz = toZonedTime(new Date((single ? occurrence.endUnix : ev.dtendUnix) * 1000), tz)
     // Wire DTEND is exclusive (next-day midnight) for all-day events per
     // RFC 5545 §3.6.1 — subtract a day so the picker shows the inclusive
     // last day. If a legacy/zero-duration record snuck in (DTEND == DTSTART),
@@ -364,9 +377,13 @@
     // the fields here would make every keystroke in them re-run the seed.
     lastStartUnix = untrack(() => buildUnix(startDate, startTime, isAllDay))
     parseRRule(ev.rruleText || '')
+    loadedRecurrence = recurrenceKey()
     transparency = ev.transparency || 'busy'
     visibility = ev.visibility || 'public'
-    reminderChoice = 'none'
+    const rm = ev.reminderMinutes
+    reminderChoice = rm == null ? 'none'
+      : ['0', '5', '15', '30', '60', '1440'].includes(String(rm)) ? String(rm) : 'custom'
+    if (reminderChoice === 'custom') reminderCustomMinutes = rm ?? 15
     // Attendees + organizer. backend.Attendee → backend.AttendeeInput
     // (shape-compatible; createFrom safely cherry-picks fields).
     attendees = (ev.attendees ?? []).map((a) =>
@@ -426,6 +443,7 @@
     recurrenceEnd = 'never'
     recurrenceUntilDate = ''
     recurrenceCount = 10
+    loadedRecurrence = ''
     reminderChoice = 'none'
     reminderCustomMinutes = 15
     attendees = []
@@ -602,7 +620,7 @@
     try {
       if (mode === 'edit' && existing) {
         await Calendar_UpdateEvent(
-          { eventId: existing.id, ...input } as backend.EventUpdateInput,
+          { eventId: existing.id, instanceUnix: occurrence?.recurrenceIdUnix, ...input } as backend.EventUpdateInput,
           scope,
         )
         toasts.success($_('calendar.composer.toastUpdated'))
@@ -626,7 +644,7 @@
 
   function buildRecurrenceSpec(): backend.RecurrenceSpec | undefined {
     if (!recurrenceFreq) return undefined
-    const spec = { freq: recurrenceFreq } as backend.RecurrenceSpec
+    const spec = { freq: recurrenceFreq, keep: recurrenceKey() === loadedRecurrence } as backend.RecurrenceSpec
     if (recurrenceEnd === 'date' && recurrenceUntilDate) {
       spec.untilUnix = buildUnix(recurrenceUntilDate, '23:59', true)
     }

@@ -84,6 +84,12 @@ type RecurrenceSpec struct {
 	Freq      string `json:"freq"`      // "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY"
 	UntilUnix int64  `json:"untilUnix"` // 0 = open-ended (mutually exclusive with Count)
 	Count     int    `json:"count"`     // 0 = open-ended
+	// Keep asks an edit to leave the event's existing RRULE unchanged (the
+	// user didn't touch the recurrence controls). Ignored if Freq differs.
+	Keep bool `json:"keep,omitempty"`
+	// rule is the RRULE UpdateEvent resolved against the series' own (see
+	// mergeRRule); rruleText returns it when set.
+	rule string
 }
 
 // ReminderSpec describes a single DISPLAY VALARM relative to DTSTART.
@@ -97,6 +103,10 @@ type EventCreateInput = EventInput
 // EventUpdateInput is EventInput + target event ID.
 type EventUpdateInput struct {
 	EventID string `json:"eventId"`
+	// InstanceUnix is the original start (RECURRENCE-ID) of the occurrence
+	// being edited. Required for scope this and this-and-future, where
+	// DTStartUnix may already hold a moved start.
+	InstanceUnix int64 `json:"instanceUnix,omitempty"`
 	EventInput
 }
 
@@ -145,7 +155,7 @@ func (a *API) CreateEvent(in EventInput) (string, error) {
 		DTEndUnix:    in.DTEndUnix,
 		IsAllDay:     in.IsAllDay,
 		TZName:       in.TZName,
-		RRuleText:    rruleText(in.Recurrence),
+		RRuleText:    rruleText(in.Recurrence, in.IsAllDay),
 		Transparency: normTransparency(in.Transparency),
 		Visibility:   normVisibility(in.Visibility),
 		ICSBlob:      icsBlob,
@@ -253,6 +263,11 @@ func (a *API) UpdateEvent(in EventUpdateInput, scope EditScope) error {
 	if !src.Writable {
 		return ErrNotWritable
 	}
+	if r := in.Recurrence; r != nil {
+		resolved := *r
+		resolved.rule = mergeRRule(master.RRuleText, r, in.IsAllDay)
+		in.Recurrence = &resolved
+	}
 
 	// Non-recurring or scope=All → straight replace + remote PUT.
 	if master.RRuleText == "" || scope == EditScopeAll || scope == "" {
@@ -260,12 +275,41 @@ func (a *API) UpdateEvent(in EventUpdateInput, scope EditScope) error {
 	}
 
 	switch scope {
-	case EditScopeThis:
-		return a.updateInstance(*src, *cal, *master, in.EventInput, InstanceOpUpdate, EditScopeThis)
-	case EditScopeThisAndFuture:
-		return a.updateInstance(*src, *cal, *master, in.EventInput, InstanceOpUpdate, EditScopeThisAndFuture)
+	case EditScopeThis, EditScopeThisAndFuture:
+		if in.InstanceUnix == 0 {
+			return errors.New("calendar: instance time required for a single-occurrence edit")
+		}
+		return a.updateInstance(*src, *cal, *master, in.EventInput, in.InstanceUnix, InstanceOpUpdate, scope)
 	}
 	return fmt.Errorf("calendar: unknown edit scope %q", scope)
+}
+
+// MoveEvent changes only the start and end of a non-recurring event (the
+// timeline's drag and resize), keeping every other field as stored: body,
+// rich-text body, reminder, transparency, visibility and attendees.
+// sendUpdates is passed through for providers that notify attendees.
+func (a *API) MoveEvent(eventID string, dtstartUnix, dtendUnix int64, sendUpdates string) error {
+	master, err := a.store.GetEvent(eventID)
+	if err != nil {
+		return fmt.Errorf("get event: %w", err)
+	}
+	if master == nil {
+		return errors.New("calendar: event not found")
+	}
+	if master.RRuleText != "" {
+		return errors.New("calendar: recurring events can't be moved directly")
+	}
+	in := eventToEventInput(*master)
+	in.Description = unescapeICalText(master.Description)
+	in.DescriptionHTML = extractAltDescHTML(master.ICSBlob)
+	in.Transparency = master.Transparency
+	in.Visibility = master.Visibility
+	if m := primaryReminderMinutes(master.ICSBlob); m != nil {
+		in.Reminder = &ReminderSpec{OffsetMinutes: *m}
+	}
+	in.DTStartUnix, in.DTEndUnix = dtstartUnix, dtendUnix
+	in.SendUpdates = sendUpdates
+	return a.UpdateEvent(EventUpdateInput{EventID: eventID, EventInput: in}, EditScopeAll)
 }
 
 // updateInstance handles scope=this and scope=this-and-future updates for
@@ -277,13 +321,16 @@ func (a *API) UpdateEvent(in EventUpdateInput, scope EditScope) error {
 // localProvider's PushInstance is a no-op, so this same code path drives
 // local scope=this / scope=this-and-future too — replacing the previous
 // updateThis / updateThisAndFuture local-only helpers.
-func (a *API) updateInstance(src Source, cal Calendar, master Event, in EventInput, kind InstanceOpKind, op EditScope) error {
+//
+// instanceUnix is the original start of the targeted occurrence: the
+// RECURRENCE-ID for scope=this and the split point for this-and-future.
+func (a *API) updateInstance(src Source, cal Calendar, master Event, in EventInput, instanceUnix int64, kind InstanceOpKind, op EditScope) error {
 	provider := ProviderForSource(src, ProviderDeps{Store: a.store, Secrets: a.secrets, Auth: a.auth})
 	pushCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	result, err := provider.PushInstance(pushCtx, src, cal, PushInstancePayload{
 		Master:           master,
-		InstanceTimeUnix: in.DTStartUnix,
+		InstanceTimeUnix: instanceUnix,
 		Op:               op,
 		Kind:             kind,
 		In:               in,
@@ -294,13 +341,13 @@ func (a *API) updateInstance(src Source, cal Calendar, master Event, in EventInp
 
 	switch {
 	case op == EditScopeThis && kind == InstanceOpUpdate:
-		return a.persistThisUpdate(master, in, result)
+		return a.persistThisUpdate(master, in, instanceUnix, result)
 	case op == EditScopeThis && kind == InstanceOpDelete:
-		return a.persistThisDelete(master, in.DTStartUnix, result)
+		return a.persistThisDelete(master, instanceUnix, result)
 	case op == EditScopeThisAndFuture && kind == InstanceOpUpdate:
-		return a.persistThisAndFutureUpdateLocally(master, in, result)
+		return a.persistThisAndFutureUpdateLocally(master, in, instanceUnix, result)
 	case op == EditScopeThisAndFuture && kind == InstanceOpDelete:
-		return a.persistThisAndFutureDeleteLocally(master, in.DTStartUnix, result)
+		return a.persistThisAndFutureDeleteLocally(master, instanceUnix, result)
 	}
 	return fmt.Errorf("calendar: unsupported scope/kind combo %q/%q", op, kind)
 }
@@ -308,13 +355,13 @@ func (a *API) updateInstance(src Source, cal Calendar, master Event, in EventInp
 // persistThisUpdate writes the override row + updates the master's ETag
 // when the provider returned one (CalDAV — the master's resource was
 // rewritten to embed the override).
-func (a *API) persistThisUpdate(master Event, in EventInput, result PushInstanceResult) error {
-	overrideBlob, err := serializeVEVENTWithRecurrenceID(master.UID, in)
+func (a *API) persistThisUpdate(master Event, in EventInput, instanceUnix int64, result PushInstanceResult) error {
+	overrideBlob, err := serializeVEVENTWithRecurrenceID(master.UID, in, instanceUnix, master.IsAllDay)
 	if err != nil {
 		return fmt.Errorf("serialize override: %w", err)
 	}
 	return a.store.WithTx(func(tx *sql.Tx) error {
-		if err := a.store.UpsertOverrideTx(tx, master.ID, in.DTStartUnix, overrideBlob); err != nil {
+		if err := a.store.UpsertOverrideTx(tx, master.ID, instanceUnix, overrideBlob); err != nil {
 			return err
 		}
 		if result.MasterNewETag != "" {
@@ -332,7 +379,7 @@ func (a *API) persistThisUpdate(master Event, in EventInput, result PushInstance
 // persistThisDelete adds EXDATE to the master + drops any existing
 // matching override row.
 func (a *API) persistThisDelete(master Event, instanceUnix int64, result PushInstanceResult) error {
-	updatedICS, err := addEXDATE(master.ICSBlob, instanceUnix)
+	updatedICS, err := addEXDATE(master.ICSBlob, instanceUnix, master.IsAllDay)
 	if err != nil {
 		return err
 	}
@@ -359,11 +406,9 @@ func (a *API) persistThisDelete(master Event, instanceUnix int64, result PushIns
 // a new events row for the future series. NewSeries identifiers come from
 // the provider (or are generated locally for local sources via the same
 // pattern as the legacy updateThisAndFuture).
-func (a *API) persistThisAndFutureUpdateLocally(master Event, in EventInput, result PushInstanceResult) error {
-	splitUnix := in.DTStartUnix
-
+func (a *API) persistThisAndFutureUpdateLocally(master Event, in EventInput, splitUnix int64, result PushInstanceResult) error {
 	// 1. Clamp master's RRULE locally.
-	clampedRRULE := clampRRuleUntil(master.RRuleText, splitUnix-1)
+	clampedRRULE := clampRRuleUntil(master.RRuleText, splitUnix-1, master.IsAllDay)
 	clampedICS, err := reserializeMasterICS(master, clampedRRULE)
 	if err != nil {
 		return err
@@ -408,7 +453,7 @@ func (a *API) persistThisAndFutureUpdateLocally(master Event, in EventInput, res
 		DTStartUnix:     in.DTStartUnix,
 		DTEndUnix:       in.DTEndUnix,
 		IsAllDay:        in.IsAllDay,
-		RRuleText:       rruleText(in.Recurrence),
+		RRuleText:       rruleText(in.Recurrence, in.IsAllDay),
 		Transparency:    normTransparency(in.Transparency),
 		Visibility:      normVisibility(in.Visibility),
 		ICSBlob:         newICS,
@@ -437,7 +482,7 @@ func (a *API) persistThisAndFutureUpdateLocally(master Event, in EventInput, res
 // persistThisAndFutureDeleteLocally clamps the master locally + drops
 // future overrides. No new series row.
 func (a *API) persistThisAndFutureDeleteLocally(master Event, splitUnix int64, result PushInstanceResult) error {
-	clampedRRULE := clampRRuleUntil(master.RRuleText, splitUnix-1)
+	clampedRRULE := clampRRuleUntil(master.RRuleText, splitUnix-1, master.IsAllDay)
 	clampedICS, err := reserializeMasterICS(master, clampedRRULE)
 	if err != nil {
 		return err
@@ -467,7 +512,10 @@ func (a *API) persistThisAndFutureDeleteLocally(master Event, splitUnix int64, r
 // CalDAV recurring + scope=this / this-and-future returns ErrScopeNotSupported
 // (same reasoning as UpdateEvent). CalDAV scope=All issues an HTTP DELETE with
 // If-Match for optimistic concurrency, then CASCADEs the local rows.
-func (a *API) DeleteEvent(eventID string, scope EditScope) error {
+//
+// instanceUnix is the original start of the occurrence the user picked; it
+// is required for scope this and this-and-future.
+func (a *API) DeleteEvent(eventID string, scope EditScope, instanceUnix int64) error {
 	if eventID == "" {
 		return errors.New("calendar: event ID required")
 	}
@@ -521,12 +569,9 @@ func (a *API) DeleteEvent(eventID string, scope EditScope) error {
 		})
 	}
 
-	// For recurring "this" / "this-and-future", the caller's intent is
-	// based on a specific instance. The bridge passes the original
-	// instance start via master.DTStartUnix as a placeholder; a future
-	// bridge update can thread a specific instance time through when the
-	// frontend selects an instance other than the master's first.
-	splitUnix := master.DTStartUnix
+	if instanceUnix == 0 {
+		return errors.New("calendar: instance time required for a single-occurrence delete")
+	}
 
 	// Push delete to remote first via PushInstance, then persist locally.
 	// Symmetric with UpdateEvent's scope=this / scope=this-and-future
@@ -535,16 +580,14 @@ func (a *API) DeleteEvent(eventID string, scope EditScope) error {
 		Summary:     master.Summary,
 		Description: master.Description,
 		Location:    master.Location,
-		DTStartUnix: splitUnix,
-		DTEndUnix:   master.DTEndUnix,
+		DTStartUnix: instanceUnix,
+		DTEndUnix:   instanceUnix + master.DTEndUnix - master.DTStartUnix,
 		IsAllDay:    master.IsAllDay,
 	}
 
 	switch scope {
-	case EditScopeThis:
-		return a.updateInstance(*src, *cal, *master, deleteIn, InstanceOpDelete, EditScopeThis)
-	case EditScopeThisAndFuture:
-		return a.updateInstance(*src, *cal, *master, deleteIn, InstanceOpDelete, EditScopeThisAndFuture)
+	case EditScopeThis, EditScopeThisAndFuture:
+		return a.updateInstance(*src, *cal, *master, deleteIn, instanceUnix, InstanceOpDelete, scope)
 	}
 	return fmt.Errorf("calendar: unknown edit scope %q", scope)
 }
@@ -554,7 +597,12 @@ func (a *API) DeleteEvent(eventID string, scope EditScope) error {
 // events with scope=All (drops overrides — matches Phase 3 local semantics
 // and CalDAV's whole-VCALENDAR-replacement semantics).
 func (a *API) updateAllAndPush(src Source, cal Calendar, master Event, in EventInput) error {
-	icsBlob, err := serializeVEVENT(master.UID, in)
+	// The composer sends no zone; keep the series' own so a recurring
+	// event doesn't move to UTC and shift across DST.
+	if in.TZName == "" {
+		in.TZName = master.TZName
+	}
+	icsBlob, keepExceptions, err := mergeVEVENT(master, in)
 	if err != nil {
 		return fmt.Errorf("serialize event: %w", err)
 	}
@@ -566,7 +614,7 @@ func (a *API) updateAllAndPush(src Source, cal Calendar, master Event, in EventI
 	ev.DTEndUnix = in.DTEndUnix
 	ev.IsAllDay = in.IsAllDay
 	ev.TZName = in.TZName
-	ev.RRuleText = rruleText(in.Recurrence)
+	ev.RRuleText = rruleText(in.Recurrence, in.IsAllDay)
 	ev.Transparency = normTransparency(in.Transparency)
 	ev.Visibility = normVisibility(in.Visibility)
 	ev.ICSBlob = icsBlob
@@ -636,11 +684,13 @@ func (a *API) updateAllAndPush(src Source, cal Calendar, master Event, in EventI
 		if err := a.store.UpsertEventTx(tx, ev); err != nil {
 			return err
 		}
-		// Drop ALL overrides — they were attached to the old RRULE shape
-		// and may not map cleanly to the new occurrence set.
-		if _, err := tx.Exec(
-			`DELETE FROM event_recurrence_overrides WHERE event_id = ?`, ev.ID); err != nil {
-			return err
+		// Overrides were attached to the old series timing; once that
+		// changes they may not map onto the new occurrence set.
+		if !keepExceptions {
+			if _, err := tx.Exec(
+				`DELETE FROM event_recurrence_overrides WHERE event_id = ?`, ev.ID); err != nil {
+				return err
+			}
 		}
 		return a.extractAndUpsertAlarmsTx(tx, ev)
 	})
@@ -697,13 +747,16 @@ func (a *API) lookupCalendarAndSource(calendarID string) (*Calendar, *Source, er
 	return nil, nil, fmt.Errorf("calendar: calendar %q not found", calendarID)
 }
 
-func rruleText(spec *RecurrenceSpec) string {
+func rruleText(spec *RecurrenceSpec, allDay bool) string {
 	if spec == nil {
 		return ""
 	}
+	if spec.rule != "" {
+		return spec.rule
+	}
 	parts := []string{"FREQ=" + spec.Freq}
 	if spec.UntilUnix > 0 {
-		parts = append(parts, "UNTIL="+formatICSDateTime(time.Unix(spec.UntilUnix, 0)))
+		parts = append(parts, "UNTIL="+formatRecurValue(spec.UntilUnix, allDay))
 	}
 	if spec.Count > 0 {
 		parts = append(parts, fmt.Sprintf("COUNT=%d", spec.Count))
@@ -724,7 +777,7 @@ func setEventStartEnd(event *ical.Event, in EventInput) {
 	}
 	loc := time.UTC
 	if in.TZName != "" {
-		if l, err := time.LoadLocation(in.TZName); err == nil {
+		if l, err := loadTZ(in.TZName); err == nil {
 			loc = l
 		}
 	}
@@ -832,6 +885,16 @@ func masterEvent(blob string) *ical.Event {
 
 // serializeVEVENT builds a single-event VCALENDAR for events.ics_blob.
 func serializeVEVENT(uid string, in EventInput) (string, error) {
+	cal := ical.NewCalendar()
+	cal.Props.SetText(ical.PropVersion, "2.0")
+	cal.Props.SetText(ical.PropProductID, "-//Aerion//Calendar Extension//EN")
+	cal.Children = append(cal.Children, newVEVENT(uid, in, rruleText(in.Recurrence, in.IsAllDay)).Component)
+	return encodeICS(cal)
+}
+
+// newVEVENT builds the VEVENT for in, writing rrule (when non-empty) as its
+// RRULE.
+func newVEVENT(uid string, in EventInput, rrule string) *ical.Event {
 	event := ical.NewEvent()
 	event.Props.SetText(ical.PropUID, uid)
 	event.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
@@ -858,8 +921,8 @@ func serializeVEVENT(uid string, in EventInput) (string, error) {
 
 	setEventStartEnd(event, in)
 
-	if rt := rruleText(in.Recurrence); rt != "" {
-		setRRuleText(event.Props, rt)
+	if rrule != "" {
+		setRRuleText(event.Props, rrule)
 	}
 
 	if in.Reminder != nil {
@@ -875,17 +938,7 @@ func serializeVEVENT(uid string, in EventInput) (string, error) {
 	// ORGANIZER + ATTENDEE properties. Emitted after the base props so they
 	// land in a consistent position in the wire form.
 	emitAttendeesIntoVEVENT(event, in.Organizer, in.Attendees)
-
-	cal := ical.NewCalendar()
-	cal.Props.SetText(ical.PropVersion, "2.0")
-	cal.Props.SetText(ical.PropProductID, "-//Aerion//Calendar Extension//EN")
-	cal.Children = append(cal.Children, event.Component)
-
-	var buf bytes.Buffer
-	if err := ical.NewEncoder(&buf).Encode(cal); err != nil {
-		return "", err
-	}
-	return buf.String(), nil
+	return event
 }
 
 // setDateValue stamps a DATE-only property for all-day events.
@@ -902,6 +955,28 @@ func setDateValue(event *ical.Event, propName string, unix int64) {
 
 func formatICSDateTime(t time.Time) string {
 	return t.UTC().Format("20060102T150405Z")
+}
+
+// formatRecurValue formats an UNTIL, EXDATE or RECURRENCE-ID value. RFC 5545
+// requires these to share DTSTART's value type, so an all-day series gets a
+// DATE in the display tz (matching setDateValue) and a timed one a UTC
+// date-time.
+func formatRecurValue(unix int64, allDay bool) string {
+	if allDay {
+		return time.Unix(unix, 0).In(configuredTZ()).Format("20060102")
+	}
+	return formatICSDateTime(time.Unix(unix, 0))
+}
+
+// newRecurProp builds an EXDATE or RECURRENCE-ID property whose value type
+// matches the series' DTSTART.
+func newRecurProp(name string, unix int64, allDay bool) *ical.Prop {
+	prop := ical.NewProp(name)
+	prop.Value = formatRecurValue(unix, allDay)
+	if allDay {
+		prop.Params.Set(ical.ParamValue, "DATE")
+	}
+	return prop
 }
 
 // setRRuleText writes the RRULE value WITHOUT the TEXT-type semicolon escape
@@ -942,9 +1017,10 @@ func (a *API) extractAndUpsertAlarmsTx(tx *sql.Tx, ev Event) error {
 
 // serializeVEVENTWithRecurrenceID is like serializeVEVENT but uses the
 // caller-supplied uid (same as the master's per RFC 5545 §3.8.4.4) and
-// adds RECURRENCE-ID = DTStartUnix so the override binds to a specific
-// occurrence.
-func serializeVEVENTWithRecurrenceID(uid string, in EventInput) (string, error) {
+// adds RECURRENCE-ID = recurrenceIDUnix so the override binds to a specific
+// occurrence. masterAllDay sets the RECURRENCE-ID value type to match the
+// master's DTSTART.
+func serializeVEVENTWithRecurrenceID(uid string, in EventInput, recurrenceIDUnix int64, masterAllDay bool) (string, error) {
 	// Overrides are single-instance, never recurring.
 	in.Recurrence = nil
 
@@ -960,9 +1036,7 @@ func serializeVEVENTWithRecurrenceID(uid string, in EventInput) (string, error) 
 		return "", errors.New("calendar: re-encoded event has no VEVENT")
 	}
 	ev := cal.Events()[0]
-	recIDProp := ical.NewProp(ical.PropRecurrenceID)
-	recIDProp.Value = formatICSDateTime(time.Unix(in.DTStartUnix, 0))
-	ev.Props.Set(recIDProp)
+	ev.Props.Set(newRecurProp(ical.PropRecurrenceID, recurrenceIDUnix, masterAllDay))
 	var buf bytes.Buffer
 	if err := ical.NewEncoder(&buf).Encode(cal); err != nil {
 		return "", err
@@ -993,8 +1067,9 @@ func reserializeMasterICS(master Event, newRRULE string) (string, error) {
 	return buf.String(), nil
 }
 
-// addEXDATE injects an EXDATE property onto the master's VEVENT.
-func addEXDATE(icsBlob string, instanceUnix int64) (string, error) {
+// addEXDATE adds an EXDATE property to the master's VEVENT, typed to match
+// an all-day or timed DTSTART.
+func addEXDATE(icsBlob string, instanceUnix int64, allDay bool) (string, error) {
 	cal, err := ical.NewDecoder(strings.NewReader(icsBlob)).Decode()
 	if err != nil {
 		return "", err
@@ -1003,17 +1078,7 @@ func addEXDATE(icsBlob string, instanceUnix int64) (string, error) {
 		return "", errors.New("calendar: master ICS has no VEVENT")
 	}
 	ev := cal.Events()[0]
-	exdateStr := formatICSDateTime(time.Unix(instanceUnix, 0))
-
-	existing := ev.Props.Get(ical.PropExceptionDates)
-	if existing != nil {
-		existing.Value = existing.Value + "," + exdateStr
-	}
-	if existing == nil {
-		p := ical.NewProp(ical.PropExceptionDates)
-		p.Value = exdateStr
-		ev.Props.Set(p)
-	}
+	ev.Props.Add(newRecurProp(ical.PropExceptionDates, instanceUnix, allDay))
 	var buf bytes.Buffer
 	if err := ical.NewEncoder(&buf).Encode(cal); err != nil {
 		return "", err
@@ -1022,8 +1087,8 @@ func addEXDATE(icsBlob string, instanceUnix int64) (string, error) {
 }
 
 // clampRRuleUntil returns the RRULE text with an UNTIL=<unix> clause added,
-// replacing any existing UNTIL or COUNT.
-func clampRRuleUntil(rrule string, untilUnix int64) string {
+// replacing any existing UNTIL or COUNT. allDay writes UNTIL as a DATE.
+func clampRRuleUntil(rrule string, untilUnix int64, allDay bool) string {
 	if rrule == "" {
 		return ""
 	}
@@ -1037,6 +1102,6 @@ func clampRRuleUntil(rrule string, untilUnix int64) string {
 		}
 		out = append(out, p)
 	}
-	out = append(out, "UNTIL="+formatICSDateTime(time.Unix(untilUnix, 0)))
+	out = append(out, "UNTIL="+formatRecurValue(untilUnix, allDay))
 	return strings.Join(out, ";")
 }

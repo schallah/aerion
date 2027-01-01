@@ -160,7 +160,7 @@
   // Details live in the calendar pane; land there on the event's day
   function openEvent(instance: backend.EventInstance, dayMs: number) {
     calendarView.setAnchorDate(new Date(dayMs))
-    calendarView.selectEvent(instance.id)
+    calendarView.selectEvent(instance.id, instance)
     setActiveExtension('calendar')
   }
 

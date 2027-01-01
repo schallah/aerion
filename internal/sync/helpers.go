@@ -3,6 +3,7 @@ package sync
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/google/uuid"
@@ -28,6 +29,18 @@ func applyFlagsToMessage(m *message.Message, flags []imap.Flag) {
 		case "$Forwarded", "\\Forwarded":
 			m.IsForwarded = true
 		}
+	}
+}
+
+// applyInternalDate records the server's arrival time as ReceivedAt and uses it
+// as the Date when the message has no Date header.
+func applyInternalDate(m *message.Message, internalDate time.Time) {
+	if internalDate.IsZero() {
+		return
+	}
+	m.ReceivedAt = internalDate.UTC()
+	if m.Date.IsZero() {
+		m.Date = m.ReceivedAt
 	}
 }
 

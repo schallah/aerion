@@ -28,7 +28,7 @@
   import type { backend } from '$wailsjs/go/models'
 
   type EventRow = {
-    id: string                 // instance.id
+    id: string                 // instance.id + start, unique per occurrence
     instance: backend.EventInstance
     date: Date                 // local-day this row belongs to
     isFirstInDay: boolean      // render day header above this row
@@ -58,7 +58,8 @@
     const out: { id: string; instance: backend.EventInstance; date: Date }[] = []
     for (const inst of events.instances) {
       const date = calendarView.startOfDay(new Date(inst.instanceStartUnix * 1000))
-      out.push({ id: inst.id, instance: inst, date })
+      // All occurrences of a series share the event id
+      out.push({ id: `${inst.id}@${inst.instanceStartUnix}`, instance: inst, date })
     }
     out.sort((a, b) => {
       const da = a.date.getTime()
@@ -85,7 +86,9 @@
   }
 
   function onActivate(id: string) {
-    calendarView.selectEvent(id)
+    selectedRowId = id
+    const row = rows.find(r => r.id === id)
+    if (row) calendarView.selectEvent(row.instance.id, row.instance)
   }
 
   // Header label combines the existing `calendar.viewSwitcher.agenda` key with

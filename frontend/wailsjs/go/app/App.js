@@ -82,8 +82,8 @@ export function Calendar_DeleteCalendar(arg1) {
   return window['go']['app']['App']['Calendar_DeleteCalendar'](arg1);
 }
 
-export function Calendar_DeleteEvent(arg1, arg2) {
-  return window['go']['app']['App']['Calendar_DeleteEvent'](arg1, arg2);
+export function Calendar_DeleteEvent(arg1, arg2, arg3) {
+  return window['go']['app']['App']['Calendar_DeleteEvent'](arg1, arg2, arg3);
 }
 
 export function Calendar_DeleteSource(arg1) {
@@ -132,6 +132,10 @@ export function Calendar_ListSources() {
 
 export function Calendar_LogFrontend(arg1, arg2) {
   return window['go']['app']['App']['Calendar_LogFrontend'](arg1, arg2);
+}
+
+export function Calendar_MoveEvent(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['Calendar_MoveEvent'](arg1, arg2, arg3, arg4);
 }
 
 export function Calendar_QueryFreeBusy(arg1, arg2, arg3, arg4) {

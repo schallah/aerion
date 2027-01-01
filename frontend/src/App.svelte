@@ -335,6 +335,9 @@
     selectedThreadId = threadId
     selectedConversationAccountId = accountId
     selectedConversationFolderId = folderId
+    // In medium and narrow windows the viewer lies on top of the list and has
+    // to be opened, as when the mail is clicked there.
+    showViewer()
 
     // Make the target visible in the sidebar: inboxes live under Unified
     // Inbox, anything else in the account tree (which expands as needed).

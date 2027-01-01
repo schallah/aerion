@@ -12,6 +12,7 @@
   import AttachmentList from './AttachmentList.svelte'
   import EmailBody, { type PrintableBody } from './EmailBody.svelte'
   import { toasts } from '$lib/stores/toast'
+  import { accountStore } from '$lib/stores/accounts.svelte'
   import { setFocusedPane, isInputElement, isComposerOpen } from '$lib/stores/keyboard.svelte'
   import { matches } from '$lib/keyboard/keymap'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
@@ -271,7 +272,7 @@
 
     cleanupFunctions.push(
       EventsOn('messages:updated', (data: { accountId: string; folderId: string }) => {
-        if (threadId && folderId && accountId && data.accountId === accountId && data.folderId === folderId) {
+        if (threadId && folderId && accountId && data.accountId === accountId && (data.folderId === folderId || isAccountDraftsFolder(data.folderId))) {
           scheduleRefresh(threadId, folderId)
         }
       })
@@ -286,6 +287,11 @@
             return
           }
           // Otherwise, smart refresh: only update DOM if messages actually changed.
+          scheduleRefresh(threadId, folderId)
+          return
+        }
+        // A reply saved, sent or discarded elsewhere shows up in the thread
+        if (threadId && folderId && conversation && accountId && data.accountId === accountId && isAccountDraftsFolder(data.folderId)) {
           scheduleRefresh(threadId, folderId)
         }
       })
@@ -425,6 +431,12 @@
     }, 300)
   }
 
+  function isAccountDraftsFolder(id: string): boolean {
+    return accountStore.accounts.find(a => a.account.id === accountId)
+      ?.folders.some(tree => tree.folder?.id === id && tree.folder.type === 'drafts' ||
+        tree.children?.some(child => child.folder?.id === id && child.folder.type === 'drafts')) ?? false
+  }
+
   // True while the viewer still shows (tid, fid). Async results must be
   // checked against this before touching state: a GetConversation that
   // resolves after the user switched threads (or folders) would otherwise
@@ -450,12 +462,10 @@
       }
       if (!conversation?.messages) return
 
-      // Compare message count and latest message ID to detect actual changes
-      if (updated.messages.length === conversation.messages.length) {
-        const currentLatestId = conversation.messages[conversation.messages.length - 1]?.id
-        const updatedLatestId = updated.messages[updated.messages.length - 1]?.id
-        if (currentLatestId === updatedLatestId) return
-      }
+      // Compare the message IDs to detect actual changes. A saved draft is a
+      // new message, and not always the latest one.
+      const shown = conversation.messages
+      if (updated.messages.length === shown.length && updated.messages.every((m, i) => m.id === shown[i].id)) return
 
       // Something changed — update conversation, preserving scroll position
       const scrollTop = contentContainerRef?.scrollTop ?? 0
@@ -809,31 +819,51 @@
     return focusedMessageId ?? getLastMessageId()
   }
 
+  // The message a reply or forward is about: never an unsent draft, unless the
+  // conversation consists of nothing else.
+  // Exported for the reply shortcuts in App.svelte.
+  export function getReplyTargetId(): string | null {
+    const messages = conversation?.messages ?? []
+    const target = getTargetMessageId()
+    if (!messages.find(m => m.id === target)?.isDraft) return target
+    return messages.findLast(m => !m.isDraft)?.id ?? target
+  }
+
   // Action button handlers
   function handleReply() {
-    const messageId = getTargetMessageId()
+    const messageId = getReplyTargetId()
     if (messageId && onReply) {
       onReply('reply', messageId, messagesWithImagesLoaded.has(messageId))
     }
   }
 
   function handleReplyAll() {
-    const messageId = getTargetMessageId()
+    const messageId = getReplyTargetId()
     if (messageId && onReply) {
       onReply('reply-all', messageId, messagesWithImagesLoaded.has(messageId))
     }
   }
 
   function handleForward() {
-    const messageId = getTargetMessageId()
+    const messageId = getReplyTargetId()
     if (messageId && onReply) {
       onReply('forward', messageId, messagesWithImagesLoaded.has(messageId))
     }
   }
 
+  // Messages that archive, delete and spam act on. The Drafts folder shows the
+  // whole thread for context; there these actions mean the draft, not the mail
+  // it answers.
+  function movableMessageIds(): string[] {
+    const messages = conversation?.messages ?? []
+    return (isDraftsFolder ? messages.filter(m => m.folderId === folderId) : messages).map(m => m.id)
+  }
+
   async function handleArchive() {
     if (!conversation?.messages) return
-    const messageIds = conversation.messages.map(m => m.id)
+    // An unsent draft stays in Drafts; archived, nobody would find it again
+    const drafts = new Set(conversation.messages.filter(m => m.isDraft).map(m => m.id))
+    const messageIds = movableMessageIds().filter(id => isDraftsFolder || !drafts.has(id))
 
     try {
       await Archive(messageIds)
@@ -855,7 +885,7 @@
       showDeleteConfirm = true
     } else {
       // Move to trash (undoable)
-      const messageIds = conversation.messages.map(m => m.id)
+      const messageIds = movableMessageIds()
       try {
         const movedToTrash = await Trash(messageIds)
         const toastMsg = movedToTrash ? $_('toast.movedToTrash') : $_('toast.deletedFromFolder')
@@ -871,7 +901,7 @@
 
   async function handleConfirmPermanentDelete() {
     if (!conversation?.messages) return
-    const messageIds = conversation.messages.map(m => m.id)
+    const messageIds = movableMessageIds()
 
     try {
       await DeletePermanently(messageIds)
@@ -918,7 +948,7 @@
 
   async function handleSpam() {
     if (!conversation?.messages) return
-    const messageIds = conversation.messages.map(m => m.id)
+    const messageIds = movableMessageIds()
 
     try {
       if (isSpamFolder) {
@@ -1009,7 +1039,7 @@
       onActionComplete?.()
     } catch (err) {
       console.error('Undo failed:', err)
-      toasts.error($_('toast.undoFailed'))
+      toasts.error($_('toast.undoFailed'), [{ label: $_('common.undo'), onClick: handleUndo }])
     }
   }
 
@@ -1660,17 +1690,17 @@
                       <span class="text-sm text-muted-foreground">
                         {formatDate(msg.date)}
                       </span>
-                      {#if isDraftsFolder && (msg.isDraft || msg.folderId === folderId)}
-                        <!-- Per-message gate (#392): Drafts-folder threads include
-                             Sent siblings for context, which must not get the edit
-                             pencil. isDraft = \Draft flag; the folderId fallback
-                             covers servers that don't stamp it. -->
+                      {#if msg.isDraft && !isTrashFolder}
+                        <!-- Per-message gate (#392): only drafts get the edit
+                             button, in whatever folder the thread is open. The
+                             composer it opens also sends. -->
                         <button
-                          class="p-1 rounded hover:bg-muted transition-colors"
+                          class="flex items-center gap-1 px-2 py-0.5 rounded border border-amber-500 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors"
                           title={$_('viewer.editDraft')}
                           onclick={(e) => { e.stopPropagation(); onEditDraft?.(msg.id) }}
                         >
-                          <Icon icon="mdi:pencil" class="w-4 h-4 text-muted-foreground" />
+                          <Icon icon="mdi:pencil" class="w-4 h-4" />
+                          {$_('viewer.continueDraft')}
                         </button>
                       {/if}
                       <button

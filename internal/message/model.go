@@ -132,6 +132,7 @@ type Conversation struct {
 	Participants   []Address  `json:"participants"`
 	MessageIDs     []string   `json:"messageIds"`         // Message IDs for context menu actions
 	IsEncrypted    bool       `json:"isEncrypted"`        // Any message in thread is encrypted (S/MIME or PGP)
+	HasDraft       bool       `json:"hasDraft"`           // An unsent draft belongs to the thread (not set for the Drafts folder itself)
 	Messages       []*Message `json:"messages,omitempty"` // Only populated when fetching full conversation
 
 	// For unified inbox view - populated when querying across accounts

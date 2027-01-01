@@ -159,16 +159,27 @@
   let searchInputRef = $state<HTMLInputElement | null>(null)
 
   // Check if a folder is an inbox by looking it up in the account store
-  function isInboxFolder(acctId: string, fldId: string): boolean {
+  function hasFolderType(acctId: string, fldId: string, type: string): boolean {
     const acct = accountStore.accounts.find(a => a.account.id === acctId)
     if (!acct) return false
     for (const tree of acct.folders) {
-      if (tree.folder?.id === fldId) return tree.folder.type === 'inbox'
+      if (tree.folder?.id === fldId) return tree.folder.type === type
       for (const child of tree.children || []) {
-        if (child.folder?.id === fldId) return child.folder.type === 'inbox'
+        if (child.folder?.id === fldId) return child.folder.type === type
       }
     }
     return false
+  }
+
+  // Whether a change in this folder can change what the list shows: it is the
+  // open folder (or an inbox in the unified view), or the account's Drafts
+  // folder, which decides the draft markers.
+  function affectsList(acctId: string, fldId: string): boolean {
+    if (isUnifiedView) {
+      return hasFolderType(acctId, fldId, 'inbox') || hasFolderType(acctId, fldId, 'drafts')
+    }
+    if (!accountId || !folderId || acctId !== accountId) return false
+    return fldId === folderId || hasFolderType(acctId, fldId, 'drafts')
   }
 
   // Schedule a debounced reload — coalesces rapid sync events from multiple accounts
@@ -206,19 +217,20 @@
   // Listen for folder sync events from backend
   onMount(() => {
     EventsOn('folder:synced', (data: { accountId: string; folderId: string }) => {
-      // Reload if this is the current folder, or unified inbox when an inbox folder synced
-      if ((isUnifiedView && isInboxFolder(data.accountId, data.folderId)) || (!isUnifiedView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
+      if (affectsList(data.accountId, data.folderId)) {
         scheduleReload()
       }
     })
 
     // Listen for messages:updated events (e.g., from IDLE push notifications)
     EventsOn('messages:updated', (data: { accountId: string; folderId: string }) => {
-      // Reload if this is the current folder, or unified inbox when an inbox folder updated
-      if ((isUnifiedView && isInboxFolder(data.accountId, data.folderId)) || (!isUnifiedView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
+      if (affectsList(data.accountId, data.folderId)) {
         scheduleReload()
       }
     })
+
+    // The restored messages are back in the database before their folder synced
+    EventsOn('undo:completed', () => scheduleReload())
 
     // Listen for message read-state changes. Star changes ride their own
     // `messages:starredChanged` event and don't affect unread counts here.
@@ -1356,7 +1368,7 @@
       toasts.success($_('toast.undone', { values: { description } }))
     } catch (err) {
       console.error('Undo failed:', err)
-      toasts.error($_('toast.undoFailed'))
+      toasts.error($_('toast.undoFailed'), [{ label: $_('common.undo'), onClick: handleUndo }])
     }
   }
 

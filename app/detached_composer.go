@@ -990,14 +990,21 @@ func (c *ComposerApp) buildReplyMessage(msg *message.Message, mode string) *smtp
 		textBody = fmt.Sprintf("\n\n%s\n%s", citation, quoteText(quotedText))
 	}
 
+	parentID := ensureAngleBrackets(msg.MessageID)
+	references := parseReferences(msg.References)
+	if parentID != "" {
+		references = append(references, parentID)
+	}
+
 	return &smtp.ComposeMessage{
-		From:      from,
-		To:        to,
-		Cc:        cc,
-		Subject:   subject,
-		HTMLBody:  htmlBody,
-		TextBody:  textBody,
-		InReplyTo: msg.MessageID,
+		From:       from,
+		To:         to,
+		Cc:         cc,
+		Subject:    subject,
+		HTMLBody:   htmlBody,
+		TextBody:   textBody,
+		InReplyTo:  parentID,
+		References: references,
 	}
 }
 

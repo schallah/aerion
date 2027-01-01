@@ -62,6 +62,7 @@
     "noFoldersSynced": "No folders synced"
   },
   "messageList": {
+    "draft": "Draft",
     "searchMessages": "Search messages...",
     "noMessages": "No messages in this folder",
     "olderThanSyncPeriod": "This folder has {count} messages on the server that are older than your sync period",
@@ -114,6 +115,7 @@
     "expandAll": "Expand All",
     "collapseAll": "Collapse All",
     "print": "Print",
+    "continueDraft": "Continue draft",
     "editDraft": "Edit Draft",
     "copyEmail": "Click to copy email address",
     "copySource": "Copy source",
@@ -413,8 +415,8 @@
     "showViewerCirclesHelp": "Show colored circles with sender initials in the conversation viewer",
     "showMessageListProfilePics": "Show contact photos in message list",
     "showMessageListProfilePicsHelp": "Show the contact's profile picture (falling back to a colored circle) in the message list. Requires \"Show colored circles in message list\".",
-    "accentBarUnread": "Accent for unread messages",
-    "accentBarUnreadHelp": "Shows an accent on the left side of unread messages for easier identification.",
+    "accentBarUnread": "Accent for unread messages and drafts",
+    "accentBarUnreadHelp": "Shows an accent on the left side of unread messages, and a yellow one for conversations with an open draft.",
     "accentStyle": "Accent style",
     "accentStyleDot": "Dot",
     "accentStyleGlowDot": "Glow Dot",

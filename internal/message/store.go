@@ -202,6 +202,8 @@ func (s *Store) ListConversationsUnifiedInbox(offset, limit int, sortOrder, filt
 		conversations = append(conversations, c)
 	}
 
+	s.markOpenDrafts("", conversations)
+
 	return conversations, nil
 }
 
@@ -355,7 +357,7 @@ func (s *Store) GetAllIDsByFolder(folderID string) ([]string, error) {
 // Get returns a full message by ID
 func (s *Store) Get(id string) (*Message, error) {
 	query := `
-		SELECT id, account_id, folder_id, uid, message_id, in_reply_to, thread_id,
+		SELECT id, account_id, folder_id, uid, message_id, in_reply_to, references_list, thread_id,
 		       subject, from_name, from_email, to_list, cc_list, bcc_list, reply_to, date,
 		       snippet, is_read, is_starred, is_answered, is_forwarded, is_draft, is_deleted,
 		       size, has_attachments, body_text, body_html, body_fetched,
@@ -370,14 +372,14 @@ func (s *Store) Get(id string) (*Message, error) {
 	`
 
 	m := &Message{}
-	var messageID, inReplyTo, threadID, toList, ccList, bccList, replyTo, snippet, bodyText, bodyHTML, readReceiptTo sql.NullString
+	var messageID, inReplyTo, references, threadID, toList, ccList, bccList, replyTo, snippet, bodyText, bodyHTML, readReceiptTo sql.NullString
 	var smimeStatus, smimeSignerEmail, smimeSignerSubject sql.NullString
 	var pgpStatus, pgpSignerEmail, pgpSignerKeyID sql.NullString
 	var dateStr, receivedAtStr sql.NullString
 	var uidI64 int64
 
 	err := s.db.QueryRow(query, id).Scan(
-		&m.ID, &m.AccountID, &m.FolderID, &uidI64, &messageID, &inReplyTo, &threadID,
+		&m.ID, &m.AccountID, &m.FolderID, &uidI64, &messageID, &inReplyTo, &references, &threadID,
 		&m.Subject, &m.FromName, &m.FromEmail, &toList, &ccList, &bccList, &replyTo, &dateStr,
 		&snippet, &m.IsRead, &m.IsStarred, &m.IsAnswered, &m.IsForwarded, &m.IsDraft, &m.IsDeleted,
 		&m.Size, &m.HasAttachments, &bodyText, &bodyHTML, &m.BodyFetched,
@@ -401,6 +403,9 @@ func (s *Store) Get(id string) (*Message, error) {
 	}
 	if inReplyTo.Valid {
 		m.InReplyTo = inReplyTo.String
+	}
+	if references.Valid {
+		m.References = references.String
 	}
 	if threadID.Valid {
 		m.ThreadID = threadID.String
@@ -1397,7 +1402,62 @@ func (s *Store) ListConversationsByFolder(folderID string, offset, limit int, so
 		conversations = append(conversations, c)
 	}
 
+	if folderType != "drafts" {
+		s.markOpenDrafts(folderID, conversations)
+	}
+
 	return conversations, nil
+}
+
+// markOpenDrafts sets HasDraft on every conversation an unsent draft belongs
+// to. folderID limits the drafts to that folder's account; empty means the
+// conversations carry their own AccountID (unified inbox). Errors only cost
+// the marker, never the list.
+func (s *Store) markOpenDrafts(folderID string, conversations []*Conversation) {
+	if len(conversations) == 0 {
+		return
+	}
+	accountFilter, args := "", []any{}
+	if folderID != "" {
+		accountFilter = "AND m.account_id = (SELECT account_id FROM folders WHERE id = ?)"
+		args = append(args, folderID)
+	}
+	rows, err := s.db.Query(`
+		SELECT m.account_id, COALESCE(m.thread_id, ''), COALESCE(m.in_reply_to, '')
+		FROM messages m
+		INNER JOIN folders f ON m.folder_id = f.id
+		WHERE f.folder_type = 'drafts' `+accountFilter, args...)
+	if err != nil {
+		s.log.Warn().Err(err).Msg("Failed to look up open drafts")
+		return
+	}
+	defer rows.Close()
+
+	// Same match as GetConversation: by thread, or as a reply to its root.
+	type key struct{ account, thread string }
+	open := make(map[key]bool)
+	for rows.Next() {
+		var account, thread, inReplyTo string
+		if err := rows.Scan(&account, &thread, &inReplyTo); err != nil {
+			s.log.Warn().Err(err).Msg("Failed to read open draft")
+			return
+		}
+		if folderID != "" {
+			account = ""
+		}
+		for _, id := range []string{thread, inReplyTo} {
+			if id = normalizeMessageID(id); id != "" {
+				open[key{account, id}] = true
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		s.log.Warn().Err(err).Msg("Failed to read open drafts")
+		return
+	}
+	for _, c := range conversations {
+		c.HasDraft = open[key{c.AccountID, normalizeMessageID(c.ThreadID)}]
+	}
 }
 
 // parseParticipantsJSON parses the per-message sender objects produced by
@@ -1537,6 +1597,11 @@ func (s *Store) GetConversation(threadID, folderID string) (*Conversation, error
 
 	// Scope to current folder + Sent + Drafts (for full conversation context)
 	folderFilter := "AND (m.folder_id = ? OR f.folder_type IN ('sent', 'drafts'))"
+	if folderType == "drafts" {
+		// A draft answers a message that lives in some other folder; without
+		// it the thread would only show the user's own side.
+		folderFilter = "AND (m.folder_id = ? OR f.folder_type != 'spam')"
+	}
 
 	summaryQuery := fmt.Sprintf(`
 		SELECT
@@ -1592,7 +1657,7 @@ func (s *Store) GetConversation(threadID, folderID string) (*Conversation, error
 		       m.smime_encrypted, (m.smime_raw_body IS NOT NULL) as has_smime,
 		       m.pgp_status, m.pgp_signer_email, m.pgp_signer_key_id,
 		       m.pgp_encrypted, (m.pgp_raw_body IS NOT NULL) as has_pgp,
-		       m.received_at
+		       m.received_at, f.folder_type
 		FROM messages m
 		INNER JOIN folders f ON m.folder_id = f.id
 		WHERE m.account_id = ? AND (
@@ -1617,6 +1682,7 @@ func (s *Store) GetConversation(threadID, folderID string) (*Conversation, error
 		var pgpStatus, pgpSignerEmail, pgpSignerKeyID sql.NullString
 		var dateStr, receivedAtStr sql.NullString
 		var uidI64 int64
+		var msgFolderType string
 
 		err := rows.Scan(
 			&m.ID, &m.AccountID, &m.FolderID, &uidI64, &messageID, &inReplyTo, &references, &threadIDVal,
@@ -1628,12 +1694,16 @@ func (s *Store) GetConversation(threadID, folderID string) (*Conversation, error
 			&m.SMIMEEncrypted, &m.HasSMIME,
 			&pgpStatus, &pgpSignerEmail, &pgpSignerKeyID,
 			&m.PGPEncrypted, &m.HasPGP,
-			&receivedAtStr,
+			&receivedAtStr, &msgFolderType,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan message: %w", err)
 		}
 		m.UID = uint32(uidI64)
+		// Some servers don't stamp \Draft; the folder decides then.
+		if msgFolderType == "drafts" {
+			m.IsDraft = true
+		}
 
 		if messageID.Valid {
 			m.MessageID = messageID.String
@@ -2086,6 +2156,23 @@ func (s *Store) MoveMessages(ids []string, newFolderID string) error {
 	_, err := s.db.Exec(query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to move messages: %w", err)
+	}
+	return nil
+}
+
+// RestoreMoved puts a locally moved message back into its folder under its
+// original UID, for a move that never happened on the server. If a sync has
+// already fetched the message there again, only the moved row goes.
+func (s *Store) RestoreMoved(id, folderID string, uid uint32) error {
+	res, err := s.db.Exec(`
+		UPDATE messages SET folder_id = ?, uid = ?
+		WHERE id = ? AND NOT EXISTS (SELECT 1 FROM messages WHERE folder_id = ? AND uid = ? AND id != ?)
+	`, folderID, uid, id, folderID, uid, id)
+	if err != nil {
+		return fmt.Errorf("failed to restore message: %w", err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return s.DeleteBatch([]string{id})
 	}
 	return nil
 }

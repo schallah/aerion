@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
 	goImap "github.com/emersion/go-imap/v2"
 	"github.com/hkdb/aerion/internal/account"
 	"github.com/hkdb/aerion/internal/draft"
+	"github.com/hkdb/aerion/internal/email"
 	"github.com/hkdb/aerion/internal/folder"
 	"github.com/hkdb/aerion/internal/imap"
 	"github.com/hkdb/aerion/internal/logging"
@@ -201,6 +203,8 @@ func (ops *draftOps) saveDraftToDB(accountID string, localDraft *draft.Draft, ms
 		localDraft.BodyHTML = enc.bodyHTML
 		localDraft.BodyText = enc.bodyText
 		localDraft.InReplyToID = msg.InReplyTo
+		localDraft.ReferencesList = referencesToJSON(msg.References)
+		localDraft.IdentityID = ops.identityIDFor(accountID, msg.From.Address)
 		localDraft.SignMessage = msg.SignMessage
 		localDraft.Encrypted = enc.encrypted
 		localDraft.EncryptedBody = enc.encryptedBody
@@ -228,6 +232,8 @@ func (ops *draftOps) saveDraftToDB(accountID string, localDraft *draft.Draft, ms
 		BodyHTML:         enc.bodyHTML,
 		BodyText:         enc.bodyText,
 		InReplyToID:      msg.InReplyTo,
+		ReferencesList:   referencesToJSON(msg.References),
+		IdentityID:       ops.identityIDFor(accountID, msg.From.Address),
 		SignMessage:      msg.SignMessage,
 		Encrypted:        enc.encrypted,
 		EncryptedBody:    enc.encryptedBody,
@@ -252,7 +258,21 @@ func (ops *draftOps) saveDraftToDB(accountID string, localDraft *draft.Draft, ms
 // UID and folder, so the normal save-replaces / send-deletes logic reaches
 // the server copy (#525). Returns nil when nothing matches or the message is
 // not in the account's Drafts folder.
+//
+// The linked row carries no attachments; use resolveDraftForEdit when the
+// content is going to be edited and saved again.
 func (ops *draftOps) resolveDraft(id string) (*draft.Draft, error) {
+	return ops.resolveDraftForEdit(id, nil)
+}
+
+// draftContentLoader completes a Drafts-folder message that has no local row:
+// it returns the message with its body and the attachments to keep.
+type draftContentLoader func(msg *message.Message) (*message.Message, []smtp.Attachment, error)
+
+// resolveDraftForEdit is resolveDraft with a loader for the parts of a server
+// draft the message row doesn't hold. Saving replaces the server copy, so a
+// draft whose content can't be loaded completely is an error, not an edit.
+func (ops *draftOps) resolveDraftForEdit(id string, load draftContentLoader) (*draft.Draft, error) {
 	if id == "" {
 		return nil, nil
 	}
@@ -277,8 +297,20 @@ func (ops *draftOps) resolveDraft(id string) (*draft.Draft, error) {
 	}
 
 	// Link a local row to the server copy
+	var attachments []smtp.Attachment
+	if load != nil {
+		if msg, attachments, err = load(msg); err != nil {
+			return nil, fmt.Errorf("failed to load draft content: %w", err)
+		}
+	}
 	cm := ops.composeFromMessage(msg)
-	row, err := ops.saveDraftToDB(msg.AccountID, nil, *cm, &encryptResult{bodyHTML: cm.HTMLBody, bodyText: cm.TextBody})
+	enc := &encryptResult{bodyHTML: cm.HTMLBody, bodyText: cm.TextBody}
+	if len(attachments) > 0 {
+		if enc.attachmentsData, err = json.Marshal(attachments); err != nil {
+			return nil, fmt.Errorf("failed to store draft attachments: %w", err)
+		}
+	}
+	row, err := ops.saveDraftToDB(msg.AccountID, nil, *cm, enc)
 	if err != nil {
 		return nil, err
 	}
@@ -293,13 +325,15 @@ func (ops *draftOps) resolveDraft(id string) (*draft.Draft, error) {
 // composeFromMessage converts a synced Drafts-folder message to a ComposeMessage.
 func (ops *draftOps) composeFromMessage(msg *message.Message) *smtp.ComposeMessage {
 	return &smtp.ComposeMessage{
-		To:        parseAddressList(msg.ToList),
-		Cc:        parseAddressList(msg.CcList),
-		Bcc:       parseAddressList(msg.BccList),
-		Subject:   msg.Subject,
-		HTMLBody:  msg.BodyHTML,
-		TextBody:  msg.BodyText,
-		InReplyTo: msg.InReplyTo,
+		From:       smtp.Address{Name: msg.FromName, Address: msg.FromEmail},
+		To:         parseAddressList(msg.ToList),
+		Cc:         parseAddressList(msg.CcList),
+		Bcc:        parseAddressList(msg.BccList),
+		Subject:    msg.Subject,
+		HTMLBody:   msg.BodyHTML,
+		TextBody:   msg.BodyText,
+		InReplyTo:  ensureAngleBrackets(msg.InReplyTo),
+		References: parseReferences(msg.References),
 	}
 }
 
@@ -599,6 +633,7 @@ func (ops *draftOps) toComposeMessage(d *draft.Draft) *smtp.ComposeMessage {
 	}
 
 	return &smtp.ComposeMessage{
+		From:              ops.draftSender(d),
 		To:                parseAddressList(d.ToList),
 		Cc:                parseAddressList(d.CcList),
 		Bcc:               parseAddressList(d.BccList),
@@ -607,12 +642,73 @@ func (ops *draftOps) toComposeMessage(d *draft.Draft) *smtp.ComposeMessage {
 		HTMLBody:          bodyHTML,
 		TextBody:          bodyText,
 		Attachments:       attachments,
-		InReplyTo:         d.InReplyToID,
+		InReplyTo:         ensureAngleBrackets(d.InReplyToID),
+		References:        parseReferences(d.ReferencesList),
 		SignMessage:       d.SignMessage,
 		EncryptMessage:    encryptMessage,
 		PGPSignMessage:    d.PGPSignMessage,
 		PGPEncryptMessage: pgpEncryptMessage,
 	}
+}
+
+// referencesToJSON and parseReferences convert the References header to and
+// from its stored JSON array form.
+func referencesToJSON(refs []string) string {
+	if len(refs) == 0 {
+		return ""
+	}
+	data, err := json.Marshal(refs)
+	if err != nil {
+		return ""
+	}
+	return string(data)
+}
+
+func parseReferences(stored string) []string {
+	var refs []string
+	if stored == "" || json.Unmarshal([]byte(stored), &refs) != nil {
+		return nil
+	}
+	for i, ref := range refs {
+		refs[i] = ensureAngleBrackets(ref)
+	}
+	return refs
+}
+
+// identityIDFor returns the ID of the account's identity with this address,
+// or "" when it has none.
+func (ops *draftOps) identityIDFor(accountID, address string) string {
+	if address == "" {
+		return ""
+	}
+	identities, err := ops.accountStore.GetIdentities(accountID)
+	if err != nil {
+		return ""
+	}
+	for _, id := range identities {
+		if strings.EqualFold(id.Email, address) {
+			return id.ID
+		}
+	}
+	return ""
+}
+
+// draftSender returns the sender the draft was written with. It is empty for
+// drafts that don't record one; the composer then picks the default identity.
+func (ops *draftOps) draftSender(d *draft.Draft) smtp.Address {
+	if d.IdentityID == "" {
+		return smtp.Address{}
+	}
+	identities, err := ops.accountStore.GetIdentities(d.AccountID)
+	if err != nil {
+		return smtp.Address{}
+	}
+	for _, id := range identities {
+		if id.ID == d.IdentityID {
+			return smtp.Address{Name: id.Name, Address: id.Email}
+		}
+	}
+	return smtp.Address{}
 }
 
 // getIdentityEmail returns the email address for the draft's identity.
@@ -859,7 +955,7 @@ func (a *App) DeleteDraft(draftID string) error {
 func (a *App) GetDraft(id string) (*DraftLoadResult, error) {
 	log := logging.WithComponent("app")
 
-	d, err := a.draftOps.resolveDraft(id)
+	d, err := a.draftOps.resolveDraftForEdit(id, a.loadServerDraft)
 	if err != nil {
 		return nil, err
 	}
@@ -879,6 +975,60 @@ func (a *App) GetDraft(id string) (*DraftLoadResult, error) {
 	}
 	log.Debug().Str("messageID", id).Msg("No draft found, building from message")
 	return &DraftLoadResult{Message: a.messageToComposeMessage(msg)}, nil
+}
+
+// loadServerDraft is the draftContentLoader for drafts Aerion only knows from
+// the server: written elsewhere, or moved away and back (undo), which gives
+// them a new UID.
+func (a *App) loadServerDraft(msg *message.Message) (*message.Message, []smtp.Attachment, error) {
+	if !msg.BodyFetched {
+		fetched, err := a.syncEngine.FetchMessageBody(a.ctx, msg.AccountID, msg.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if fetched == nil {
+			return nil, nil, fmt.Errorf("draft not found on server")
+		}
+		msg = fetched
+	}
+
+	if msg.SMIMEEncrypted || msg.PGPEncrypted {
+		return nil, nil, fmt.Errorf("encrypted draft has no local copy")
+	}
+
+	stored, err := a.attachmentStore.GetByMessage(msg.ID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get attachments: %w", err)
+	}
+	if len(stored) == 0 {
+		return msg, nil, nil
+	}
+	raw, err := a.syncEngine.FetchRawMessage(a.ctx, msg.AccountID, msg.FolderID, msg.UID)
+	if err != nil {
+		return nil, nil, err
+	}
+	attachments, err := extractDraftAttachments(raw, stored, msg.BodyHTML)
+	return msg, attachments, err
+}
+
+// extractDraftAttachments reads the stored attachments of a draft out of its
+// raw message. Parts the body embeds stay inline; any other becomes a regular
+// attachment, because the composer only shows inline parts inside the body.
+func extractDraftAttachments(raw []byte, stored []*message.Attachment, bodyHTML string) ([]smtp.Attachment, error) {
+	downloader := email.NewAttachmentDownloader("")
+	attachments := make([]smtp.Attachment, 0, len(stored))
+	for _, att := range stored {
+		content, err := downloader.ExtractAttachmentContent(raw, att)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read attachment %q: %w", att.Filename, err)
+		}
+		out := smtp.Attachment{Filename: att.Filename, ContentType: att.ContentType, Content: content}
+		if att.ContentID != "" && quotedHTMLReferencesCID(bodyHTML, att.ContentID) {
+			out.ContentID, out.Inline = att.ContentID, true
+		}
+		attachments = append(attachments, out)
+	}
+	return attachments, nil
 }
 
 // messageToComposeMessage converts a message (from Drafts folder) to a ComposeMessage

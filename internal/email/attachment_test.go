@@ -85,7 +85,7 @@ func TestExtractAttachmentContent_FallbackNameLockstep(t *testing.T) {
 	raw := inviteMessage(ics)
 
 	d := NewAttachmentDownloader(t.TempDir())
-	got, err := d.ExtractAttachmentContent(raw, "invite.ics")
+	got, err := d.ExtractAttachmentContent(raw, &message.Attachment{Filename: "invite.ics"})
 	if err != nil {
 		t.Fatalf("ExtractAttachmentContent(invite.ics) error: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestAttachmentContent_DecodedOnce(t *testing.T) {
 
 	d := NewAttachmentDownloader(t.TempDir())
 	for name, w := range want {
-		got, err := d.ExtractAttachmentContent(raw, name)
+		got, err := d.ExtractAttachmentContent(raw, &message.Attachment{Filename: name})
 		if err != nil {
 			t.Fatalf("ExtractAttachmentContent(%s): %v", name, err)
 		}
@@ -237,5 +237,47 @@ func TestSaveAttachment_ShortMessageID(t *testing.T) {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("id %q: file missing: %v", id, err)
 		}
+	}
+}
+
+// Attachments of a message can share a name (#580). Each one must come back
+// with its own content: found by size, by position if the size is the same too,
+// and in spite of the size the sync stores for parts it did not read completely.
+func TestExtractAttachmentContent_SameName(t *testing.T) {
+	part := func(content string) string {
+		return "Content-Type: text/html\r\nContent-Disposition: attachment; filename=terms.html\r\n\r\n" + content + "\r\n"
+	}
+	raw := []byte("MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=B\r\n\r\n" +
+		"--B\r\nContent-Type: text/plain\r\n\r\nbody\r\n" +
+		"--B\r\n" + part("first, long") +
+		"--B\r\nContent-Type: multipart/mixed; boundary=C\r\n\r\n--C\r\n" + part("second") + "--C--\r\n" +
+		"--B\r\n" + part("third!") +
+		"--B--\r\n")
+
+	cases := []struct {
+		name string
+		att  message.Attachment
+		want string
+	}{
+		{"by size", message.Attachment{Size: 11}, "first, long"},
+		{"same size, first", message.Attachment{Size: 6}, "second"},
+		{"same size, second", message.Attachment{Size: 6, Occurrence: 1}, "third!"},
+		{"cut off by the sync", message.Attachment{Size: 8}, "first, long"},
+		{"unknown size", message.Attachment{Size: 99}, "first, long"},
+	}
+	d := NewAttachmentDownloader(t.TempDir())
+	for _, c := range cases {
+		c.att.Filename = "terms.html"
+		got, err := d.ExtractAttachmentContent(raw, &c.att)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if string(got) != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+
+	if _, err := d.ExtractAttachmentContent(raw, &message.Attachment{Filename: "other.html"}); err == nil {
+		t.Error("missing attachment: expected an error")
 	}
 }

@@ -133,11 +133,11 @@
     }
   }
 
-  async function handleEncryptedDownload(att: DecryptedAttachment) {
-    const key = att.filename
+  async function handleEncryptedDownload(att: DecryptedAttachment, index: number) {
+    const key = String(index)
     downloadingIds = new Set([...downloadingIds, key])
     try {
-      const path = await SaveEncryptedAttachmentAs(messageId, att.filename)
+      const path = await SaveEncryptedAttachmentAs(messageId, att.filename, index)
       if (path) {
         toasts.success($_('toast.attachmentSaved', { values: { filename: displayName(att.filename) } }), [
           {
@@ -158,11 +158,12 @@
     }
   }
 
-  async function handleEncryptedOpen(att: DecryptedAttachment) {
-    const key = att.filename
+  // Filenames are not unique, so the position in the list tells which one
+  async function handleEncryptedOpen(att: DecryptedAttachment, index: number) {
+    const key = String(index)
     downloadingIds = new Set([...downloadingIds, key])
     try {
-      await openGuarded(att.filename, (confirmed) => OpenEncryptedAttachment(messageId, att.filename, confirmed))
+      await openGuarded(att.filename, (confirmed) => OpenEncryptedAttachment(messageId, att.filename, index, confirmed))
     } catch (err) {
       console.error('Failed to open encrypted attachment:', err)
       toasts.error($_('toast.failedToOpenAttachment', { values: { filename: displayName(att.filename) } }))
@@ -233,8 +234,8 @@
   </div>
 {:else if isEncrypted && encryptedAttachments && encryptedAttachments.length > 0}
   <div class="space-y-2">
-    {#each encryptedAttachments as att (att.filename)}
-      {@const isDownloading = downloadingIds.has(att.filename)}
+    {#each encryptedAttachments as att, index (index)}
+      {@const isDownloading = downloadingIds.has(String(index))}
       <div class="flex items-center gap-3 p-2 rounded-md border border-border bg-muted/30 hover:bg-muted/50 transition-colors group">
         <div class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center">
           <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
@@ -256,14 +257,14 @@
             <button
               class="p-2 rounded-md hover:bg-muted transition-colors opacity-0 group-hover:opacity-100"
               title={$_('attachment.open')}
-              onclick={() => handleEncryptedOpen(att)}
+              onclick={() => handleEncryptedOpen(att, index)}
             >
               <Icon icon="mdi:open-in-new" class="w-4 h-4 text-muted-foreground" />
             </button>
             <button
               class="p-2 rounded-md hover:bg-muted transition-colors opacity-0 group-hover:opacity-100"
               title={$_('attachment.download')}
-              onclick={() => handleEncryptedDownload(att)}
+              onclick={() => handleEncryptedDownload(att, index)}
             >
               <Icon icon="mdi:download" class="w-4 h-4 text-muted-foreground" />
             </button>

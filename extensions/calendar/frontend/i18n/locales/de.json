@@ -278,6 +278,23 @@
       "errorUrlRequired": "Die Kalender-URL ist erforderlich.",
       "toastCreated": "„{name}“ wurde abonniert"
     },
+    "icsImport": {
+      "title": "ICS-Datei importieren",
+      "description": "Kopiert die Termine einer .ics-Datei in einen deiner Kalender. Termine, die dort schon stehen, bleiben unverändert. Teilnehmer werden nicht übernommen, niemand bekommt eine Einladung.",
+      "fileLabel": "Datei",
+      "chooseFile": "Datei auswählen…",
+      "summaryEvents": "{count, plural, =0 {Keine Termine gefunden} one {# Termin} other {# Termine}}",
+      "summaryReminders": "{count, plural, =0 {Keine Erinnerungen} one {# mit Erinnerung} other {# mit Erinnerung}}",
+      "summaryUnreadable": "{count, plural, one {# Termin ist beschädigt und wird ausgelassen} other {# Termine sind beschädigt und werden ausgelassen}}",
+      "calendarLabel": "Importieren in",
+      "noCalendars": "Es gibt keinen passenden Kalender. Importieren geht in lokale und CalDAV-Kalender.",
+      "progress": "{done} von {total}",
+      "submit": "Importieren",
+      "errorFile": "Diese Datei lässt sich nicht als Kalender lesen.",
+      "errorPartial": "{imported} importiert, {failed} nicht: {error}. Du kannst den Import wiederholen, dabei entstehen keine doppelten Termine.",
+      "toastDone": "{imported, plural, one {# Termin importiert} other {# Termine importiert}}",
+      "toastDoneExisting": "{imported, plural, one {# Termin importiert} other {# Termine importiert}}, {existing} schon vorhanden"
+    },
     "attendees": {
       "label": "Teilnehmer",
       "placeholder": "Personen nach Name oder E-Mail hinzufügen…",
@@ -389,7 +406,8 @@
       "caldav": "CalDAV",
       "google": "Google",
       "microsoft": "Microsoft",
-      "ics": "ICS-Abo (URL)"
+      "ics": "ICS-Abo (URL)",
+      "importICS": "ICS-Datei importieren"
     }
   }
 }

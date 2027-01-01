@@ -463,13 +463,13 @@ This is the complete list of APIs your extension is allowed to consume. Anything
 | `core.Mail()` | ⚠️ | `ListAccounts`, `ListMessages`, `GetMessage`, `ListFolders`, `GetFolder`, `GetSpecialFolder`, `ListConversations`, `SearchConversations`, `ListThread`, `LoadMessage`, `LoadServerMessage`, `ListAttachments`, `ReadAttachment`, `MoveMessages`, `ArchiveMessages`, `TrashMessages`, `SetFlags` | `AppendMessage` and `SubscribeToMailEvents` return `ErrUnimplemented`. Consumer: the MCP extension. |
 | `core.Drafts()` | ✅ | `GetDraft`, `CreateDraft`, `CreateReply`, `UpdateDraft` | Saves drafts as the composer does, without opening it. Cannot send. Consumer: the MCP extension. |
 | `core.Composer()` | ⚠️ | `OpenComposer` (mailto URL form) | `Attachments` and `ReplyTo` in `ComposeRequest` return `ErrUnimplemented`. |
-| `core.Contacts()` | ✅ | `ListSources`, `LinkAccountSource`, `ListAddressbooks`, `SetSourceWritable`, `SearchContacts`; `ContactSource.AccountID` field surfaced | Source-management surface used by the Contacts extension itself + the first read-side cross-extension method (`SearchContacts`). `SearchContacts` was wired in v0.3.0 to back the Calendar extension's attendee-picker autocomplete — see [§ Cross-extension consumption (Search example)](#cross-extension-consumption-search-example) below. Remaining contact CRUD methods (`GetContact`/`ListContacts`/`Create`/`Update`/`Delete`/`ListAddressbooks`) still return `ErrUnimplemented` — no cross-extension consumer queries those yet, and routing them through coreImpl would force the Contacts extension to initialize even when disabled. They get wired in when a real consumer arrives. |
+| `core.Contacts()` | ✅ | `ListSources`, `LinkAccountSource`, `ListAddressbooks`, `SetSourceWritable`, `SearchContacts`, `SearchContactsIn`; `ContactSource.AccountID` field surfaced | Source-management surface used by the Contacts extension itself + the first read-side cross-extension method (`SearchContacts`). `SearchContacts` was wired in v0.3.0 to back the Calendar extension's attendee-picker autocomplete — see [§ Cross-extension consumption (Search example)](#cross-extension-consumption-search-example) below. Remaining contact CRUD methods (`GetContact`/`ListContacts`/`Create`/`Update`/`Delete`/`ListAddressbooks`) still return `ErrUnimplemented` — no cross-extension consumer queries those yet, and routing them through coreImpl would force the Contacts extension to initialize even when disabled. They get wired in when a real consumer arrives. |
 | `core.Auth()` | ✅ | `HTTPClient(accountID, scopes)` — bearer + transparent refresh; `StartIncrementalConsent(req StartIncrementalConsentRequest)` — synchronous OAuth consent flow that persists tokens against either an account or a standalone contacts source (see [§ Write-access grant flow](#write-access-grant-flow-account-picker-model)) | `IMAPClient` and `SMTPClient` return `ErrUnimplemented`. |
 | `core.UI()` | ⚠️ | `RegisterRailTab`, `RegisterAccountSetupHook`, `OpenURL` | `RegisterSettingsTab`, `RegisterContextMenuItem`, `RegisterInboxView` accept registrations but no consumer reads them yet. `OpenURL` opens URLs in the system browser via the host's hardened resolver (protocol allowlist, Linux portal-first). |
 | `core.Storage()` | ⚠️ | `Secrets(extensionID)` — keyring-first with AES-encrypted DB fallback | `KV(extensionID)` still returns `stubKV` (all methods `ErrUnimplemented`) — wires up when a real consumer arrives. Per-extension SQLite (your own `*sql.DB`) is the parallel persistence path — see [§ Per-extension storage](#per-extension-storage). |
 | `core.Notifications()` | ✅ | `Show(NotifyRequest)` — dispatches to the host's platform notifier; click routing supports `open-extension` (raises window + emits Wails `extension:open`) | Calendar's VALARM scheduler is the first concrete consumer. |
 | `core.Events()` | ✅ | `Publish` (fan-out to Go subscribers + Wails frontend) + `Subscribe` (in-process Go handlers); host publishes `system:wake` and `system:network-online` for sleep/wake + network state | Lazy singleton via `sync.Once` — disabled-only configs pay nothing. Calendar consumes both system events. |
-| `core.Extension(id)` | 🚧 | Returns `(nil, false)` always | Typed cross-extension handles not wired yet. |
+| `core.Extension(id)` | ✅ | `"calendar"` returns a `coreapi.Calendar` (`ListCalendars`, `ListEvents`, `GetEvent`, `Location`) | `(nil, false)` while that extension is disabled or if it publishes nothing. To publish something, implement `coreapi.Publisher` on the lifecycle handle; the interface itself belongs in `coreapi`. Consumer: the MCP extension. |
 
 Each subsection below documents the interface signatures + behavior in detail.
 
@@ -560,9 +560,8 @@ type Core interface {
     Storage() Storage
     Events() EventBus
 
-    // Extension returns the typed handle published by another extension via
-    // its api.go interface, or (nil, false) if the extension is not enabled
-    // or has not published a typed API.
+    // Extension returns what another extension publishes (see Publisher), or
+    // (nil, false) if it is not enabled or publishes nothing.
     Extension(id string) (any, bool)
 }
 ```
@@ -649,6 +648,7 @@ Phase 1 impl ([`internal/extensions/compose/api.go`](../internal/extensions/comp
 type Contacts interface {
     // Contact CRUD (consumed by the Contacts extension's own Bridge)
     SearchContacts(query string, limit int) ([]Contact, error)
+    SearchContactsIn(query string, scope ContactScope, limit int) ([]Contact, error) // only some sources
     GetContact(emailOrID string) (*Contact, error)
     ListContacts(filter ContactFilter) ([]Contact, error)
     ListAddressbooks(sourceID string) ([]Addressbook, error)

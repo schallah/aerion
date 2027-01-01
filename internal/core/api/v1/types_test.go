@@ -89,6 +89,9 @@ func (stubComposer) OpenComposer(ComposeRequest) error { return ErrUnimplemented
 type stubContacts struct{}
 
 func (stubContacts) SearchContacts(string, int) ([]Contact, error) { return nil, ErrUnimplemented }
+func (stubContacts) SearchContactsIn(string, ContactScope, int) ([]Contact, error) {
+	return nil, ErrUnimplemented
+}
 func (stubContacts) GetContact(string) (*Contact, error)           { return nil, ErrUnimplemented }
 func (stubContacts) ListContacts(ContactFilter) ([]Contact, error) { return nil, ErrUnimplemented }
 func (stubContacts) ListAddressbooks(string) ([]Addressbook, error) {

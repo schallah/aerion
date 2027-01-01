@@ -950,6 +950,14 @@ export function Mcp_SetAccounts(arg1) {
   return window['go']['app']['App']['Mcp_SetAccounts'](arg1);
 }
 
+export function Mcp_SetAddressBooks(arg1) {
+  return window['go']['app']['App']['Mcp_SetAddressBooks'](arg1);
+}
+
+export function Mcp_SetCalendars(arg1) {
+  return window['go']['app']['App']['Mcp_SetCalendars'](arg1);
+}
+
 export function Mcp_SetLevel(arg1) {
   return window['go']['app']['App']['Mcp_SetLevel'](arg1);
 }

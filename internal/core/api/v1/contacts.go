@@ -150,6 +150,14 @@ type ContactSource struct {
 	AccountID string `json:"accountId,omitempty"`
 }
 
+// ContactScope names the contacts Contacts.SearchContactsIn may look at. The
+// zero value finds nothing.
+type ContactScope struct {
+	Local      bool     // contacts stored on this computer
+	SourceIDs  []string // contact sources, see ListSources
+	AccountIDs []string // mail accounts whose provider is asked as well (Google)
+}
+
 // Contacts is the read/write/subscribe surface for contacts.
 //
 // All methods scoped to data the extension manages — local contact store +
@@ -160,6 +168,8 @@ type ContactSource struct {
 // account picker flow).
 type Contacts interface {
 	SearchContacts(query string, limit int) ([]Contact, error)
+	// SearchContactsIn is SearchContacts limited to the contacts in scope.
+	SearchContactsIn(query string, scope ContactScope, limit int) ([]Contact, error)
 	GetContact(emailOrID string) (*Contact, error)
 	ListContacts(filter ContactFilter) ([]Contact, error)
 	ListAddressbooks(sourceID string) ([]Addressbook, error)

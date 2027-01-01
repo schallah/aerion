@@ -114,16 +114,28 @@ type McpAccount struct {
 	Allowed bool   `json:"allowed"`
 }
 
+// McpChoice is an address book or a calendar in the settings dialog. The
+// contacts stored on this computer have the ID "local" and no name.
+type McpChoice struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Source  string `json:"source"` // what a calendar belongs to
+	Allowed bool   `json:"allowed"`
+}
+
 // McpSettings is what the settings dialog shows.
 type McpSettings struct {
-	Level    string       `json:"level"` // "read", "drafts" or "organize"
-	Accounts []McpAccount `json:"accounts"`
-	Command  string       `json:"command"` // starts the MCP server for an agent
+	Level        string       `json:"level"` // "read", "drafts" or "organize"
+	Accounts     []McpAccount `json:"accounts"`
+	AddressBooks []McpChoice  `json:"addressBooks"` // those without a mail account
+	CalendarOn   bool         `json:"calendarOn"`   // the Calendar extension is enabled
+	Calendars    []McpChoice  `json:"calendars"`
+	Command      string       `json:"command"` // starts the MCP server for an agent
 }
 
 // Mcp_GetSettings returns the current settings.
 func (b *McpBridge) Mcp_GetSettings() (*McpSettings, error) {
-	out := &McpSettings{Accounts: []McpAccount{}}
+	out := &McpSettings{Accounts: []McpAccount{}, AddressBooks: []McpChoice{}, Calendars: []McpChoice{}}
 	if !b.gateEnabled() {
 		return out, nil
 	}
@@ -145,6 +157,34 @@ func (b *McpBridge) Mcp_GetSettings() (*McpSettings, error) {
 			ID: acc.ID, Name: acc.Name, Email: acc.Email, Allowed: slices.Contains(current.accounts, acc.ID),
 		})
 	}
+
+	sources, err := b.deps.Core.Contacts().ListSources()
+	if err != nil {
+		return nil, err
+	}
+	sources = append([]coreapi.ContactSource{{ID: localBook}}, sources...)
+	for _, src := range sources {
+		if src.AccountID == "" { // the others go with their account
+			out.AddressBooks = append(out.AddressBooks, McpChoice{
+				ID: src.ID, Name: src.Name, Allowed: slices.Contains(current.books, src.ID),
+			})
+		}
+	}
+
+	calendar := publishedCalendar(b.deps.Core)
+	if calendar == nil {
+		return out, nil
+	}
+	out.CalendarOn = true
+	calendars, err := calendar.ListCalendars()
+	if err != nil {
+		return nil, err
+	}
+	for _, cal := range calendars {
+		out.Calendars = append(out.Calendars, McpChoice{
+			ID: cal.ID, Name: cal.Name, Source: cal.SourceName, Allowed: slices.Contains(current.calendars, cal.ID),
+		})
+	}
 	return out, nil
 }
 
@@ -162,6 +202,21 @@ func (b *McpBridge) Mcp_SetLevel(level string) error {
 
 // Mcp_SetAccounts sets the accounts agents may work with.
 func (b *McpBridge) Mcp_SetAccounts(accountIDs []string) error {
+	return b.setIDs(keyAccounts, accountIDs)
+}
+
+// Mcp_SetAddressBooks sets which address books without a mail account agents
+// may search. Those with one go with the account.
+func (b *McpBridge) Mcp_SetAddressBooks(ids []string) error {
+	return b.setIDs(keyBooks, ids)
+}
+
+// Mcp_SetCalendars sets the calendars agents may read.
+func (b *McpBridge) Mcp_SetCalendars(ids []string) error {
+	return b.setIDs(keyCalendars, ids)
+}
+
+func (b *McpBridge) setIDs(key string, ids []string) error {
 	if !b.gateEnabled() {
 		return errDisabled
 	}
@@ -169,7 +224,7 @@ func (b *McpBridge) Mcp_SetAccounts(accountIDs []string) error {
 	if err != nil {
 		return err
 	}
-	return saveAccounts(kv, accountIDs)
+	return saveIDs(kv, key, ids)
 }
 
 // agentCommand returns the command an AI agent has to start to connect.

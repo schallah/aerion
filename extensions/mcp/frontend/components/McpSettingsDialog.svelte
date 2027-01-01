@@ -1,6 +1,6 @@
 <script lang="ts">
-  // McpSettingsDialog — what AI agents may do, with which accounts, and the
-  // command that connects them. Every change is saved at once.
+  // McpSettingsDialog — what AI agents may do, with which accounts, address books
+  // and calendars, and the command that connects them. Every change is saved at once.
   //
   // Opens via Settings → Extensions → Edit button on the MCP row.
 
@@ -13,9 +13,14 @@
   import Switch from '$lib/components/ui/switch/Switch.svelte'
   import { toasts } from '$lib/stores/toast'
   // @ts-ignore - wailsjs bindings
-  import { Mcp_GetSettings, Mcp_SetAccounts, Mcp_SetLevel } from '$wailsjs/go/app/App'
+  import { Mcp_GetSettings, Mcp_SetAccounts, Mcp_SetAddressBooks, Mcp_SetCalendars, Mcp_SetLevel } from '$wailsjs/go/app/App'
   // @ts-ignore - wailsjs bindings
   import type { backend } from '$wailsjs/go/models'
+
+  interface Choice {
+    id: string
+    allowed: boolean
+  }
 
   interface Props {
     open: boolean
@@ -33,7 +38,9 @@
     { value: 'drafts', label: $_('mcp.settings.levelDrafts') },
     { value: 'organize', label: $_('mcp.settings.levelOrganize') },
   ])
-  const noAccount = $derived(settings !== null && !settings.accounts.some((acc) => acc.allowed))
+  const nothingAllowed = $derived(
+    settings !== null && ![...settings.accounts, ...settings.addressBooks, ...settings.calendars].some((item) => item.allowed)
+  )
 
   $effect(() => {
     if (open) void load()
@@ -63,11 +70,9 @@
     saving = false
   }
 
-  function setAccount(id: string, allowed: boolean) {
-    const ids = (settings?.accounts ?? [])
-      .filter((acc) => (acc.id === id ? allowed : acc.allowed))
-      .map((acc) => acc.id)
-    void save(() => Mcp_SetAccounts(ids))
+  function toggle(items: Choice[], id: string, allowed: boolean, store: (ids: string[]) => Promise<void>) {
+    const ids = items.filter((item) => (item.id === id ? allowed : item.allowed)).map((item) => item.id)
+    void save(() => store(ids))
   }
 
   async function copyCommand() {
@@ -86,6 +91,23 @@
   }
 </script>
 
+{#snippet choice(items: Choice[], id: string, name: string, detail: string, allowed: boolean, store: (ids: string[]) => Promise<void>)}
+  <div class="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+    <Label for={`mcp-choice-${id}`} class="min-w-0">
+      <span class="block truncate">{name}</span>
+      {#if detail}
+        <span class="block truncate text-xs font-normal text-muted-foreground">{detail}</span>
+      {/if}
+    </Label>
+    <Switch
+      id={`mcp-choice-${id}`}
+      checked={allowed}
+      disabled={saving}
+      onCheckedChange={(v) => toggle(items, id, v, store)}
+    />
+  </div>
+{/snippet}
+
 <Dialog.Root bind:open onOpenChange={(v) => { if (!v) handleClose() }}>
   <Dialog.Content class="max-w-2xl">
     <Dialog.Header>
@@ -95,29 +117,37 @@
 
     {#if settings}
       <div class="space-y-6 mt-2 max-h-[60vh] overflow-y-auto pr-1">
+        {#if nothingAllowed}
+          <p class="flex items-center gap-2 text-xs text-foreground">
+            <Icon icon="mdi:information-outline" class="w-4 h-4 flex-shrink-0" />
+            {$_('mcp.settings.nothingAllowed')}
+          </p>
+        {/if}
+
         <section class="space-y-2">
           <h3 class="text-sm font-semibold text-foreground">{$_('mcp.settings.accounts')}</h3>
           <p class="text-xs text-muted-foreground">{$_('mcp.settings.accountsHelp')}</p>
           {#each settings.accounts as account (account.id)}
-            <div class="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-              <Label for={`mcp-account-${account.id}`} class="min-w-0">
-                <span class="block truncate">{account.name}</span>
-                <span class="block truncate text-xs font-normal text-muted-foreground">{account.email}</span>
-              </Label>
-              <Switch
-                id={`mcp-account-${account.id}`}
-                checked={account.allowed}
-                disabled={saving}
-                onCheckedChange={(v) => setAccount(account.id, v)}
-              />
-            </div>
+            {@render choice(settings.accounts, account.id, account.name, account.email, account.allowed, Mcp_SetAccounts)}
           {/each}
-          {#if noAccount}
-            <p class="flex items-center gap-2 text-xs text-foreground">
-              <Icon icon="mdi:information-outline" class="w-4 h-4 flex-shrink-0" />
-              {$_('mcp.settings.noAccount')}
-            </p>
-          {/if}
+        </section>
+
+        <section class="space-y-2">
+          <h3 class="text-sm font-semibold text-foreground">{$_('mcp.settings.addressBooks')}</h3>
+          <p class="text-xs text-muted-foreground">{$_('mcp.settings.addressBooksHelp')}</p>
+          {#each settings.addressBooks as book (book.id)}
+            {@render choice(settings.addressBooks, book.id, book.id === 'local' ? $_('mcp.settings.localContacts') : book.name, '', book.allowed, Mcp_SetAddressBooks)}
+          {/each}
+        </section>
+
+        <section class="space-y-2">
+          <h3 class="text-sm font-semibold text-foreground">{$_('mcp.settings.calendars')}</h3>
+          <p class="text-xs text-muted-foreground">
+            {settings.calendarOn ? $_('mcp.settings.calendarsHelp') : $_('mcp.settings.calendarOff')}
+          </p>
+          {#each settings.calendars as calendar (calendar.id)}
+            {@render choice(settings.calendars, calendar.id, calendar.name, calendar.source, calendar.allowed, Mcp_SetCalendars)}
+          {/each}
         </section>
 
         <section class="space-y-2">

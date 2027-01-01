@@ -14,12 +14,24 @@ import (
 // sub-phases.
 type Extension struct {
 	manifest coreapi.Manifest
+	bridge   *CalendarBridge
 }
 
 // NewExtension constructs the Extension lifecycle handle. Allocates only
 // a manifest copy + this struct — no stores, no SQLite, no API.
 func NewExtension() *Extension {
 	return &Extension{manifest: calendar.Manifest()}
+}
+
+// Attach tells the handle which bridge answers other extensions.
+func (e *Extension) Attach(bridge *CalendarBridge) { e.bridge = bridge }
+
+// Published lets other extensions read the calendar, see coreapi.Calendar.
+func (e *Extension) Published() any {
+	if e.bridge == nil {
+		return nil
+	}
+	return published{e.bridge}
 }
 
 // Manifest returns the parsed manifest embedded at build time.
@@ -80,5 +92,8 @@ func (e *Extension) Register(core coreapi.Core) (coreapi.Unregister, error) {
 	}, nil
 }
 
-// compile-time check: *Extension satisfies coreapi.Extension
-var _ coreapi.Extension = (*Extension)(nil)
+// compile-time checks
+var (
+	_ coreapi.Extension = (*Extension)(nil)
+	_ coreapi.Publisher = (*Extension)(nil)
+)

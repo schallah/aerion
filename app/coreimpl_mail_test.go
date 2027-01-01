@@ -369,7 +369,7 @@ func TestMcpExtensionEndToEnd(t *testing.T) {
 	if err := a.SetExtensionEnabled("mcp", true); err != nil {
 		t.Fatal(err)
 	}
-	if tools, err := protocol.List(context.Background()); err != nil || len(tools) != 8 {
+	if tools, err := protocol.List(context.Background()); err != nil || len(tools) != 11 {
 		t.Errorf("tools = %d, %v", len(tools), err)
 	}
 	if _, err := call("get_message", `{"message_id":"m1"}`); err == nil || !strings.Contains(err.Error(), "not chosen any account") {
@@ -405,6 +405,32 @@ func TestMcpExtensionEndToEnd(t *testing.T) {
 	}
 	if _, err := call("list_accounts", `{}`); !errors.Is(err, protocol.ErrUnavailable) {
 		t.Errorf("switched off: %v", err)
+	}
+}
+
+type publisher struct{ coreapi.Extension }
+
+func (publisher) Manifest() coreapi.Manifest { return coreapi.Manifest{ID: "calendar"} }
+func (publisher) Published() any             { return "handle" }
+
+func TestPublishedExtension(t *testing.T) {
+	a := newCoreAPIApp(t)
+	a.knownExtensions = append(a.knownExtensions, publisher{})
+	if handle, ok := a.testCore().Extension("calendar"); ok || handle != nil {
+		t.Errorf("disabled: %v", handle)
+	}
+	for _, id := range []string{"calendar", "contacts", "mcp"} {
+		if err := a.settingsStore.SetExtensionEnabled(id, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if handle, ok := a.testCore().Extension("calendar"); !ok || handle != "handle" {
+		t.Errorf("enabled: %v, %t", handle, ok)
+	}
+	for _, id := range []string{"contacts", "mcp", "nope"} { // unknown here, publishes nothing, does not exist
+		if handle, ok := a.testCore().Extension(id); ok || handle != nil {
+			t.Errorf("%s: %v", id, handle)
+		}
 	}
 }
 

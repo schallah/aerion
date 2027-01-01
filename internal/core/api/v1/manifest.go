@@ -108,3 +108,10 @@ type Runner interface {
 	Start() error
 	Stop()
 }
+
+// Publisher is implemented by extensions that other extensions can use. The
+// value is what they get from Core.Extension while the extension is enabled;
+// its type is an interface of this package, such as Calendar.
+type Publisher interface {
+	Published() any
+}

@@ -56,18 +56,33 @@ func (s *Store) SetVCardScanner(scanner *VCardScanner) {
 //
 // Ranked by: send count > recency > source priority. Public signature preserved.
 func (s *Store) Search(query string, limit int) ([]*Contact, error) {
+	return s.search(query, nil, limit)
+}
+
+// SearchScope limits a search to some of the user's contacts.
+type SearchScope struct {
+	Local     bool     // contacts stored on this computer, including .vcf files
+	SourceIDs []string // contact_sources IDs
+}
+
+// SearchIn is Search limited to a scope. An empty scope finds nothing.
+func (s *Store) SearchIn(query string, scope SearchScope, limit int) ([]*Contact, error) {
+	return s.search(query, &scope, limit)
+}
+
+func (s *Store) search(query string, scope *SearchScope, limit int) ([]*Contact, error) {
 	if limit <= 0 {
 		limit = 10
 	}
 
-	unified, err := s.searchUnified(query, limit)
+	unified, err := s.searchUnified(query, scope, limit)
 	if err != nil {
 		s.log.Warn().Err(err).Msg("Failed to search unified contacts")
 		unified = []*Contact{}
 	}
 
 	var vcardContacts []*Contact
-	if s.vcardScanner != nil {
+	if s.vcardScanner != nil && (scope == nil || scope.Local) {
 		vcardContacts, err = s.vcardScanner.Search(query, limit)
 		if err != nil {
 			s.log.Warn().Err(err).Msg("Failed to search vCard contacts")
@@ -95,8 +110,31 @@ func (s *Store) Search(query string, limit int) ([]*Contact, error) {
 //     records (state row missing, addressbook deleted, source deleted) or
 //     disabled-source records are filtered OUT so they don't surface in the
 //     "All" view but stay invisible under their (disabled/missing) source.
-func (s *Store) searchUnified(query string, limit int) ([]*Contact, error) {
+//
+// A scope (nil: everything) narrows both rules further.
+func (s *Store) searchUnified(query string, scope *SearchScope, limit int) ([]*Contact, error) {
 	pattern := "%" + strings.ToLower(query) + "%"
+	args := []any{pattern, pattern}
+	inScope := ""
+	if scope != nil {
+		marks := "NULL" // matches nothing
+		if len(scope.SourceIDs) > 0 {
+			marks = strings.TrimSuffix(strings.Repeat("?,", len(scope.SourceIDs)), ",")
+		}
+		inScope = `AND (
+		    (cr.source = 'local' AND ?)
+		    OR EXISTS (
+		      SELECT 1 FROM carddav_record_state crs
+		      JOIN contact_source_addressbooks ab ON ab.id = crs.addressbook_id
+		      WHERE crs.record_id = cr.id AND ab.source_id IN (` + marks + `)
+		    )
+		  )`
+		args = append(args, scope.Local)
+		for _, id := range scope.SourceIDs {
+			args = append(args, id)
+		}
+	}
+	args = append(args, limit)
 	sqlQuery := `
 		SELECT ce.email, COALESCE(cr.fn, ''), cr.source, ce.send_count, ce.last_used, cr.created_at
 		FROM contact_emails ce
@@ -111,11 +149,12 @@ func (s *Store) searchUnified(query string, limit int) ([]*Contact, error) {
 		      WHERE crs.record_id = cr.id AND s.enabled = 1 AND ab.enabled = 1
 		    )
 		  )
+		  ` + inScope + `
 		ORDER BY ce.send_count DESC, ce.last_used DESC
 		LIMIT ?
 	`
 
-	rows, err := s.db.Query(sqlQuery, pattern, pattern, limit)
+	rows, err := s.db.Query(sqlQuery, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to search unified contacts: %w", err)
 	}

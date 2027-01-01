@@ -494,6 +494,10 @@ export function Mcp_GetSettings():Promise<backend.McpSettings>;
 
 export function Mcp_SetAccounts(arg1:Array<string>):Promise<void>;
 
+export function Mcp_SetAddressBooks(arg1:Array<string>):Promise<void>;
+
+export function Mcp_SetCalendars(arg1:Array<string>):Promise<void>;
+
 export function Mcp_SetLevel(arg1:string):Promise<void>;
 
 export function MoveLocalMessages(arg1:Array<string>,arg2:string):Promise<void>;

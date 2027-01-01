@@ -23,8 +23,7 @@ type Core interface {
 	Log() Logger
 	HTML() HTML
 
-	// Extension returns the typed handle published by another extension via
-	// its api.go interface, or (nil, false) if the extension is not enabled
-	// or has not published a typed API.
+	// Extension returns what another extension publishes (see Publisher), or
+	// (nil, false) if it is not enabled or publishes nothing.
 	Extension(id string) (any, bool)
 }

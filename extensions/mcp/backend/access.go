@@ -27,15 +27,20 @@ func (l Level) allows(needed Level) bool {
 }
 
 const (
-	keyLevel    = "level"
-	keyAccounts = "accounts"
+	keyLevel     = "level"
+	keyAccounts  = "accounts"
+	keyBooks     = "address_books"
+	keyCalendars = "calendars"
 )
 
 // access is what the user has allowed. It is read again for every call, so
 // that taking something back takes effect at once.
 type access struct {
-	level    Level
-	accounts []string // account IDs; empty until the user picks some
+	level Level
+	// IDs; empty until the user picks some
+	accounts  []string
+	books     []string // contact sources without a mail account, and localBook
+	calendars []string
 }
 
 func loadAccess(kv coreapi.KVStore) (access, error) {
@@ -47,15 +52,17 @@ func loadAccess(kv coreapi.KVStore) (access, error) {
 	if level != "" {
 		out.level = Level(level)
 	}
-	accounts, err := kv.Get(keyAccounts)
-	if err != nil {
-		return access{}, err
-	}
-	if accounts == "" {
-		return out, nil
-	}
-	if err := json.Unmarshal([]byte(accounts), &out.accounts); err != nil {
-		return access{}, fmt.Errorf("unreadable account list: %w", err)
+	for key, ids := range map[string]*[]string{keyAccounts: &out.accounts, keyBooks: &out.books, keyCalendars: &out.calendars} {
+		stored, err := kv.Get(key)
+		if err != nil {
+			return access{}, err
+		}
+		if stored == "" {
+			continue
+		}
+		if err := json.Unmarshal([]byte(stored), ids); err != nil {
+			return access{}, fmt.Errorf("unreadable list of %s: %w", key, err)
+		}
 	}
 	return out, nil
 }
@@ -67,7 +74,8 @@ func saveLevel(kv coreapi.KVStore, level Level) error {
 	return kv.Set(keyLevel, string(level))
 }
 
-func saveAccounts(kv coreapi.KVStore, ids []string) error {
+// saveIDs stores one of the lists of access.
+func saveIDs(kv coreapi.KVStore, key string, ids []string) error {
 	if ids == nil {
 		ids = []string{}
 	}
@@ -75,7 +83,7 @@ func saveAccounts(kv coreapi.KVStore, ids []string) error {
 	if err != nil {
 		return err
 	}
-	return kv.Set(keyAccounts, string(data))
+	return kv.Set(key, string(data))
 }
 
 var (
@@ -89,21 +97,20 @@ var (
 type mailbox struct {
 	core     coreapi.Core
 	accounts []coreapi.MailAccount
+	books    []string // see access
 }
 
-func openMailbox(core coreapi.Core, allowed []string) (*mailbox, error) {
+// openMailbox finds the accounts the user has chosen, which can be none.
+func openMailbox(core coreapi.Core, current access) (*mailbox, error) {
 	all, err := core.Mail().ListAccounts()
 	if err != nil {
 		return nil, err
 	}
-	box := &mailbox{core: core}
+	box := &mailbox{core: core, books: current.books}
 	for _, acc := range all {
-		if slices.Contains(allowed, acc.ID) {
+		if slices.Contains(current.accounts, acc.ID) {
 			box.accounts = append(box.accounts, acc)
 		}
-	}
-	if len(box.accounts) == 0 {
-		return nil, errNoAccounts
 	}
 	return box, nil
 }

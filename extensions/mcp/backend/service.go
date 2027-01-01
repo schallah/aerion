@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hkdb/aerion/extensions/mcp/protocol"
+	coreapi "github.com/hkdb/aerion/internal/core/api/v1"
 )
 
 // Serve is `aerion --mcp`: it connects the agent on in and out with the running
@@ -73,15 +74,44 @@ func (h handler) Call(ctx context.Context, name string, arguments json.RawMessag
 	if !current.level.allows(t.level) {
 		return nil, fmt.Errorf("the user does not allow agents to use %s; the access level can be changed under Settings > Extensions > AI Agents (MCP) > Edit", name)
 	}
-	box, err := openMailbox(h.b.deps.Core, current.accounts)
-	if err != nil {
-		return nil, err
-	}
 
-	result, err = box.run(ctx, name, arguments)
+	switch t.area {
+	case areaCalendar:
+		result, err = runCalendar(h.b.deps.Core, current, name, arguments)
+	default:
+		result, err = runMail(ctx, h.b.deps.Core, current, t, arguments)
+	}
 	// Never log arguments or results: they are the user's mail.
 	log.Info(fmt.Sprintf("Agent tool call %s: ok=%t after %s", name, err == nil, time.Since(start).Round(time.Millisecond)))
 	return result, err
+}
+
+func runCalendar(core coreapi.Core, current access, name string, arguments json.RawMessage) (any, error) {
+	d, err := openDiary(core, current.calendars)
+	if err != nil {
+		return nil, err
+	}
+	switch name {
+	case toolListCalendars:
+		return d.listCalendars()
+	case toolListEvents:
+		return withArgs(arguments, d.listEvents)
+	case toolGetEvent:
+		return withArgs(arguments, d.getEvent)
+	default:
+		return nil, fmt.Errorf("unknown tool: %s", name)
+	}
+}
+
+func runMail(ctx context.Context, core coreapi.Core, current access, t tool, arguments json.RawMessage) (any, error) {
+	box, err := openMailbox(core, current)
+	if err != nil {
+		return nil, err
+	}
+	if t.area == areaMail && len(box.accounts) == 0 {
+		return nil, errNoAccounts
+	}
+	return box.run(ctx, t.Name, arguments)
 }
 
 func (m *mailbox) run(ctx context.Context, name string, arguments json.RawMessage) (any, error) {

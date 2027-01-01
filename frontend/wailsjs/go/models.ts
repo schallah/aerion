@@ -1650,9 +1650,30 @@ export namespace backend {
 	        this.allowed = source["allowed"];
 	    }
 	}
+	export class McpChoice {
+	    id: string;
+	    name: string;
+	    source: string;
+	    allowed: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new McpChoice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.source = source["source"];
+	        this.allowed = source["allowed"];
+	    }
+	}
 	export class McpSettings {
 	    level: string;
 	    accounts: McpAccount[];
+	    addressBooks: McpChoice[];
+	    calendarOn: boolean;
+	    calendars: McpChoice[];
 	    command: string;
 	
 	    static createFrom(source: any = {}) {
@@ -1663,6 +1684,9 @@ export namespace backend {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.level = source["level"];
 	        this.accounts = this.convertValues(source["accounts"], McpAccount);
+	        this.addressBooks = this.convertValues(source["addressBooks"], McpChoice);
+	        this.calendarOn = source["calendarOn"];
+	        this.calendars = this.convertValues(source["calendars"], McpChoice);
 	        this.command = source["command"];
 	    }
 	

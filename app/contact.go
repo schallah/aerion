@@ -15,17 +15,25 @@ import (
 // SearchContacts searches for contacts matching the query
 // Returns contacts from multiple sources: local database, vCard files, CardDAV, and Google Contacts
 func (a *App) SearchContacts(query string, limit int) ([]*contact.Contact, error) {
-	log := logging.WithComponent("app")
-
 	// First search local contacts (DB + vCard + CardDAV)
 	contacts, err := a.contactStore.Search(query, limit)
 	if err != nil {
 		return nil, err
 	}
+	return a.addGoogleContacts(contacts, query, limit, nil), nil
+}
+
+// addGoogleContacts adds what Google knows for the accounts that sign in there.
+// allowed limits the accounts; nil means all of them.
+func (a *App) addGoogleContacts(contacts []*contact.Contact, query string, limit int, allowed func(accountID string) bool) []*contact.Contact {
+	log := logging.WithComponent("app")
 
 	// For OAuth accounts, also search Google Contacts API
 	accounts, _ := a.accountStore.List()
 	for _, acc := range accounts {
+		if allowed != nil && !allowed(acc.ID) {
+			continue
+		}
 		if acc.AuthType == account.AuthOAuth2 && strings.Contains(acc.IMAPHost, "gmail") {
 			// Get valid OAuth token
 			tokens, err := a.getValidOAuthToken(acc.ID)
@@ -61,7 +69,7 @@ func (a *App) SearchContacts(query string, limit int) ([]*contact.Contact, error
 		contacts = contacts[:limit]
 	}
 
-	return contacts, nil
+	return contacts
 }
 
 // GetContact returns a single contact by ID

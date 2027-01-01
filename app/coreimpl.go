@@ -3,11 +3,13 @@ package app
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/rs/zerolog"
 
+	"github.com/hkdb/aerion/internal/contact"
 	coreapi "github.com/hkdb/aerion/internal/core/api/v1"
 	"github.com/hkdb/aerion/internal/credentials"
 	"github.com/hkdb/aerion/internal/email"
@@ -83,6 +85,21 @@ func (c contactsCoreImpl) SearchContacts(query string, limit int) ([]coreapi.Con
 	if err != nil {
 		return nil, err
 	}
+	return toCoreContacts(results), nil
+}
+
+// SearchContactsIn is SearchContacts limited to some sources. Contacts of a
+// source that was deleted or switched off are not found.
+func (c contactsCoreImpl) SearchContactsIn(query string, scope coreapi.ContactScope, limit int) ([]coreapi.Contact, error) {
+	results, err := c.app.contactStore.SearchIn(query, contact.SearchScope{Local: scope.Local, SourceIDs: scope.SourceIDs}, limit)
+	if err != nil {
+		return nil, err
+	}
+	allowed := func(accountID string) bool { return slices.Contains(scope.AccountIDs, accountID) }
+	return toCoreContacts(c.app.addGoogleContacts(results, query, limit, allowed)), nil
+}
+
+func toCoreContacts(results []*contact.Contact) []coreapi.Contact {
 	out := make([]coreapi.Contact, 0, len(results))
 	for _, r := range results {
 		if r == nil || r.Email == "" {
@@ -95,7 +112,7 @@ func (c contactsCoreImpl) SearchContacts(query string, limit int) ([]coreapi.Con
 			UpdatedAt: r.LastUsed,
 		})
 	}
-	return out, nil
+	return out
 }
 func (contactsCoreImpl) GetContact(string) (*coreapi.Contact, error) {
 	return nil, coreapi.ErrUnimplemented
@@ -195,9 +212,20 @@ func (c *coreImpl) Events() coreapi.EventBus             { return c.app.coreEven
 func (c *coreImpl) Log() coreapi.Logger                  { return loggerCoreImpl{extensionID: c.extensionID} }
 func (c *coreImpl) HTML() coreapi.HTML                   { return htmlCoreImpl{sanitizer: sharedSanitizer} }
 
-// Extension returns the typed handle published by another extension via its
-// api.go, or (nil, false) if the extension is not loaded.
+// Extension returns what another extension publishes, or (nil, false) if it is
+// disabled or publishes nothing.
 func (c *coreImpl) Extension(id string) (any, bool) {
+	enabled, err := c.app.settingsStore.IsExtensionEnabled(id)
+	if err != nil || !enabled {
+		return nil, false
+	}
+	for _, ext := range c.app.knownExtensions {
+		publisher, ok := ext.(coreapi.Publisher)
+		if ok && ext.Manifest().ID == id {
+			handle := publisher.Published()
+			return handle, handle != nil
+		}
+	}
 	return nil, false
 }
 

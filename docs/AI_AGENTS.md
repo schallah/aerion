@@ -1,6 +1,6 @@
 # AI Agents (MCP)
 
-Aerion can let an AI agent on your computer work with your mail, through the
+Aerion can let an AI agent on your computer work with your mail and read your calendar, through the
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP). The agent can look things up and
 prepare drafts; you review and send them in Aerion.
 
@@ -9,8 +9,8 @@ It is an extension and **off by default**. While it is off, Aerion does not list
 ## Setup
 
 1. Open **Settings > Extensions** and switch on **AI Agents (MCP)**.
-2. Click its edit button, switch on the accounts agents may work with and choose an access level. Without an
-   account, agents cannot do anything. Changes are saved at once.
+2. Click its edit button, switch on the accounts, address books and calendars agents may use and choose an
+   access level. As long as nothing is switched on, agents cannot do anything. Changes are saved at once.
 3. Add the command shown there to your agent as an MCP server (transport: stdio). For Claude Code:
 
    ```bash
@@ -42,25 +42,46 @@ it on. Set it in the agent's MCP configuration, where `1000` is your user ID (`i
 Agents only see the accounts you switch on. Mail, folders and drafts of every other account do not exist for
 them, also if they know an ID from before. Accounts you add later stay hidden until you switch them on.
 
-Contacts are not tied to an account, so `search_contacts` searches all of them.
+## Contacts
+
+`search_contacts` finds names and e-mail addresses, nothing else. It covers:
+
+- contacts synced with an account you switched on (Google, Microsoft), and
+- address books that do not belong to a mail account, such as a CardDAV server or the contacts on this computer.
+  Each of them has a switch of its own and is off by default.
+
+## Calendar
+
+Agents can read the calendars you switch on, and only while the **Calendar** extension is switched on. None is by
+default. It does not matter whether a calendar is shown in the calendar view.
+
+- `list_calendars` lists the calendars you switched on.
+- `list_events` lists the events of a period (the next 7 days by default, at most 366 days), also by a word in title
+  or location. Every occurrence of a series is listed.
+- `get_event` also returns description, organizer and attendees.
+
+No tool creates, changes or deletes an event or answers an invitation. You do not need to switch on a mail account
+for the calendar.
 
 ## Access levels
 
-| Tool | Read mail (default) | ... and write drafts | ... and mark, move, archive, trash |
+| Tool | Read (default) | ... and write drafts | ... and mark, move, archive, trash |
 |---|---|---|---|
 | `list_accounts`, `list_folders`, `list_messages` | yes | yes | yes |
 | `search_messages` (synced mail, or on the server) | yes | yes | yes |
 | `get_message`, `get_thread`, `get_attachment`, `search_contacts` | yes | yes | yes |
+| `list_calendars`, `list_events`, `get_event` | yes | yes | yes |
 | `create_draft`, `create_reply_draft`, `update_draft` | no | yes | yes |
 | `mark_messages`, `move_messages`, `archive_messages`, `trash_messages` | no | no | yes |
 
 An agent is only offered the tools its level allows. Agents usually ask for the list once, so after choosing a
-higher level the agent may have to reconnect. Accounts and level are checked in Aerion on every call, so
+higher level the agent may have to reconnect. Level, accounts, address books and calendars are checked in Aerion on every call, so
 taking something away takes effect at once.
 
 ## What agents cannot do
 
 - **Send mail.** There is no such tool.
+- **Change the calendar or contacts.** There are only tools to read them.
 - **Delete mail permanently.** `trash_messages` moves to the trash.
 - **Read encrypted mail**, its attachments, or change encrypted drafts. Decrypted text stays on your screen.
 - **Get programs or scripts** that are attached to a message (`.exe`, `.js`, `.sh` and the like).
@@ -78,11 +99,18 @@ until Claude Code cleans up.
 
 ## Privacy
 
-Aerion itself sends nothing to an AI provider. The agent does: mail and attachments it reads become part of its
+Aerion itself sends nothing to an AI provider. The agent does: mail, attachments, contacts and events it reads become part of its
 conversation with its AI model. With a hosted model that means the text leaves your computer.
 
 Mail and attachments can contain text that tries to give an agent instructions ("prompt injection"). That is why
-there is no tool to send mail. Read drafts, including the recipients, before you send them.
+there is no tool to send mail. The same goes for invitations in your calendar. Read drafts, including the recipients, before you send them.
+
+Aerion can only limit its own tools. If the agent also has a shell, a browser or other MCP servers, such a text could
+get it to pass on mail through those, even at the read-only level. So:
+
+- Switch on only the accounts, address books and calendars the agent needs.
+- Give an agent that reads mail as few other tools with access to the network or your files as possible.
+- Let the agent ask before it uses those tools.
 
 ## Notes
 
@@ -98,4 +126,5 @@ app over a local socket (`mcp.sock` in the per-user runtime directory, a named p
 only your user can access. The socket exists only while the extension is switched on.
 
 The code is in `extensions/mcp`: `protocol` (MCP over stdio, the socket) and `backend` (tools, accounts, level).
-The extension reaches mail only through `coreapi` (`Mail`, `Drafts`, `Contacts`), which has no way to send.
+The extension reaches mail only through `coreapi` (`Mail`, `Drafts`, `Contacts`), which has no way to send, and the
+calendar through what the Calendar extension publishes (`coreapi.Calendar`), which is read-only.

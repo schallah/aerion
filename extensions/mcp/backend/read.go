@@ -49,11 +49,6 @@ type messageArgs struct {
 	MessageID string `json:"message_id"`
 }
 
-type contactArgs struct {
-	Query string `json:"query"`
-	Limit int    `json:"limit"`
-}
-
 type accountInfo struct {
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
@@ -307,13 +302,19 @@ func readableBody(msg *coreapi.Message, maxChars int) (body, note string) {
 	if msg.Encrypted {
 		return "", "The message is encrypted. It can only be read in Aerion."
 	}
-	body = strings.TrimSpace(strings.ReplaceAll(msg.BodyText, "\r\n", "\n"))
+	body, note = shorten(msg.BodyText, maxChars)
 	if body == "" {
 		return "", "The message has no readable text. It may be empty, consist of attachments or be encrypted."
 	}
-	runes := []rune(body)
+	return body, note
+}
+
+// shorten cuts a text to maxChars and returns a note if it did.
+func shorten(text string, maxChars int) (short, note string) {
+	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+	runes := []rune(text)
 	if len(runes) <= maxChars {
-		return body, ""
+		return text, ""
 	}
 	return string(runes[:maxChars]), fmt.Sprintf("Text cut after %d of %d characters.", maxChars, len(runes))
 }
@@ -378,23 +379,4 @@ func (m *mailbox) getThread(args messageArgs) (any, error) {
 		out = append(out, info)
 	}
 	return map[string]any{"subject": msg.Subject, "messages": out}, nil
-}
-
-// searchContacts is not limited to the chosen accounts: contacts do not belong
-// to one.
-func (m *mailbox) searchContacts(args contactArgs) (any, error) {
-	if strings.TrimSpace(args.Query) == "" {
-		return nil, errors.New("query is empty")
-	}
-	contacts, err := m.core.Contacts().SearchContacts(args.Query, clampLimit(args.Limit))
-	if err != nil {
-		return nil, fmt.Errorf("failed to search contacts: %w", err)
-	}
-	out := []string{}
-	for _, c := range contacts {
-		for _, address := range c.Emails {
-			out = append(out, formatAddress(coreapi.Address{Name: c.Name, Email: address}))
-		}
-	}
-	return map[string]any{"contacts": out}, nil
 }

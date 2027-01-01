@@ -11,12 +11,13 @@ package backend
 //     to 'fired' without firing-after-the-fact, and future ones re-armed).
 //   - time.AfterFunc timers cover the 24h horizon. On wrap-around (>24h
 //     out), Reevaluate doesn't arm anything for that alarm yet — the next
-//     scheduled tick or sync re-pass will pick it up.
+//     periodic tick or sync re-pass will pick it up.
 //
-// The scheduler does NOT walk recurrences or parse VALARMs itself. That
-// happens at sync time via ExtractAlarms (alarm.go), which writes rows
-// into event_alarms. The scheduler only reads pending rows and arms
-// time.AfterFunc callbacks.
+// The rows in event_alarms come from two places: writes and syncs compute
+// them for the event at hand, and RefreshAlarms (alarm_refresh.go) keeps the
+// coming weeks filled for all events. The scheduler runs the latter on start,
+// after each sync, on wake and every few hours, then arms time.AfterFunc
+// callbacks for the pending rows.
 
 import (
 	"context"
@@ -39,6 +40,8 @@ type AlarmScheduler struct {
 
 	mu     sync.Mutex
 	timers map[string]*time.Timer // alarmID → timer
+
+	refreshMu sync.Mutex // one refresh at a time
 
 	unsubs []func()
 }
@@ -85,29 +88,59 @@ func (s *AlarmScheduler) Start(ctx context.Context) context.CancelFunc {
 	// from sync.go's calendar:sync-complete event still keeps timers fresh.
 	if s.events != nil {
 		syncUnsub, _ := s.events.Subscribe("calendar:sync-complete", func(_ any) {
-			if err := s.Reevaluate(); err != nil {
-				s.warn("reevaluate after sync: %v", err)
-			}
+			s.refresh("after sync")
 		})
 		wakeUnsub, _ := s.events.Subscribe("system:wake", func(_ any) {
 			// Sweep past alarms first; user was asleep, don't fire-after.
 			if err := s.store.MarkPastAlarmsFired(time.Now().Unix()); err != nil {
 				s.warn("mark past on wake: %v", err)
 			}
-			if err := s.Reevaluate(); err != nil {
-				s.warn("reevaluate on wake: %v", err)
-			}
+			s.refresh("on wake")
 		})
 		s.mu.Lock()
 		s.unsubs = append(s.unsubs, syncUnsub, wakeUnsub)
 		s.mu.Unlock()
 	}
 
-	if err := s.Reevaluate(); err != nil {
-		s.warn("initial reevaluate: %v", err)
-	}
+	s.refresh("on start")
+
+	s.mu.Lock()
+	runCtx := s.ctx
+	s.mu.Unlock()
+	go s.refreshPeriodically(runCtx)
 
 	return s.cancel
+}
+
+// refresh recomputes the reminder rows and re-arms the timers.
+func (s *AlarmScheduler) refresh(when string) {
+	s.refreshMu.Lock()
+	defer s.refreshMu.Unlock()
+	skipped, err := s.store.RefreshAlarms(time.Now())
+	if err != nil {
+		s.warn("refresh alarms %s: %v", when, err)
+	}
+	if skipped > 0 {
+		s.warn("refresh alarms %s: %d events could not be read", when, skipped)
+	}
+	if err := s.Reevaluate(); err != nil {
+		s.warn("reevaluate %s: %v", when, err)
+	}
+}
+
+// refreshPeriodically keeps reminders coming while nothing syncs, e.g. with
+// local calendars only. Ends with the context.
+func (s *AlarmScheduler) refreshPeriodically(ctx context.Context) {
+	ticker := time.NewTicker(alarmRefreshInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.refresh("periodically")
+		}
+	}
 }
 
 // Stop cancels all timers and event subscriptions.

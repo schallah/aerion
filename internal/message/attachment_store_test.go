@@ -154,3 +154,38 @@ func TestCreateBatchSameFilename(t *testing.T) {
 		}
 	}
 }
+
+// Same-named attachments keep the order of the message and are numbered when
+// the size is the same too, no matter how they are loaded (#580).
+func TestAttachmentOccurrence(t *testing.T) {
+	s := newAttachmentTestStore(t, "m1", "m2")
+	sized := func(messageID, filename string, size int) *Attachment {
+		a := att(messageID, filename, "")
+		a.Size = size
+		return a
+	}
+	batch := []*Attachment{
+		sized("m1", "scan.pdf", 10),
+		sized("m2", "scan.pdf", 10),
+		sized("m1", "a.pdf", 10),
+		sized("m1", "scan.pdf", 20),
+		sized("m1", "scan.pdf", 10),
+	}
+	if err := s.CreateBatch(batch); err != nil {
+		t.Fatalf("CreateBatch: %v", err)
+	}
+
+	for i, want := range []int{0, 0, 0, 0, 1} {
+		got, err := s.Get(batch[i].ID)
+		if err != nil || got == nil {
+			t.Fatalf("Get %d: %v, %v", i, got, err)
+		}
+		if got.ID != batch[i].ID || got.Occurrence != want {
+			t.Errorf("attachment %d: occurrence %d, want %d", i, got.Occurrence, want)
+		}
+	}
+
+	if got, err := s.Get("missing"); got != nil || err != nil {
+		t.Errorf("missing attachment: got %v, %v", got, err)
+	}
+}

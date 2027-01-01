@@ -196,7 +196,7 @@ export function DiscoverOAuthProvider(arg1:string):Promise<app.OIDCDiscoveryResu
 
 export function DownloadAttachment(arg1:string,arg2:string):Promise<string>;
 
-export function DownloadEncryptedAttachment(arg1:string,arg2:string,arg3:string):Promise<string>;
+export function DownloadEncryptedAttachment(arg1:string,arg2:string,arg3:number,arg4:string):Promise<string>;
 
 export function EmptySpam(arg1:string,arg2:string):Promise<void>;
 
@@ -504,7 +504,7 @@ export function OpenAttachment(arg1:string,arg2:boolean):Promise<void>;
 
 export function OpenComposerWindow(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<void>;
 
-export function OpenEncryptedAttachment(arg1:string,arg2:string,arg3:boolean):Promise<void>;
+export function OpenEncryptedAttachment(arg1:string,arg2:string,arg3:number,arg4:boolean):Promise<void>;
 
 export function OpenFile(arg1:string,arg2:boolean):Promise<void>;
 
@@ -562,7 +562,7 @@ export function SaveAttachmentAs(arg1:string):Promise<string>;
 
 export function SaveDraft(arg1:string,arg2:smtp.ComposeMessage,arg3:string):Promise<app.DraftResult>;
 
-export function SaveEncryptedAttachmentAs(arg1:string,arg2:string):Promise<string>;
+export function SaveEncryptedAttachmentAs(arg1:string,arg2:string,arg3:number):Promise<string>;
 
 export function SavePendingOAuthTokens(arg1:string):Promise<void>;
 

@@ -493,14 +493,25 @@ func (a *App) findRecipientIdentityEmail(msg *message.Message) string {
 	return ""
 }
 
-// buildDecryptedAttachmentList builds metadata for the frontend attachment list.
-// Only includes non-inline attachments (regular file attachments).
-func buildDecryptedAttachmentList(atts []*message.Attachment) []DecryptedAttachment {
-	var result []DecryptedAttachment
+// regularAttachments returns the attachments of a decrypted message that are
+// not shown inline, ready to be looked up in it.
+func regularAttachments(atts []*message.Attachment) []*message.Attachment {
+	message.NumberOccurrences(atts)
+	var regular []*message.Attachment
 	for _, att := range atts {
 		if att.IsInline {
 			continue
 		}
+		regular = append(regular, att)
+	}
+	return regular
+}
+
+// buildDecryptedAttachmentList builds metadata for the frontend attachment list.
+// Its positions are what the encrypted attachment methods take as index.
+func buildDecryptedAttachmentList(atts []*message.Attachment) []DecryptedAttachment {
+	var result []DecryptedAttachment
+	for _, att := range regularAttachments(atts) {
 		result = append(result, DecryptedAttachment{
 			Filename:    att.Filename,
 			ContentType: att.ContentType,

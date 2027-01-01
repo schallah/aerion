@@ -31,8 +31,10 @@ func NewAttachmentDownloader(attachmentsDir string) *AttachmentDownloader {
 	}
 }
 
-// ExtractAttachmentContent extracts the content of a specific attachment from raw email bytes
-func (d *AttachmentDownloader) ExtractAttachmentContent(raw []byte, targetFilename string) ([]byte, error) {
+// ExtractAttachmentContent extracts the content of an attachment from raw
+// email bytes. Names are not unique within a message, so the size known from
+// the sync and the position among equals decide between several parts.
+func (d *AttachmentDownloader) ExtractAttachmentContent(raw []byte, att *message.Attachment) ([]byte, error) {
 	reader := bytes.NewReader(raw)
 
 	entity, err := gomessage.Read(reader)
@@ -40,18 +42,43 @@ func (d *AttachmentDownloader) ExtractAttachmentContent(raw []byte, targetFilena
 		return nil, fmt.Errorf("failed to parse message: %w", err)
 	}
 
-	// We need to find the attachment by matching properties
 	if mr := entity.MultipartReader(); mr != nil {
-		return d.findAttachmentInMultipart(mr, targetFilename)
+		candidates := d.findPartsByName(mr, att.Filename)
+		if len(candidates) == 0 {
+			return nil, fmt.Errorf("attachment not found: %s", att.Filename)
+		}
+		return selectPart(candidates, att), nil
 	}
 
 	// Single-part message: the whole entity may itself be the attachment.
-	if getFilename(entity) == targetFilename {
+	if getFilename(entity) == att.Filename {
 		// go-message has already undone the transfer encoding (#485)
 		return io.ReadAll(entity.Body)
 	}
 
-	return nil, fmt.Errorf("attachment not found: %s", targetFilename)
+	return nil, fmt.Errorf("attachment not found: %s", att.Filename)
+}
+
+// selectPart picks the content that belongs to att from parts with its name,
+// given in the order of the message.
+func selectPart(candidates [][]byte, att *message.Attachment) []byte {
+	var sameSize, larger [][]byte
+	for _, content := range candidates {
+		if len(content) == att.Size {
+			sameSize = append(sameSize, content)
+		}
+		if len(content) > att.Size {
+			larger = append(larger, content)
+		}
+	}
+	if att.Occurrence < len(sameSize) {
+		return sameSize[att.Occurrence]
+	}
+	// The sync stops reading very large parts, so their stored size is too small
+	if att.Occurrence < len(larger) {
+		return larger[att.Occurrence]
+	}
+	return candidates[0]
 }
 
 // InlineAttachmentResult holds content-id to data URL mapping
@@ -127,8 +154,10 @@ func buildDataURL(contentType string, content []byte) string {
 	return fmt.Sprintf("data:%s;base64,%s", contentType, encoded)
 }
 
-// findAttachmentInMultipart searches for an attachment by filename in a multipart message
-func (d *AttachmentDownloader) findAttachmentInMultipart(mr gomessage.MultipartReader, targetFilename string) ([]byte, error) {
+// findPartsByName returns the content of all parts with the given filename, in
+// the order of the message
+func (d *AttachmentDownloader) findPartsByName(mr gomessage.MultipartReader, targetFilename string) [][]byte {
+	var found [][]byte
 	for {
 		part, err := mr.NextPart()
 		if err == io.EOF {
@@ -140,9 +169,7 @@ func (d *AttachmentDownloader) findAttachmentInMultipart(mr gomessage.MultipartR
 
 		// Handle nested multipart
 		if nestedMr := part.MultipartReader(); nestedMr != nil {
-			if content, err := d.findAttachmentInMultipart(nestedMr, targetFilename); err == nil {
-				return content, nil
-			}
+			found = append(found, d.findPartsByName(nestedMr, targetFilename)...)
 			continue
 		}
 
@@ -158,28 +185,35 @@ func (d *AttachmentDownloader) findAttachmentInMultipart(mr gomessage.MultipartR
 			if err != nil {
 				continue
 			}
+			innerMatch := false
 			for _, inner := range DecodeTNEFAttachments(raw) {
 				if inner.Filename == targetFilename {
-					return inner.Content, nil
+					found = append(found, inner.Content)
+					innerMatch = true
 				}
 			}
 			// Decode failed or no inner match: only the container itself can satisfy
 			// a request for "winmail.dat"; otherwise move on.
-			if strings.EqualFold(targetFilename, "winmail.dat") {
-				return raw, nil
+			if !innerMatch && strings.EqualFold(targetFilename, "winmail.dat") {
+				found = append(found, raw)
 			}
 			continue
 		}
 
-		// Check filename
-		filename := getFilename(part)
-		if filename == targetFilename {
-			// go-message has already undone the transfer encoding (#485)
-			return io.ReadAll(part.Body)
+		if getFilename(part) != targetFilename {
+			continue
 		}
+		// go-message has already undone the transfer encoding (#485)
+		content, err := io.ReadAll(part.Body)
+		if err != nil {
+			log := logging.WithComponent("email")
+			log.Warn().Err(err).Str("filename", targetFilename).Msg("Failed to read attachment")
+			continue
+		}
+		found = append(found, content)
 	}
 
-	return nil, fmt.Errorf("attachment not found: %s", targetFilename)
+	return found
 }
 
 // decodeMIMEFilename decodes a MIME-encoded filename with full charset support.

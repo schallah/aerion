@@ -11,6 +11,10 @@ const (
 		"       dkim=pass header.i=@example.com header.s=s1 header.b=abc=/+d;\r\n" +
 		"       spf=pass (google.com: domain of a@mail.example.com designates 192.0.2.1 as permitted sender) smtp.mailfrom=a@mail.example.com;\r\n" +
 		"       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=example.com"
+	mailboxOrgHeader = "incoming_mbo;\r\n" +
+		"\tdmarc=pass (policy=none) header.from=example.com;\r\n" +
+		"\tarc=reject (\"cannot verify 1 of 1 signatures: {[1] = sig:google.com:invalid dkim param: fh}\");\r\n" +
+		"\tspf=pass (incoming_mbo: domain of a@example.com designates 192.0.2.1 as permitted sender) smtp.mailfrom=a@example.com"
 	microsoftHeader = "spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=example.com; dkim=pass (signature was verified) header.d=example.com;dmarc=pass action=none header.from=example.com;compauth=pass reason=100"
 )
 
@@ -36,6 +40,8 @@ func TestEvaluate(t *testing.T) {
 		want    Status
 	}{
 		{"gmail", []string{received, ar(gmailHeader)}, Trust{IMAPHost: "imap.gmail.com"}, "a@example.com", StatusPass},
+		{"mailbox.org", []string{received, ar(mailboxOrgHeader)}, Trust{IMAPHost: "imap.mailbox.org"}, "a@example.com", StatusPass},
+		{"mailbox.org name at another provider", []string{ar(mailboxOrgHeader)}, own, "a@example.com", StatusUnchecked},
 		{"microsoft names no server", []string{ar(microsoftHeader)}, Trust{IMAPHost: "outlook.office365.com"}, "a@example.com", StatusPass},
 		{"unnamed header below the first one", []string{ar("spf=none"), ar(microsoftHeader)}, Trust{IMAPHost: "outlook.office365.com"}, "a@example.com", StatusNone},
 		{"unnamed header at another provider", []string{ar(microsoftHeader)}, own, "a@example.com", StatusUnchecked},

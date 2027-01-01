@@ -52,14 +52,18 @@ type Trust struct {
 	IMAPHost string
 }
 
-// gmailHosts and microsoftHosts are the IMAP hosts of the two providers whose
-// headers do not name a server related to the IMAP host.
+// IMAP hosts of the providers whose headers do not name a server related to the
+// IMAP host.
 var (
-	gmailHosts     = []string{"imap.gmail.com", "imap.googlemail.com"}
-	microsoftHosts = []string{"outlook.office365.com", "outlook.office.com", "imap-mail.outlook.com"}
+	gmailHosts      = []string{"imap.gmail.com", "imap.googlemail.com"}
+	mailboxOrgHosts = []string{"imap.mailbox.org"}
+	microsoftHosts  = []string{"outlook.office365.com", "outlook.office.com", "imap-mail.outlook.com"}
 )
 
-const gmailServerID = "mx.google.com"
+const (
+	gmailServerID      = "mx.google.com"
+	mailboxOrgServerID = "incoming_mbo"
+)
 
 // Evaluate works out the verdict for a message from its headers, topmost
 // first, and its From address.
@@ -130,6 +134,8 @@ func (t Trust) accepts(serverID string, isTopmost bool) bool {
 		return false
 	case slices.Contains(gmailHosts, host):
 		return serverID == gmailServerID
+	case slices.Contains(mailboxOrgHosts, host) && serverID == mailboxOrgServerID:
+		return true
 	case serverID == host:
 		return true
 	case net.ParseIP(host) != nil:

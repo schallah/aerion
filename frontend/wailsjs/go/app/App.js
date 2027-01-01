@@ -110,6 +110,10 @@ export function Calendar_GrantCalendarAccess(arg1, arg2, arg3) {
   return window['go']['app']['App']['Calendar_GrantCalendarAccess'](arg1, arg2, arg3);
 }
 
+export function Calendar_ImportICS(arg1, arg2) {
+  return window['go']['app']['App']['Calendar_ImportICS'](arg1, arg2);
+}
+
 export function Calendar_ListCalendars(arg1) {
   return window['go']['app']['App']['Calendar_ListCalendars'](arg1);
 }
@@ -136,6 +140,10 @@ export function Calendar_LogFrontend(arg1, arg2) {
 
 export function Calendar_MoveEvent(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['Calendar_MoveEvent'](arg1, arg2, arg3, arg4);
+}
+
+export function Calendar_PreviewICSImport(arg1) {
+  return window['go']['app']['App']['Calendar_PreviewICSImport'](arg1);
 }
 
 export function Calendar_QueryFreeBusy(arg1, arg2, arg3, arg4) {

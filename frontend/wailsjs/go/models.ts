@@ -1554,6 +1554,44 @@ export namespace backend {
 	        this.writable = source["writable"];
 	    }
 	}
+	export class ICSImportPreview {
+	    events: number;
+	    reminders: number;
+	    unreadable: number;
+	    firstUnix: number;
+	    lastUnix: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ICSImportPreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.events = source["events"];
+	        this.reminders = source["reminders"];
+	        this.unreadable = source["unreadable"];
+	        this.firstUnix = source["firstUnix"];
+	        this.lastUnix = source["lastUnix"];
+	    }
+	}
+	export class ICSImportResult {
+	    total: number;
+	    imported: number;
+	    existing: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ICSImportResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.total = source["total"];
+	        this.imported = source["imported"];
+	        this.existing = source["existing"];
+	        this.error = source["error"];
+	    }
+	}
 	export class McpAccount {
 	    id: string;
 	    name: string;

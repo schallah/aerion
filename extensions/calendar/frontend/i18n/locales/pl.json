@@ -289,6 +289,23 @@
       "errorUrlRequired": "Calendar URL is required.",
       "toastCreated": "Subscribed to \"{name}\""
     },
+    "icsImport": {
+      "title": "Import ICS file",
+      "description": "Copies the events of an .ics file into one of your calendars. Events that are already there stay as they are. Participants are not imported, so nobody gets an invitation.",
+      "fileLabel": "File",
+      "chooseFile": "Choose file…",
+      "summaryEvents": "{count, plural, =0 {No events found} one {# event} other {# events}}",
+      "summaryReminders": "{count, plural, =0 {No reminders} one {# with a reminder} other {# with a reminder}}",
+      "summaryUnreadable": "{count, plural, one {# event is damaged and will be left out} other {# events are damaged and will be left out}}",
+      "calendarLabel": "Import into",
+      "noCalendars": "There is no suitable calendar. Files can be imported into local and CalDAV calendars.",
+      "progress": "{done} of {total}",
+      "submit": "Import",
+      "errorFile": "This file could not be read as a calendar.",
+      "errorPartial": "{imported} imported, {failed} not: {error}. You can repeat the import, it creates no duplicates.",
+      "toastDone": "{imported, plural, one {# event imported} other {# events imported}}",
+      "toastDoneExisting": "{imported, plural, one {# event imported} other {# events imported}}, {existing} already there"
+    },
     "attendees": {
       "label": "Uczestnicy",
       "placeholder": "Dodaj osoby po nazwie lub adresie e-mail…",
@@ -400,7 +417,8 @@
       "caldav": "CalDAV",
       "google": "Google",
       "microsoft": "Microsoft",
-      "ics": "ICS subscription (URL)"
+      "ics": "ICS subscription (URL)",
+      "importICS": "Import ICS file"
     }
   }
 }

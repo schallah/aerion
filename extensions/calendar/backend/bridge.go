@@ -292,6 +292,40 @@ func (b *CalendarBridge) Calendar_GetICSSourceURL(sourceID string) (string, erro
 	return b.api.ICSSourceURL(sourceID)
 }
 
+// Calendar_PreviewICSImport reads the content of an .ics file and describes it
+// without storing anything.
+func (b *CalendarBridge) Calendar_PreviewICSImport(content string) (*ICSImportPreview, error) {
+	if !b.gateEnabled() {
+		return nil, errors.New("calendar: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return nil, err
+	}
+	return b.api.PreviewICSImport(content)
+}
+
+// Calendar_ImportICS copies the events of an .ics file into a local or CalDAV
+// calendar. Events that are already there stay untouched. Publishes
+// `calendar:import-progress` with done and total along the way.
+func (b *CalendarBridge) Calendar_ImportICS(calendarID, content string) (*ICSImportResult, error) {
+	if !b.gateEnabled() {
+		return nil, errors.New("calendar: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return nil, err
+	}
+	bus := b.deps.Core.Events()
+	res, err := b.api.ImportICS(calendarID, content, func(done, total int) {
+		_ = bus.Publish("calendar:import-progress", map[string]any{"done": done, "total": total})
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Redraws the open views and re-arms the reminders.
+	_ = bus.Publish("calendar:sync-complete", map[string]any{"sourceId": ""})
+	return res, nil
+}
+
 // Calendar_AddLocalSource creates a local (non-CalDAV) source. Calendars
 // added under it via Calendar_AddLocalCalendar live entirely in the
 // extension's SQLite — no remote sync. Idempotent on (name).

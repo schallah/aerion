@@ -1,4 +1,4 @@
-package mcp
+package protocol
 
 import (
 	"bytes"
@@ -15,28 +15,37 @@ const (
 	dialTimeout    = 3 * time.Second
 	requestTimeout = 10 * time.Second // reading the request once connected
 	callTimeout    = 2 * time.Minute  // the whole call, seen from the bridge
+	listTimeout    = 5 * time.Second  // asking for the tools on offer
 	maxRequestSize = 4 << 20
 )
 
 // ErrUnavailable tells the agent (and through it the user) what to do when
 // nothing answers on the socket.
-var ErrUnavailable = errors.New("cannot reach Aerion: start the app and allow access under Settings > General > AI agents")
+var ErrUnavailable = errors.New("cannot reach Aerion: start the app and enable the AI agents extension under Settings > Extensions")
 
 // linkRequest and linkResponse travel between bridge and main window, one of
 // each per connection.
 type linkRequest struct {
+	List      bool            `json:"list,omitempty"` // asks for the tools instead of calling one
 	Tool      string          `json:"tool"`
 	Arguments json.RawMessage `json:"arguments,omitempty"`
 }
 
 type linkResponse struct {
+	Tools   []Tool    `json:"tools,omitempty"`
 	Content []Content `json:"content,omitempty"`
 	Error   string    `json:"error,omitempty"`
 }
 
-// Handler carries out a tool call in the main window. Its result is encoded as
-// JSON text unless it already is []Content.
-type Handler func(ctx context.Context, tool string, arguments json.RawMessage) (any, error)
+// Handler answers in the main window.
+type Handler interface {
+	// Tools returns what the user currently allows.
+	Tools() []Tool
+	// Call carries out a tool call. It has to check itself whether the user
+	// allows it. The result is encoded as JSON text unless it already is
+	// []Content.
+	Call(ctx context.Context, tool string, arguments json.RawMessage) (any, error)
+}
 
 // Server accepts tool calls from bridges on this computer.
 type Server struct {
@@ -48,17 +57,17 @@ type Server struct {
 }
 
 // Listen starts accepting tool calls on the per-user address.
-func Listen(ctx context.Context, handler Handler) (*Server, error) {
+func Listen(handler Handler) (*Server, error) {
 	listener, err := listen()
 	if err != nil {
 		return nil, err
 	}
-	return newServer(ctx, listener, handler), nil
+	return newServer(listener, handler), nil
 }
 
-func newServer(ctx context.Context, listener net.Listener, handler Handler) *Server {
+func newServer(listener net.Listener, handler Handler) *Server {
 	s := &Server{listener: listener, handler: handler, done: make(chan struct{})}
-	s.ctx, s.cancel = context.WithCancel(ctx)
+	s.ctx, s.cancel = context.WithCancel(context.Background())
 	go func() {
 		defer close(s.done)
 		s.accept()
@@ -104,7 +113,11 @@ func (s *Server) serve(conn net.Conn) {
 		return
 	}
 
-	result, err := s.handler(s.ctx, req.Tool, req.Arguments)
+	if req.List {
+		s.respond(conn, linkResponse{Tools: s.handler.Tools()})
+		return
+	}
+	result, err := s.handler.Call(s.ctx, req.Tool, req.Arguments)
 	if s.ctx.Err() != nil {
 		return // access was withdrawn meanwhile
 	}
@@ -147,40 +160,49 @@ func encode(value any) ([]byte, error) {
 func Call(ctx context.Context, tool string, arguments json.RawMessage) ([]Content, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
+	resp, err := exchange(ctx, linkRequest{Tool: tool, Arguments: arguments})
+	return resp.Content, err
+}
 
+// List asks the running main window for the tools the user allows. It is the
+// Lister used by `aerion --mcp`.
+func List(ctx context.Context) ([]Tool, error) {
+	ctx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
+	resp, err := exchange(ctx, linkRequest{List: true})
+	return resp.Tools, err
+}
+
+func exchange(ctx context.Context, req linkRequest) (linkResponse, error) {
+	var resp linkResponse
 	dialCtx, dialCancel := context.WithTimeout(ctx, dialTimeout)
 	defer dialCancel()
 	conn, err := dial(dialCtx)
 	if err != nil {
-		return nil, ErrUnavailable
+		return resp, ErrUnavailable
 	}
-	return exchange(ctx, conn, linkRequest{Tool: tool, Arguments: arguments})
-}
-
-func exchange(ctx context.Context, conn net.Conn, req linkRequest) ([]Content, error) {
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 
 	data, err := encode(req)
 	if err != nil {
-		return nil, fmt.Errorf("invalid arguments: %w", err)
+		return resp, fmt.Errorf("invalid arguments: %w", err)
 	}
 	if len(data) > maxRequestSize {
-		return nil, errors.New("the request is too large")
+		return resp, errors.New("the request is too large")
 	}
 	if _, err := conn.Write(data); err != nil {
-		return nil, fmt.Errorf("failed to reach Aerion: %w", err)
+		return resp, fmt.Errorf("failed to reach Aerion: %w", err)
 	}
-	var resp linkResponse
 	if err := json.NewDecoder(conn).Decode(&resp); err != nil {
 		if ctx.Err() != nil {
-			return nil, errors.New("Aerion took too long to answer")
+			return resp, errors.New("Aerion took too long to answer")
 		}
-		return nil, errors.New("Aerion closed the connection before answering")
+		return resp, errors.New("Aerion closed the connection before answering")
 	}
 	if resp.Error != "" {
-		return nil, errors.New(resp.Error)
+		return linkResponse{}, errors.New(resp.Error)
 	}
-	return resp.Content, nil
+	return resp, nil
 }

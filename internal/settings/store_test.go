@@ -433,31 +433,6 @@ func TestSetGetRunBackground(t *testing.T) {
 	}
 }
 
-func TestSetGetAgentAccess(t *testing.T) {
-	store := NewStore(openTestDB(t))
-
-	if got, err := store.GetAgentAccess(); err != nil || got != AgentAccessOff {
-		t.Fatalf("default = %q, %v; want off", got, err)
-	}
-	for _, level := range []string{AgentAccessDrafts, AgentAccessOrganize, AgentAccessOff} {
-		if err := store.SetAgentAccess(level); err != nil {
-			t.Fatalf("SetAgentAccess(%q): %v", level, err)
-		}
-		if got, err := store.GetAgentAccess(); err != nil || got != level {
-			t.Errorf("got %q, %v; want %q", got, err, level)
-		}
-	}
-	if err := store.SetAgentAccess("everything"); err == nil {
-		t.Error("an unknown level must be refused")
-	}
-	if err := store.Set(KeyAgentAccess, "everything"); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := store.GetAgentAccess(); got != AgentAccessOff {
-		t.Errorf("unknown stored level = %q, want off", got)
-	}
-}
-
 func TestSetGetAlwaysLoadImages(t *testing.T) {
 	store := NewStore(openTestDB(t))
 

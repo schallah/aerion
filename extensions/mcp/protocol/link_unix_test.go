@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package mcp
+package protocol
 
 import (
 	"context"
@@ -24,9 +24,17 @@ func useSocketDir(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 }
 
+// testHandler offers one tool and runs the function for every call.
+type testHandler func(ctx context.Context, tool string, arguments json.RawMessage) (any, error)
+
+func (testHandler) Tools() []Tool { return testTools[:1] }
+func (h testHandler) Call(ctx context.Context, tool string, arguments json.RawMessage) (any, error) {
+	return h(ctx, tool, arguments)
+}
+
 func TestLinkRoundTrip(t *testing.T) {
 	useSocketDir(t)
-	server, err := Listen(context.Background(), func(_ context.Context, tool string, arguments json.RawMessage) (any, error) {
+	server, err := Listen(testHandler(func(_ context.Context, tool string, arguments json.RawMessage) (any, error) {
 		if tool == "fail" {
 			return nil, errors.New("not allowed")
 		}
@@ -34,12 +42,15 @@ func TestLinkRoundTrip(t *testing.T) {
 			return []Content{TextContent("info"), FileContent("aerion://x", "application/pdf", []byte("%PDF\x00"))}, nil
 		}
 		return map[string]any{"tool": tool, "arguments": arguments, "text": "a <b@c>"}, nil
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer server.Close()
 
+	if tools, err := List(context.Background()); err != nil || len(tools) != 1 || tools[0].Name != "list_folders" {
+		t.Errorf("tools = %v, %v", tools, err)
+	}
 	result, err := Call(context.Background(), "echo", json.RawMessage(`{"x":1}`))
 	if err != nil {
 		t.Fatal(err)
@@ -64,17 +75,20 @@ func TestCallWithoutServer(t *testing.T) {
 	if _, err := Call(context.Background(), "echo", nil); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("error = %v, want ErrUnavailable", err)
 	}
+	if _, err := List(context.Background()); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("list error = %v, want ErrUnavailable", err)
+	}
 }
 
 // Switching access off must not wait for a stuck call, nor hand out its result.
 func TestCloseDropsRunningCall(t *testing.T) {
 	useSocketDir(t)
 	started, release := make(chan struct{}), make(chan struct{})
-	server, err := Listen(context.Background(), func(context.Context, string, json.RawMessage) (any, error) {
+	server, err := Listen(testHandler(func(context.Context, string, json.RawMessage) (any, error) {
 		close(started)
 		<-release
 		return "secret", nil
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +127,7 @@ func TestListenReplacesStaleSocket(t *testing.T) {
 	if err := os.WriteFile(path, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	server, err := Listen(context.Background(), nil)
+	server, err := Listen(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

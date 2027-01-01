@@ -8,9 +8,9 @@ import (
 	"github.com/hkdb/aerion/internal/message"
 )
 
-// API implements coreapi.Mail by wrapping Aerion's existing message and folder
-// stores. Read methods are fully implemented in Phase 1; mutators return
-// ErrUnimplemented until a Phase 2+ consumer needs them.
+// API implements the part of coreapi.Mail that needs nothing but Aerion's
+// message and folder stores. The rest (downloads, server search, changes) goes
+// through the app and is added by mailCoreImpl in app/coreimpl_mail.go.
 type API struct {
 	messageStore *message.Store
 	folderStore  *folder.Store
@@ -67,7 +67,7 @@ func (a *API) GetMessage(id string, includeBody bool) (*coreapi.Message, error) 
 	if m == nil {
 		return nil, nil
 	}
-	out := fromMessage(m, includeBody)
+	out := FromMessage(m, includeBody)
 	return &out, nil
 }
 
@@ -98,21 +98,46 @@ func (a *API) GetSpecialFolder(accountID string, kind coreapi.FolderKind) (*core
 	return &out, nil
 }
 
-// MoveMessage is scaffolded; Phase 2+ wires this through the existing
-// app/actions.go MoveToFolder pipeline so undo/sync/events fire identically
-// to a user action.
-func (a *API) MoveMessage(id string, destFolderID string) error {
-	return coreapi.ErrUnimplemented
+// GetFolder returns a folder by id, or nil if there is none.
+func (a *API) GetFolder(id string) (*coreapi.Folder, error) {
+	f, err := a.folderStore.Get(id)
+	if err != nil {
+		return nil, fmt.Errorf("mail.GetFolder: %w", err)
+	}
+	if f == nil {
+		return nil, nil
+	}
+	out := fromFolder(f)
+	return &out, nil
 }
 
-// Archive is scaffolded; Phase 2+ wires through app/actions.go.
-func (a *API) Archive(id string) error { return coreapi.ErrUnimplemented }
-
-// Trash is scaffolded; Phase 2+ wires through app/actions.go.
-func (a *API) Trash(id string) error { return coreapi.ErrUnimplemented }
-
-// SetFlags is scaffolded; Phase 2+ wires through app/actions.go.
-func (a *API) SetFlags(id string, flags coreapi.Flags) error { return coreapi.ErrUnimplemented }
+// ListThread returns the envelopes of the conversation a message belongs to,
+// as the viewer would show it from the message's folder.
+func (a *API) ListThread(messageID string) ([]coreapi.Message, error) {
+	m, err := a.messageStore.Get(messageID)
+	if err != nil {
+		return nil, fmt.Errorf("mail.ListThread: %w", err)
+	}
+	if m == nil {
+		return nil, nil
+	}
+	threadID := m.ThreadID
+	if threadID == "" {
+		threadID = m.ID
+	}
+	conversation, err := a.messageStore.GetConversation(threadID, m.FolderID)
+	if err != nil {
+		return nil, fmt.Errorf("mail.ListThread: %w", err)
+	}
+	if conversation == nil || len(conversation.Messages) == 0 {
+		return []coreapi.Message{FromMessage(m, false)}, nil
+	}
+	out := make([]coreapi.Message, 0, len(conversation.Messages))
+	for _, item := range conversation.Messages {
+		out = append(out, FromMessage(item, false))
+	}
+	return out, nil
+}
 
 // AppendMessage is scaffolded; Phase 2+ wires through the IMAP append path
 // used by the local mail-filter extension.

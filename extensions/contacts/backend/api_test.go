@@ -24,6 +24,7 @@ import (
 type fakeCore struct{ creds *credentials.Store }
 
 func (f fakeCore) Mail() coreapi.Mail                   { return nil }
+func (f fakeCore) Drafts() coreapi.Drafts               { return nil }
 func (f fakeCore) Composer() coreapi.Composer           { return nil }
 func (f fakeCore) Contacts() coreapi.Contacts           { return nil }
 func (f fakeCore) Auth() coreapi.Auth                   { return nil }

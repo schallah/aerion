@@ -1,4 +1,4 @@
-package mcp
+package protocol
 
 // Content is one block of a tool result. A handler returns []Content when
 // JSON text is not enough, such as for the attachment of a message.

@@ -25,7 +25,6 @@ const (
 	KeyShowTitleBar               = "show_title_bar"
 	KeyTermsAccepted              = "terms_accepted"
 	KeyRunBackground              = "run_background"
-	KeyAgentAccess                = "agent_access"
 	KeyStartHidden                = "start_hidden"
 	KeyAutostart                  = "autostart"
 	KeyLanguage                   = "language"
@@ -53,10 +52,11 @@ const (
 // Extension enable/disable keys. Format: extension_<name>_enabled.
 // All extensions default to disabled — minimalists see no UI changes until
 // they explicitly opt in. Phase 1 reserves keys only for confirmed first-
-// party extensions (Calendar, Contacts).
+// party extensions (Calendar, Contacts, MCP).
 const (
 	KeyExtensionCalendarEnabled = "extension_calendar_enabled"
 	KeyExtensionContactsEnabled = "extension_contacts_enabled"
+	KeyExtensionMcpEnabled      = "extension_mcp_enabled"
 )
 
 // AllExtensionKeys is the list of all known first-party extension names. Add
@@ -65,6 +65,7 @@ const (
 var AllExtensionKeys = []string{
 	"calendar",
 	"contacts",
+	"mcp",
 }
 
 // Density values for message list
@@ -665,38 +666,6 @@ func (s *Store) SetOAuthWarningDisabled(disabled bool) error {
 		value = "true"
 	}
 	return s.Set(KeyOAuthWarningDisabled, value)
-}
-
-// Levels of access for AI agents connecting through `aerion --mcp`.
-const (
-	AgentAccessOff      = "off"      // no agent can connect (default)
-	AgentAccessDrafts   = "drafts"   // read and search mail, create and change drafts
-	AgentAccessOrganize = "organize" // additionally mark, move, archive and trash
-)
-
-// GetAgentAccess returns what AI agents may do. Anything but a known level
-// counts as off.
-func (s *Store) GetAgentAccess() (string, error) {
-	value, err := s.Get(KeyAgentAccess)
-	if err != nil {
-		return AgentAccessOff, err
-	}
-	switch value {
-	case AgentAccessDrafts, AgentAccessOrganize:
-		return value, nil
-	default:
-		return AgentAccessOff, nil
-	}
-}
-
-// SetAgentAccess sets what AI agents may do.
-func (s *Store) SetAgentAccess(level string) error {
-	switch level {
-	case AgentAccessOff, AgentAccessDrafts, AgentAccessOrganize:
-		return s.Set(KeyAgentAccess, level)
-	default:
-		return fmt.Errorf("invalid agent access level: %q", level)
-	}
 }
 
 // GetRunBackground returns whether Aerion should keep running when the window is closed

@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 	"testing"
 )
@@ -12,6 +13,7 @@ import (
 type stubCore struct{}
 
 func (stubCore) Mail() Mail                   { return stubMail{} }
+func (stubCore) Drafts() Drafts               { return stubDrafts{} }
 func (stubCore) Composer() Composer           { return stubComposer{} }
 func (stubCore) Contacts() Contacts           { return stubContacts{} }
 func (stubCore) Auth() Auth                   { return stubAuth{} }
@@ -43,13 +45,41 @@ func (stubMail) ListMessages(MessageFilter) ([]Message, error)        { return n
 func (stubMail) GetMessage(string, bool) (*Message, error)            { return nil, ErrUnimplemented }
 func (stubMail) ListFolders(string) ([]Folder, error)                 { return nil, ErrUnimplemented }
 func (stubMail) GetSpecialFolder(string, FolderKind) (*Folder, error) { return nil, ErrUnimplemented }
-func (stubMail) MoveMessage(string, string) error                     { return ErrUnimplemented }
-func (stubMail) Archive(string) error                                 { return ErrUnimplemented }
-func (stubMail) Trash(string) error                                   { return ErrUnimplemented }
-func (stubMail) SetFlags(string, Flags) error                         { return ErrUnimplemented }
-func (stubMail) AppendMessage(string, string, []byte, Flags) error    { return ErrUnimplemented }
+func (stubMail) ListAccounts() ([]MailAccount, error)                 { return nil, ErrUnimplemented }
+func (stubMail) GetFolder(string) (*Folder, error)                    { return nil, ErrUnimplemented }
+func (stubMail) ListConversations(ConversationFilter) ([]Conversation, error) {
+	return nil, ErrUnimplemented
+}
+func (stubMail) SearchConversations(context.Context, ConversationSearch) (*ConversationSearchResult, error) {
+	return nil, ErrUnimplemented
+}
+func (stubMail) ListThread(string) ([]Message, error)               { return nil, ErrUnimplemented }
+func (stubMail) LoadMessage(string) (*Message, error)               { return nil, ErrUnimplemented }
+func (stubMail) LoadServerMessage(string, uint32) (*Message, error) { return nil, ErrUnimplemented }
+func (stubMail) ListAttachments(string) ([]Attachment, error)       { return nil, ErrUnimplemented }
+func (stubMail) ReadAttachment(context.Context, string, string) ([]byte, error) {
+	return nil, ErrUnimplemented
+}
+func (stubMail) MoveMessages([]string, string) error               { return ErrUnimplemented }
+func (stubMail) ArchiveMessages([]string) error                    { return ErrUnimplemented }
+func (stubMail) TrashMessages([]string) error                      { return ErrUnimplemented }
+func (stubMail) SetFlags([]string, FlagChange) error               { return ErrUnimplemented }
+func (stubMail) AppendMessage(string, string, []byte, Flags) error { return ErrUnimplemented }
 func (stubMail) SubscribeToMailEvents([]MailEventType) (<-chan MailEvent, Unsubscribe, error) {
 	return nil, func() {}, ErrUnimplemented
+}
+
+type stubDrafts struct{}
+
+func (stubDrafts) GetDraft(string) (*Draft, error) { return nil, ErrUnimplemented }
+func (stubDrafts) CreateDraft(context.Context, DraftRequest) (*Draft, error) {
+	return nil, ErrUnimplemented
+}
+func (stubDrafts) CreateReply(context.Context, ReplyRequest) (*Draft, error) {
+	return nil, ErrUnimplemented
+}
+func (stubDrafts) UpdateDraft(context.Context, string, DraftChange) (*Draft, error) {
+	return nil, ErrUnimplemented
 }
 
 type stubComposer struct{}

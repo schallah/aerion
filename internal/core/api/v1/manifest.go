@@ -61,6 +61,7 @@ type ManifestOAuth struct {
 //	"contacts.write"            — write to CardDAV/Google/Microsoft (v0.4+)
 //	"mail.read"                 — read messages and folders
 //	"mail.write"                — mutate messages (move/archive/flag)
+//	"drafts.write"              — create and change drafts (never send)
 //	"compose"                   — open the composer with a prefilled draft
 //	"ui.rail-tab"               — register a rail-tab UI surface
 //	"ui.settings-tab"           — register a settings-tab UI surface
@@ -93,4 +94,17 @@ type Extension interface {
 	// Register wires the extension's UI surfaces (rail tabs, hooks, etc.)
 	// and returns an Unregister func that tears them down.
 	Register(core Core) (Unregister, error)
+}
+
+// Runner is implemented by extensions that do something on their own instead
+// of only answering the frontend. Extensions without it need nothing more than
+// Extension.
+//
+// The host calls Start when the app has started with the extension enabled and
+// whenever the user enables it, and Stop when the user disables it and when the
+// app quits. Both can be called repeatedly. If Start fails while the user is
+// enabling the extension, it stays disabled and the user sees the error.
+type Runner interface {
+	Start() error
+	Stop()
 }

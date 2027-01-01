@@ -1,0 +1,20 @@
+{
+  "mcp": {
+    "settings": {
+      "title": "Acesso para agentes de IA",
+      "description": "Permite que um agente de IA neste computador trabalhe com seus e-mails via MCP. Agentes nunca podem enviar e-mails nem excluí-los permanentemente. Os e-mails lidos por um agente vão para o provedor do modelo de IA dele.",
+      "accounts": "Contas com as quais os agentes podem trabalhar",
+      "accountsHelp": "Os agentes só veem e-mails das contas que você ativar. Os contatos não pertencem a uma conta; os agentes podem pesquisar todos.",
+      "noAccount": "Nenhuma conta está ativada, portanto os agentes ainda não podem fazer nada.",
+      "level": "O que os agentes podem fazer",
+      "levelRead": "Ler e-mails",
+      "levelDrafts": "Ler e-mails e escrever rascunhos",
+      "levelOrganize": "Também marcar, mover, arquivar e enviar para a lixeira",
+      "levelHelp": "Um nível mais baixo vale imediatamente. Os agentes talvez precisem se reconectar para perceber um nível mais alto.",
+      "command": "Comando para o agente",
+      "commandHelp": "O Aerion precisa estar em execução. Adicione este comando ao seu agente como servidor MCP.",
+      "loadFailed": "Falha ao carregar as configurações",
+      "saveFailed": "Falha ao salvar a configuração"
+    }
+  }
+}

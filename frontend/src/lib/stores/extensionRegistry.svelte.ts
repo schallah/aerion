@@ -31,11 +31,11 @@ export function getRailTabs(): v1.RailTabRequest[] {
   return railTabs
 }
 
-// Rail renders when there's at least one enabled extension to switch between
-// Mail and. (Mail is always-on but not in enabledExtensions, so one enabled
-// extension = two rail items: Mail + that extension.)
+// Rail renders when there's at least one rail tab to switch between Mail and.
+// (Mail is always-on and has no entry here, so one tab = two rail items.) An
+// extension without a tab, like MCP, must not bring up a rail with Mail alone.
 export function isRailVisible(): boolean {
-  return enabledExtensions.length >= 1
+  return railTabs.length >= 1
 }
 
 export function isExtensionEnabled(name: string): boolean {

@@ -1,0 +1,20 @@
+{
+  "mcp": {
+    "settings": {
+      "title": "Tilgang for KI-agenter",
+      "description": "Lar en KI-agent på denne datamaskinen arbeide med e-posten din via MCP. Agenter kan aldri sende e-post eller slette den permanent. E-post en agent leser, går til leverandøren av KI-modellen.",
+      "accounts": "Kontoer agenter kan arbeide med",
+      "accountsHelp": "Agenter ser bare e-post i kontoene du slår på. Kontakter hører ikke til en konto, så agenter kan søke i alle.",
+      "noAccount": "Ingen konto er slått på, så agenter kan ikke gjøre noe ennå.",
+      "level": "Hva agenter kan gjøre",
+      "levelRead": "Lese e-post",
+      "levelDrafts": "Lese e-post og skrive utkast",
+      "levelOrganize": "I tillegg merke, flytte, arkivere og legge i papirkurven",
+      "levelHelp": "Et lavere nivå gjelder med en gang. Agenter må kanskje koble til på nytt for å oppdage et høyere nivå.",
+      "command": "Kommando for agenten",
+      "commandHelp": "Aerion må kjøre. Legg til denne kommandoen i agenten din som MCP-server.",
+      "loadFailed": "Kunne ikke laste inn innstillingene",
+      "saveFailed": "Kunne ikke lagre innstillingen"
+    }
+  }
+}

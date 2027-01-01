@@ -13,6 +13,7 @@ import (
 
 	extcalendarbe "github.com/hkdb/aerion/extensions/calendar/backend"
 	extcontactsbe "github.com/hkdb/aerion/extensions/contacts/backend"
+	extmcpbe "github.com/hkdb/aerion/extensions/mcp/backend"
 	"github.com/hkdb/aerion/internal/account"
 	"github.com/hkdb/aerion/internal/appstate"
 	"github.com/hkdb/aerion/internal/carddav"
@@ -31,7 +32,6 @@ import (
 	"github.com/hkdb/aerion/internal/ipc"
 	"github.com/hkdb/aerion/internal/kit/davutil"
 	"github.com/hkdb/aerion/internal/logging"
-	"github.com/hkdb/aerion/internal/mcp"
 	"github.com/hkdb/aerion/internal/message"
 	"github.com/hkdb/aerion/internal/notification"
 	"github.com/hkdb/aerion/internal/oauth2"
@@ -189,6 +189,7 @@ type App struct {
 	// and two fields named `Bridge` would collide.
 	*extcontactsbe.ContactsBridge
 	*extcalendarbe.CalendarBridge
+	*extmcpbe.McpBridge
 
 	ctx context.Context
 
@@ -244,6 +245,7 @@ type App struct {
 	uiRegistry      *extui.Registry          // coreapi.UI impl: rail tabs, account-setup hooks, ...
 	contactsExt     *extcontactsbe.Extension // Contacts lifecycle handle (manifest + Register only)
 	calendarExt     *extcalendarbe.Extension // Calendar lifecycle handle (manifest + Register only)
+	mcpExt          *extmcpbe.Extension      // MCP lifecycle handle (manifest, Register, Start/Stop)
 	knownExtensions []coreapi.Extension      // all first-party extensions, iterated by ListExtensions
 	extensionUnregs []coreapi.Unregister     // teardown funcs returned from each Extension.Register
 
@@ -282,10 +284,8 @@ type App struct {
 	ipcServer   ipc.Server
 	ipcTokenMgr *ipc.TokenManager
 
-	// Tool calls from AI agents (`aerion --mcp`); nil while access is off
-	agentServer   *mcp.Server
-	agentServerMu goSync.Mutex
-	agentDraftMu  goSync.Mutex // one agent draft is saved at a time
+	// Extensions save one draft at a time through coreapi.Drafts
+	coreapiDraftMu goSync.Mutex
 
 	// OAuth2 manager
 	oauth2Manager *oauth2.Manager
@@ -710,7 +710,8 @@ func (a *App) Startup(ctx context.Context) {
 	// surface lives on each extension's Bridge struct, embedded into App.
 	a.contactsExt = extcontactsbe.NewExtension()
 	a.calendarExt = extcalendarbe.NewExtension()
-	a.knownExtensions = []coreapi.Extension{a.contactsExt, a.calendarExt}
+	a.mcpExt = extmcpbe.NewExtension()
+	a.knownExtensions = []coreapi.Extension{a.contactsExt, a.calendarExt, a.mcpExt}
 
 	// Wire the Contacts extension's Bridge into App (embedded). Bridge
 	// methods become Wails-bindable via Go's method-promotion on the
@@ -718,6 +719,7 @@ func (a *App) Startup(ctx context.Context) {
 	// directly. Bridge state is lazy — no stores open here.
 	a.initContactsExtension()
 	a.initCalendarExtension()
+	a.initMcpExtension()
 
 	// Construct one Core per known extension. The Core's Auth surface is
 	// scoped to that extension's identity, so HTTPClient calls route via
@@ -789,7 +791,9 @@ func (a *App) Startup(ctx context.Context) {
 
 	// Initialize IPC for multi-window support
 	a.initIPC(ctx)
-	_ = a.applyAgentAccess() // logs its own errors; mail works without it
+
+	// Start enabled extensions that run on their own
+	a.startExtensions()
 
 	// Watch user theme files after IPC exists so changes reach composers too
 	a.initCustomThemesWatcher(ctx)
@@ -1068,8 +1072,8 @@ func (a *App) Shutdown(ctx context.Context) {
 		log.Info().Msg("IPC server stopped")
 	}
 
-	// Stop taking tool calls from AI agents
-	a.stopAgentServer()
+	// Stop extensions that run on their own
+	a.stopExtensions()
 
 	// Stop email sync scheduler
 	if a.syncScheduler != nil {

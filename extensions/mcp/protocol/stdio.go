@@ -1,4 +1,4 @@
-package mcp
+package protocol
 
 import (
 	"bufio"
@@ -27,6 +27,22 @@ const (
 // Caller runs one tool call and returns its result.
 type Caller func(ctx context.Context, tool string, arguments json.RawMessage) ([]Content, error)
 
+// Lister returns the tools on offer.
+type Lister func(ctx context.Context) ([]Tool, error)
+
+// Options describe the server to the agent.
+type Options struct {
+	Name, Title, Version string
+	// Instructions are handed to the agent when it connects.
+	Instructions string
+	// Tools are all tools there are. They are listed when List fails, because
+	// agents ask only once, often before the app is running. Calls that are not
+	// allowed then fail with an explanation.
+	Tools []Tool
+	List  Lister
+	Call  Caller
+}
+
 type rpcRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id"`
@@ -53,8 +69,8 @@ type toolResult struct {
 
 // Serve speaks MCP over in/out (one JSON message per line) until in is closed,
 // then waits for calls still running.
-func Serve(ctx context.Context, in io.Reader, out io.Writer, version string, call Caller) error {
-	s := &stdioServer{encoder: json.NewEncoder(out), version: version, call: call}
+func Serve(ctx context.Context, in io.Reader, out io.Writer, options Options) error {
+	s := &stdioServer{encoder: json.NewEncoder(out), options: options}
 	s.encoder.SetEscapeHTML(false)
 	defer s.running.Wait()
 
@@ -77,8 +93,7 @@ type stdioServer struct {
 	encoder *json.Encoder
 	mu      sync.Mutex // protects encoder writes
 	running sync.WaitGroup
-	version string
-	call    Caller
+	options Options
 }
 
 func (s *stdioServer) reply(id json.RawMessage, result any, rpcErr *rpcError) {
@@ -112,7 +127,7 @@ func (s *stdioServer) handleLine(ctx context.Context, line []byte) {
 	case "ping":
 		s.reply(req.ID, struct{}{}, nil)
 	case "tools/list":
-		s.reply(req.ID, map[string]any{"tools": Tools()}, nil)
+		s.reply(req.ID, map[string]any{"tools": s.listTools(ctx)}, nil)
 	case "tools/call":
 		s.callTool(ctx, req)
 	default:
@@ -133,9 +148,20 @@ func (s *stdioServer) initialize(params json.RawMessage) map[string]any {
 	return map[string]any{
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": struct{}{}},
-		"serverInfo":      map[string]any{"name": "aerion", "title": "Aerion", "version": s.version},
-		"instructions":    instructions,
+		"serverInfo":      map[string]any{"name": s.options.Name, "title": s.options.Title, "version": s.options.Version},
+		"instructions":    s.options.Instructions,
 	}
+}
+
+func (s *stdioServer) listTools(ctx context.Context) []Tool {
+	tools, err := s.options.List(ctx)
+	if err != nil {
+		tools = s.options.Tools
+	}
+	if tools == nil {
+		tools = []Tool{} // the protocol requires a list
+	}
+	return tools
 }
 
 // callTool runs the call in the background so a slow server search does not
@@ -149,7 +175,7 @@ func (s *stdioServer) callTool(ctx context.Context, req rpcRequest) {
 		s.reply(req.ID, nil, &rpcError{codeInvalidParams, "invalid tool call"})
 		return
 	}
-	if _, ok := FindTool(params.Name); !ok {
+	if !slices.ContainsFunc(s.options.Tools, func(t Tool) bool { return t.Name == params.Name }) {
 		s.reply(req.ID, nil, &rpcError{codeInvalidParams, "unknown tool: " + params.Name})
 		return
 	}
@@ -157,7 +183,7 @@ func (s *stdioServer) callTool(ctx context.Context, req rpcRequest) {
 	s.running.Add(1)
 	go func() {
 		defer s.running.Done()
-		result, err := s.call(ctx, params.Name, params.Arguments)
+		result, err := s.options.Call(ctx, params.Name, params.Arguments)
 		if err != nil {
 			s.reply(req.ID, toolResult{Content: []Content{TextContent(err.Error())}, IsError: true}, nil)
 			return

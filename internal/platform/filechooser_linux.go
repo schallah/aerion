@@ -11,9 +11,33 @@ import (
 	"github.com/hkdb/aerion/internal/logging"
 )
 
+// fileChooserTimeout is how long a file dialog may stay open. Picking a folder
+// can take a while, and a late answer would be lost.
+const fileChooserTimeout = 10 * time.Minute
+
 // PortalSaveFile shows the XDG FileChooser portal Save dialog for a single file.
 // Returns the chosen path, or ("", nil) if the user cancelled.
 func PortalSaveFile(title, suggestedName, directory string) (string, error) {
+	return portalFileChooser("SaveFile", title, directory, map[string]dbus.Variant{
+		"current_name": dbus.MakeVariant(suggestedName),
+	})
+}
+
+// PortalChooseFolder shows the XDG FileChooser portal dialog for a folder.
+// Returns the chosen path, or ("", nil) if the user cancelled.
+//
+// Saving several files goes through this and not through the portal's
+// SaveFiles method, because not every backend has that one: KDE only offers
+// OpenFile and SaveFile.
+func PortalChooseFolder(title, directory string) (string, error) {
+	return portalFileChooser("OpenFile", title, directory, map[string]dbus.Variant{
+		"directory": dbus.MakeVariant(true),
+	})
+}
+
+// portalFileChooser calls a method of the FileChooser portal, waits for the
+// user and returns the chosen path, or ("", nil) if the user cancelled.
+func portalFileChooser(method, title, directory string, options map[string]dbus.Variant) (string, error) {
 	log := logging.WithComponent("filechooser")
 
 	conn, err := dbus.SessionBus()
@@ -51,24 +75,20 @@ func PortalSaveFile(title, suggestedName, directory string) (string, error) {
 	conn.Signal(signals)
 	defer conn.RemoveSignal(signals)
 
-	// Build options
-	options := map[string]dbus.Variant{
-		"handle_token": dbus.MakeVariant(handleToken),
-		"current_name": dbus.MakeVariant(suggestedName),
-	}
+	options["handle_token"] = dbus.MakeVariant(handleToken)
 	if directory != "" {
 		// current_folder is type "ay" (byte array), null-terminated
 		options["current_folder"] = dbus.MakeVariant(append([]byte(directory), 0))
 	}
 
 	obj := conn.Object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")
-	call := obj.Call("org.freedesktop.portal.FileChooser.SaveFile", 0, "", title, options)
+	call := obj.Call("org.freedesktop.portal.FileChooser."+method, 0, "", title, options)
 	if call.Err != nil {
-		return "", fmt.Errorf("SaveFile portal call failed: %w", call.Err)
+		return "", fmt.Errorf("%s portal call failed: %w", method, call.Err)
 	}
 
 	// Wait for the Response signal
-	timeout := time.After(60 * time.Second)
+	timeout := time.After(fileChooserTimeout)
 	for {
 		select {
 		case signal := <-signals:
@@ -87,11 +107,11 @@ func PortalSaveFile(title, suggestedName, directory string) (string, error) {
 			}
 			// 1 = user cancelled
 			if response == 1 {
-				log.Debug().Msg("User cancelled save file dialog")
+				log.Debug().Str("method", method).Msg("User cancelled file dialog")
 				return "", nil
 			}
 			if response != 0 {
-				return "", fmt.Errorf("save file dialog failed (response: %d)", response)
+				return "", fmt.Errorf("file dialog failed (response: %d)", response)
 			}
 
 			results, ok := signal.Body[1].(map[string]dbus.Variant)
@@ -109,122 +129,11 @@ func PortalSaveFile(title, suggestedName, directory string) (string, error) {
 				return "", err
 			}
 
-			log.Debug().Str("path", path).Msg("Portal save file path selected")
+			log.Debug().Str("path", path).Msg("Portal path selected")
 			return path, nil
 
 		case <-timeout:
 			return "", fmt.Errorf("FileChooser portal request timed out")
-		}
-	}
-}
-
-// PortalSaveFiles shows the XDG FileChooser portal SaveFiles dialog for multiple files.
-// Returns the list of chosen paths, or (nil, nil) if the user cancelled.
-func PortalSaveFiles(title string, filenames []string, directory string) ([]string, error) {
-	log := logging.WithComponent("filechooser")
-
-	conn, err := dbus.SessionBus()
-	if err != nil {
-		return nil, fmt.Errorf("failed to connect to session bus: %w", err)
-	}
-	// Don't close conn — it's the shared session bus used by GTK/WebKit
-
-	// Check if the portal service is actually running
-	var hasOwner bool
-	if err := conn.BusObject().Call("org.freedesktop.DBus.NameHasOwner", 0, "org.freedesktop.portal.Desktop").Store(&hasOwner); err != nil || !hasOwner {
-		return nil, fmt.Errorf("portal service not available")
-	}
-
-	handleToken := fmt.Sprintf("aerion_%d", time.Now().UnixNano())
-
-	sender := conn.Names()[0]
-	senderPath := strings.ReplaceAll(sender[1:], ".", "_")
-	requestPath := dbus.ObjectPath(fmt.Sprintf(
-		"/org/freedesktop/portal/desktop/request/%s/%s", senderPath, handleToken,
-	))
-
-	matchRule := fmt.Sprintf(
-		"type='signal',interface='org.freedesktop.portal.Request',member='Response',path='%s'",
-		requestPath,
-	)
-	if err := conn.BusObject().Call("org.freedesktop.DBus.AddMatch", 0, matchRule).Err; err != nil {
-		return nil, fmt.Errorf("failed to subscribe to portal response: %w", err)
-	}
-	defer conn.BusObject().Call("org.freedesktop.DBus.RemoveMatch", 0, matchRule)
-
-	signals := make(chan *dbus.Signal, 1)
-	conn.Signal(signals)
-	defer conn.RemoveSignal(signals)
-
-	// Build files as aay (array of null-terminated byte arrays)
-	files := make([][]byte, len(filenames))
-	for i, name := range filenames {
-		files[i] = append([]byte(name), 0)
-	}
-
-	options := map[string]dbus.Variant{
-		"handle_token": dbus.MakeVariant(handleToken),
-		"files":        dbus.MakeVariant(files),
-	}
-	if directory != "" {
-		options["current_folder"] = dbus.MakeVariant(append([]byte(directory), 0))
-	}
-
-	obj := conn.Object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")
-	call := obj.Call("org.freedesktop.portal.FileChooser.SaveFiles", 0, "", title, options)
-	if call.Err != nil {
-		return nil, fmt.Errorf("SaveFiles portal call failed: %w", call.Err)
-	}
-
-	timeout := time.After(60 * time.Second)
-	for {
-		select {
-		case signal := <-signals:
-			if signal == nil {
-				continue
-			}
-			if signal.Path != requestPath || signal.Name != "org.freedesktop.portal.Request.Response" {
-				continue
-			}
-			if len(signal.Body) < 2 {
-				return nil, fmt.Errorf("incomplete response from FileChooser portal")
-			}
-			response, ok := signal.Body[0].(uint32)
-			if !ok {
-				return nil, fmt.Errorf("unexpected response type from FileChooser portal")
-			}
-			if response == 1 {
-				log.Debug().Msg("User cancelled save files dialog")
-				return nil, nil
-			}
-			if response != 0 {
-				return nil, fmt.Errorf("save files dialog failed (response: %d)", response)
-			}
-
-			results, ok := signal.Body[1].(map[string]dbus.Variant)
-			if !ok {
-				return nil, fmt.Errorf("unexpected results type from FileChooser portal")
-			}
-
-			uris, ok := results["uris"].Value().([]string)
-			if !ok || len(uris) == 0 {
-				return nil, fmt.Errorf("no URIs in FileChooser portal response")
-			}
-
-			paths := make([]string, len(uris))
-			for i, uri := range uris {
-				p, err := uriToPath(uri)
-				if err != nil {
-					return nil, err
-				}
-				paths[i] = p
-			}
-
-			log.Debug().Int("count", len(paths)).Msg("Portal save files paths selected")
-			return paths, nil
-
-		case <-timeout:
-			return nil, fmt.Errorf("FileChooser portal request timed out")
 		}
 	}
 }

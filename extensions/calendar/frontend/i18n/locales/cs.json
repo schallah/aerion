@@ -259,7 +259,8 @@
       "viewSection": "Zobrazení",
       "weekStart": "První den týdne",
       "weekStartAuto": "Automaticky (podle jazyka)",
-      "showWeekNumbers": "Zobrazit čísla týdnů"
+      "showWeekNumbers": "Zobrazit čísla týdnů",
+      "showSidePanel": "Panel kalendáře vedle e-mailů"
     },
     "localCalendar": {
       "title": "Přidat místní kalendář",

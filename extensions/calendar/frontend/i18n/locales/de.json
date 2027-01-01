@@ -259,7 +259,8 @@
       "viewSection": "Ansicht",
       "weekStart": "Erster Tag der Woche",
       "weekStartAuto": "Automatisch (folgt der Sprache)",
-      "showWeekNumbers": "Kalenderwochen anzeigen"
+      "showWeekNumbers": "Kalenderwochen anzeigen",
+      "showSidePanel": "Kalenderleiste neben den Mails"
     },
     "localCalendar": {
       "title": "Lokalen Kalender hinzufügen",

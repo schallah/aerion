@@ -259,7 +259,8 @@
       "viewSection": "Widok",
       "weekStart": "Pierwszy dzień tygodnia",
       "weekStartAuto": "Automatycznie (zgodnie z językiem)",
-      "showWeekNumbers": "Pokaż numery tygodni"
+      "showWeekNumbers": "Pokaż numery tygodni",
+      "showSidePanel": "Panel kalendarza obok poczty"
     },
     "localCalendar": {
       "title": "Dodaj kalendarz lokalny",

@@ -259,7 +259,8 @@
       "viewSection": "Affichage",
       "weekStart": "Premier jour de la semaine",
       "weekStartAuto": "Automatique (selon la langue)",
-      "showWeekNumbers": "Afficher les numéros de semaine"
+      "showWeekNumbers": "Afficher les numéros de semaine",
+      "showSidePanel": "Panneau calendrier à côté des e-mails"
     },
     "localCalendar": {
       "title": "Ajouter un calendrier local",

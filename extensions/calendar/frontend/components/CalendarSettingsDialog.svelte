@@ -23,6 +23,7 @@
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
   import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
   import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
+  import { sidePanel } from '$extensions/calendar/frontend/stores/sidePanel.svelte'
   import AddCalDAVSourceDialog from './AddCalDAVSourceDialog.svelte'
   // @ts-ignore - wailsjs bindings
   import { Calendar_SetSyncInterval, Calendar_DeleteCalendar, Calendar_SetOrganizerIdentity, Calendar_ReprobeCalDAVOrganizerIdentities, Calendar_RenameSource, GetAccounts } from '$wailsjs/go/app/App.js'
@@ -881,6 +882,14 @@
               id="calendar-week-numbers"
               checked={calendarSettings.showWeekNumbers}
               onCheckedChange={(v) => calendarSettings.setShowWeekNumbers(v)}
+            />
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <Label for="calendar-side-panel">{$_('calendar.settings.showSidePanel')}</Label>
+            <Switch
+              id="calendar-side-panel"
+              checked={sidePanel.enabled}
+              onCheckedChange={(v) => sidePanel.setEnabled(v)}
             />
           </div>
         </div>

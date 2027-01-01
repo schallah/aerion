@@ -259,7 +259,8 @@
       "viewSection": "Visning",
       "weekStart": "Første dag i uken",
       "weekStartAuto": "Automatisk (følger språket)",
-      "showWeekNumbers": "Vis ukenumre"
+      "showWeekNumbers": "Vis ukenumre",
+      "showSidePanel": "Kalenderpanel ved siden av e-posten"
     },
     "localCalendar": {
       "title": "Legg til lokal kalender",

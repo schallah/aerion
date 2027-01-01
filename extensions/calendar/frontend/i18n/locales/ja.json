@@ -259,7 +259,8 @@
       "viewSection": "表示",
       "weekStart": "週の最初の曜日",
       "weekStartAuto": "自動（言語に従う）",
-      "showWeekNumbers": "週番号を表示"
+      "showWeekNumbers": "週番号を表示",
+      "showSidePanel": "メールの横にカレンダーパネルを表示"
     },
     "localCalendar": {
       "title": "ローカルカレンダーを追加",

@@ -259,7 +259,8 @@
       "viewSection": "View",
       "weekStart": "First day of the week",
       "weekStartAuto": "Automatic (follows language)",
-      "showWeekNumbers": "Show week numbers"
+      "showWeekNumbers": "Show week numbers",
+      "showSidePanel": "Calendar panel next to the mail"
     },
     "localCalendar": {
       "title": "Add local calendar",

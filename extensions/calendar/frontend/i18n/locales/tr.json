@@ -259,7 +259,8 @@
       "viewSection": "Görünüm",
       "weekStart": "Haftanın ilk günü",
       "weekStartAuto": "Otomatik (dili izler)",
-      "showWeekNumbers": "Hafta numaralarını göster"
+      "showWeekNumbers": "Hafta numaralarını göster",
+      "showSidePanel": "E-postaların yanında takvim paneli"
     },
     "localCalendar": {
       "title": "Yerel takvim ekle",

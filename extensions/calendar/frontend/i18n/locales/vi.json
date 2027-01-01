@@ -259,7 +259,8 @@
       "viewSection": "Hiển thị",
       "weekStart": "Ngày đầu tuần",
       "weekStartAuto": "Tự động (theo ngôn ngữ)",
-      "showWeekNumbers": "Hiện số tuần"
+      "showWeekNumbers": "Hiện số tuần",
+      "showSidePanel": "Bảng lịch bên cạnh thư"
     },
     "localCalendar": {
       "title": "Thêm lịch cục bộ",

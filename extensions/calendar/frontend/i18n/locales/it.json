@@ -259,7 +259,8 @@
       "viewSection": "Vista",
       "weekStart": "Primo giorno della settimana",
       "weekStartAuto": "Automatico (segue la lingua)",
-      "showWeekNumbers": "Mostra i numeri delle settimane"
+      "showWeekNumbers": "Mostra i numeri delle settimane",
+      "showSidePanel": "Pannello calendario accanto alle e-mail"
     },
     "localCalendar": {
       "title": "Aggiungi un calendario locale",

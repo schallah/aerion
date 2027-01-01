@@ -259,7 +259,8 @@
       "viewSection": "檢視",
       "weekStart": "每週第一天",
       "weekStartAuto": "自動（依語言）",
-      "showWeekNumbers": "顯示週數"
+      "showWeekNumbers": "顯示週數",
+      "showSidePanel": "郵件旁的日曆面板"
     },
     "localCalendar": {
       "title": "新增本機日曆",

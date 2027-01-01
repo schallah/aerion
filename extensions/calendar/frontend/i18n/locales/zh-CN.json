@@ -259,7 +259,8 @@
       "viewSection": "视图",
       "weekStart": "每周第一天",
       "weekStartAuto": "自动（跟随语言）",
-      "showWeekNumbers": "显示周数"
+      "showWeekNumbers": "显示周数",
+      "showSidePanel": "邮件旁的日历面板"
     },
     "localCalendar": {
       "title": "添加本地日历",

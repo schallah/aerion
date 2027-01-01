@@ -360,29 +360,14 @@ func (a *App) SaveAllAttachments(messageID string) (string, error) {
 		return "", fmt.Errorf("no attachments found for message")
 	}
 
-	// Downloads if it exists, else home (#474: a missing default directory
-	// makes Wails refuse to open the dialog at all)
-	defaultDir := platform.DefaultSaveDir()
-
-	// Bulk-saving in a Flatpak sandbox needs writable home access — the
-	// SaveFiles portal's per-file grants are unreliable across backends
-	// (#384: some error, some grant only the first file). Without the
-	// override, guide the user instead of failing or silently dropping files.
+	// Bulk-saving in a Flatpak sandbox needs writable home access (#384).
+	// Without the override, guide the user instead of failing.
 	if platform.IsFlatpak() && !platform.FlatpakHasWritableHome() {
 		wailsRuntime.EventsEmit(a.ctx, "flatpak:filesystem-dialog", "saveAll")
 		return "", nil
 	}
 
-	// In Flatpak, use portal save dialog (Wails GTK dialog doesn't route through portal)
-	if platform.IsFlatpak() {
-		return a.saveAllAttachmentsViaPortal(messageID, attachments, defaultDir)
-	}
-
-	// Native: use Wails folder dialog
-	saveDir, err := wailsRuntime.OpenDirectoryDialog(a.ctx, wailsRuntime.OpenDialogOptions{
-		DefaultDirectory: defaultDir,
-		Title:            "Save All Attachments",
-	})
+	saveDir, err := a.chooseSaveFolder()
 	if err != nil {
 		return "", fmt.Errorf("failed to show folder dialog: %w", err)
 	}
@@ -631,24 +616,13 @@ func (a *App) SaveAllEncryptedAttachments(messageID string) (string, error) {
 		return "", fmt.Errorf("no attachments found in encrypted message")
 	}
 
-	defaultDir := platform.DefaultSaveDir()
-
 	// Same home-access gate as SaveAllAttachments (#384)
 	if platform.IsFlatpak() && !platform.FlatpakHasWritableHome() {
 		wailsRuntime.EventsEmit(a.ctx, "flatpak:filesystem-dialog", "saveAll")
 		return "", nil
 	}
 
-	// In Flatpak, use portal save dialog (Wails GTK dialog doesn't route through portal)
-	if platform.IsFlatpak() {
-		return a.saveAllEncryptedAttachmentsViaPortal(regularAtts, innerBytes, defaultDir)
-	}
-
-	// Native: use Wails folder dialog
-	saveDir, err := wailsRuntime.OpenDirectoryDialog(a.ctx, wailsRuntime.OpenDialogOptions{
-		DefaultDirectory: defaultDir,
-		Title:            "Save All Attachments",
-	})
+	saveDir, err := a.chooseSaveFolder()
 	if err != nil {
 		return "", fmt.Errorf("failed to show folder dialog: %w", err)
 	}
@@ -680,111 +654,23 @@ func (a *App) SaveAllEncryptedAttachments(messageID string) (string, error) {
 	return saveDir, nil
 }
 
-// saveAllAttachmentsViaPortal saves all attachments using the XDG FileChooser portal.
-func (a *App) saveAllAttachmentsViaPortal(messageID string, attachments []*message.Attachment, defaultDir string) (string, error) {
-	log := logging.WithComponent("app")
+// chooseSaveFolder lets the user pick the folder for saving several files.
+// Returns an empty string if the user cancelled.
+func (a *App) chooseSaveFolder() (string, error) {
+	const title = "Save All Attachments"
 
-	filenames := make([]string, len(attachments))
-	for i, att := range attachments {
-		filenames[i] = email.SafeFilename(att.Filename)
+	// Downloads if it exists, else home (#474: a missing default directory
+	// makes Wails refuse to open the dialog at all)
+	defaultDir := platform.DefaultSaveDir()
+
+	// In Flatpak, use the portal dialog (Wails GTK dialog doesn't route through portal)
+	if platform.IsFlatpak() {
+		return platform.PortalChooseFolder(title, defaultDir)
 	}
-
-	savePaths, err := platform.PortalSaveFiles("Save All Attachments", filenames, defaultDir)
-	if err != nil {
-		return "", fmt.Errorf("failed to show save dialog: %w", err)
-	}
-	if len(savePaths) == 0 {
-		return "", nil
-	}
-	for _, p := range savePaths {
-		a.rememberSavePath(p)
-	}
-
-	// Get the message to find folder and UID
-	msg, err := a.messageStore.Get(messageID)
-	if err != nil {
-		return "", fmt.Errorf("failed to get message: %w", err)
-	}
-	if msg == nil {
-		return "", fmt.Errorf("message not found: %s", messageID)
-	}
-
-	// Fetch raw message from IMAP
-	raw, err := a.syncEngine.FetchRawMessage(a.ctx, msg.AccountID, msg.FolderID, msg.UID)
-	if err != nil {
-		return "", fmt.Errorf("failed to fetch message: %w", err)
-	}
-
-	downloader := email.NewAttachmentDownloader(a.paths.AttachmentsPath())
-	savedCount := 0
-
-	for i, att := range attachments {
-		if i >= len(savePaths) {
-			break
-		}
-
-		content, err := downloader.ExtractAttachmentContent(raw, att.Filename)
-		if err != nil {
-			log.Warn().Err(err).Str("filename", att.Filename).Msg("Failed to extract attachment")
-			continue
-		}
-
-		_, err = downloader.SaveAttachment(att, content, savePaths[i])
-		if err != nil {
-			log.Warn().Err(err).Str("filename", att.Filename).Msg("Failed to save attachment")
-			continue
-		}
-		savedCount++
-	}
-
-	log.Info().Int("count", savedCount).Msg("Saved all attachments via portal")
-	return filepath.Dir(savePaths[0]), nil
-}
-
-// saveAllEncryptedAttachmentsViaPortal saves all encrypted attachments using the XDG FileChooser portal.
-func (a *App) saveAllEncryptedAttachmentsViaPortal(attachments []*message.Attachment, innerBytes []byte, defaultDir string) (string, error) {
-	log := logging.WithComponent("app")
-
-	filenames := make([]string, len(attachments))
-	for i, att := range attachments {
-		filenames[i] = email.SafeFilename(att.Filename)
-	}
-
-	savePaths, err := platform.PortalSaveFiles("Save All Attachments", filenames, defaultDir)
-	if err != nil {
-		return "", fmt.Errorf("failed to show save dialog: %w", err)
-	}
-	if len(savePaths) == 0 {
-		return "", nil
-	}
-	for _, p := range savePaths {
-		a.rememberSavePath(p)
-	}
-
-	downloader := email.NewAttachmentDownloader(a.paths.AttachmentsPath())
-	savedCount := 0
-
-	for i, att := range attachments {
-		if i >= len(savePaths) {
-			break
-		}
-
-		content, err := downloader.ExtractAttachmentContent(innerBytes, att.Filename)
-		if err != nil {
-			log.Warn().Err(err).Str("filename", att.Filename).Msg("Failed to extract encrypted attachment")
-			continue
-		}
-
-		_, err = downloader.SaveAttachment(att, content, savePaths[i])
-		if err != nil {
-			log.Warn().Err(err).Str("filename", att.Filename).Msg("Failed to save encrypted attachment")
-			continue
-		}
-		savedCount++
-	}
-
-	log.Info().Int("count", savedCount).Msg("Saved all encrypted attachments via portal")
-	return filepath.Dir(savePaths[0]), nil
+	return wailsRuntime.OpenDirectoryDialog(a.ctx, wailsRuntime.OpenDialogOptions{
+		DefaultDirectory: defaultDir,
+		Title:            title,
+	})
 }
 
 // rememberSavePath records a path the user chose in a save dialog so the

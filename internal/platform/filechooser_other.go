@@ -9,9 +9,9 @@ func PortalSaveFile(title, suggestedName, directory string) (string, error) {
 	return "", fmt.Errorf("portal file chooser not supported on this platform")
 }
 
-// PortalSaveFiles is not supported on non-Linux platforms.
-func PortalSaveFiles(title string, filenames []string, directory string) ([]string, error) {
-	return nil, fmt.Errorf("portal file chooser not supported on this platform")
+// PortalChooseFolder is not supported on non-Linux platforms.
+func PortalChooseFolder(title, directory string) (string, error) {
+	return "", fmt.Errorf("portal file chooser not supported on this platform")
 }
 
 // PortalOpenDirectory is not supported on non-Linux platforms.

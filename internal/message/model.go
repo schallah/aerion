@@ -143,6 +143,10 @@ type Conversation struct {
 	AccountName  string `json:"accountName,omitempty"`
 	AccountColor string `json:"accountColor,omitempty"`
 	FolderID     string `json:"folderId,omitempty"` // The inbox folder ID for this conversation
+
+	// For the starred view only - its conversations come from any folder
+	FolderName string `json:"folderName,omitempty"`
+	FolderType string `json:"folderType,omitempty"`
 }
 
 // Attachment represents an email attachment

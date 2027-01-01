@@ -134,6 +134,17 @@ func (a *App) GetUnifiedInboxUnreadCount() (int, error) {
 	return a.messageStore.GetUnifiedInboxUnreadCount()
 }
 
+// GetStarredConversations returns the conversations with starred messages from
+// all folders and accounts, without Trash and Spam
+func (a *App) GetStarredConversations(offset, limit int, sortOrder, filter string) ([]*message.Conversation, error) {
+	return a.messageStore.ListConversationsStarred(offset, limit, sortOrder, filter)
+}
+
+// GetStarredCount returns how many conversations the starred view has
+func (a *App) GetStarredCount(filter string) (int, error) {
+	return a.messageStore.CountConversationsStarred(filter)
+}
+
 // GetConversation returns all messages in a conversation/thread
 func (a *App) GetConversation(threadID, folderID string) (*message.Conversation, error) {
 	log := logging.WithComponent("app")

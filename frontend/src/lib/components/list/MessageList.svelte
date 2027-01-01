@@ -3,7 +3,8 @@
   // they scrolled, and which thread was selected (the keyboard-nav anchor),
   // per folder view. Module scope so it survives folder switches and
   // component remounts for the life of the app session; gone on quit.
-  // Keyed "accountId:folderId" ("unified:inbox" for the unified view).
+  // Keyed "accountId:folderId" ("unified:inbox" for the unified view,
+  // "unified:starred" for the starred view).
   const sessionListState = new Map<
     string,
     { loadedCount: number; scrollTop: number; selectedThreadId: string | null }
@@ -18,7 +19,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs bindings
-  import { GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedInboxConversations, GetUnifiedInboxCount, SearchConversations, SearchUnifiedInbox, GetSearchCount, GetSearchCountUnifiedInbox, GetFTSIndexStatus, IsFTSIndexing, Trash, DeletePermanently, EmptyTrash, EmptySpam, Undo, IMAPSearchFolder, FetchServerMessage } from '../../../../wailsjs/go/app/App'
+  import { GetConversations, GetConversationCount, SyncFolder, ForceSyncFolder, CancelFolderSync, SetMessageListSortOrder, GetUnifiedInboxConversations, GetUnifiedInboxCount, GetStarredConversations, GetStarredCount, SearchConversations, SearchUnifiedInbox, SearchStarred, GetSearchCount, GetSearchCountUnifiedInbox, GetSearchCountStarred, GetFTSIndexStatus, IsFTSIndexing, Trash, DeletePermanently, EmptyTrash, EmptySpam, Undo, IMAPSearchFolder, FetchServerMessage } from '../../../../wailsjs/go/app/App'
   import { toasts } from '$lib/stores/toast'
   import { _ } from '$lib/i18n'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
@@ -171,6 +172,13 @@
     return false
   }
 
+  // Whether the current view can contain mail of the given folder
+  function showsFolder(acctId: string, fldId: string): boolean {
+    if (isStarredView) return true
+    if (isUnifiedView) return isInboxFolder(acctId, fldId)
+    return !!accountId && !!folderId && acctId === accountId && fldId === folderId
+  }
+
   // Schedule a debounced reload — coalesces rapid sync events from multiple accounts
   // into a single loadConversations() call after they settle (300ms).
   // Defers if a dialog guard is active (e.g. folder picker open).
@@ -207,7 +215,7 @@
   onMount(() => {
     EventsOn('folder:synced', (data: { accountId: string; folderId: string }) => {
       // Reload if this is the current folder, or unified inbox when an inbox folder synced
-      if ((isUnifiedView && isInboxFolder(data.accountId, data.folderId)) || (!isUnifiedView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
+      if (showsFolder(data.accountId, data.folderId)) {
         scheduleReload()
       }
     })
@@ -215,7 +223,7 @@
     // Listen for messages:updated events (e.g., from IDLE push notifications)
     EventsOn('messages:updated', (data: { accountId: string; folderId: string }) => {
       // Reload if this is the current folder, or unified inbox when an inbox folder updated
-      if ((isUnifiedView && isInboxFolder(data.accountId, data.folderId)) || (!isUnifiedView && accountId && folderId && data.accountId === accountId && data.folderId === folderId)) {
+      if (showsFolder(data.accountId, data.folderId)) {
         scheduleReload()
       }
     })
@@ -242,6 +250,13 @@
       if (loading) {
         pendingFlagChanges.push({ messageIds: data.messageIds, isRead: data.isRead })
       }
+    })
+
+    // A star set or removed anywhere (viewer, undo, AI agent) changes what the
+    // starred view lists. Unsubscribed on its own: EventsOff would also drop
+    // the sidebar's listener.
+    offStarredChanged = EventsOn('messages:starredChanged', () => {
+      if (isStarredView) scheduleReload()
     })
 
     // Listen for FTS indexing progress
@@ -288,11 +303,13 @@
   })
 
   let dialogGuardInterval: ReturnType<typeof setInterval> | null = null
+  let offStarredChanged: (() => void) | null = null
 
   onDestroy(() => {
     EventsOff('folder:synced')
     EventsOff('messages:updated')
     EventsOff('messages:readChanged')
+    offStarredChanged?.()
     EventsOff('fts:progress')
     EventsOff('fts:complete')
     EventsOff('fts:indexing')
@@ -336,8 +353,8 @@
 
   // Clear selection and search when folder changes
   $effect(() => {
-    const currentAccount = isUnifiedView ? 'unified' : accountId
-    const currentFolder = isUnifiedView ? 'inbox' : folderId
+    const currentAccount = accountId
+    const currentFolder = folderId
 
     if (!isUnifiedView && (!accountId || !folderId)) {
       rememberListState()
@@ -437,8 +454,46 @@
     lastClickedIndex = null
   }
 
-  // Check if viewing unified inbox
-  const isUnifiedView = $derived(accountId === 'unified' && folderId === 'inbox')
+  // Check if viewing mail across accounts: the unified inbox or the starred view
+  const isStarredView = $derived(accountId === 'unified' && folderId === 'starred')
+  const isUnifiedView = $derived(accountId === 'unified' && (folderId === 'inbox' || isStarredView))
+
+  // The starred view also exists with a single account, where the dot says nothing
+  const showAccountDots = $derived(isUnifiedView && accountStore.accounts.length > 1)
+
+  // The backend calls for what the current view lists
+  function fetchPage(pageOffset: number, limit: number): Promise<[message.Conversation[], number]> {
+    const order = getMessageListSortOrder()
+    if (isStarredView) {
+      return Promise.all([GetStarredConversations(pageOffset, limit, order, filterMode), GetStarredCount(filterMode)])
+    }
+    if (isUnifiedView) {
+      return Promise.all([GetUnifiedInboxConversations(pageOffset, limit, order, filterMode), GetUnifiedInboxCount(filterMode)])
+    }
+    return Promise.all([
+      GetConversations(accountId!, folderId!, pageOffset, limit, order, filterMode),
+      GetConversationCount(accountId!, folderId!, filterMode),
+    ])
+  }
+
+  async function searchPage(query: string, pageOffset: number): Promise<any[]> {
+    if (isStarredView) return SearchStarred(query, pageOffset, PAGE_SIZE, filterMode)
+    if (isUnifiedView) return SearchUnifiedInbox(query, pageOffset, PAGE_SIZE, filterMode)
+    if (!accountId || !folderId) return []
+    return SearchConversations(accountId, folderId, query, pageOffset, PAGE_SIZE, filterMode)
+  }
+
+  async function searchCount(query: string): Promise<number> {
+    if (isStarredView) return GetSearchCountStarred(query, filterMode)
+    if (isUnifiedView) return GetSearchCountUnifiedInbox(query, filterMode)
+    if (!accountId || !folderId) return 0
+    return GetSearchCount(accountId, folderId, query, filterMode)
+  }
+
+  // Folder type of a row: the starred view mixes folders
+  function rowFolderType(conv: any): string {
+    return (isStarredView && conv.folderType) || folderType
+  }
 
   async function loadConversations(customLimit?: number) {
     // For unified view, we don't need accountId/folderId
@@ -459,15 +514,7 @@
     const generation = loadGeneration
 
     try {
-      const [convList, count] = isUnifiedView
-        ? await Promise.all([
-          GetUnifiedInboxConversations(currentOffset, limit, getMessageListSortOrder(), filterMode),
-          GetUnifiedInboxCount(filterMode),
-        ])
-        : await Promise.all([
-          GetConversations(accountId!, folderId!, currentOffset, limit, getMessageListSortOrder(), filterMode),
-          GetConversationCount(accountId!, folderId!, filterMode),
-        ])
+      const [convList, count] = await fetchPage(currentOffset, limit)
 
       // Discard stale result — folder was switched while this load was in-flight (#200)
       if (generation !== loadGeneration) return
@@ -642,20 +689,7 @@
     searchOffset = 0  // Reset offset for new search
 
     try {
-      let results: any[] = []
-      let count = 0
-
-      if (isUnifiedView) {
-        ;[results, count] = await Promise.all([
-          SearchUnifiedInbox(query, 0, PAGE_SIZE, filterMode),
-          GetSearchCountUnifiedInbox(query, filterMode),
-        ])
-      } else if (accountId && folderId) {
-        ;[results, count] = await Promise.all([
-          SearchConversations(accountId, folderId, query, 0, PAGE_SIZE, filterMode),
-          GetSearchCount(accountId, folderId, query, filterMode),
-        ])
-      }
+      const [results, count] = await Promise.all([searchPage(query, 0), searchCount(query)])
 
       if (gen !== searchGeneration) return
       searchResults = results || []
@@ -688,12 +722,7 @@
     const newOffset = searchOffset + PAGE_SIZE
 
     try {
-      let results: any[] = []
-      if (isUnifiedView) {
-        results = await SearchUnifiedInbox(query, newOffset, PAGE_SIZE, filterMode)
-      } else if (accountId && folderId) {
-        results = await SearchConversations(accountId, folderId, query, newOffset, PAGE_SIZE, filterMode)
-      }
+      const results = await searchPage(query, newOffset)
 
       if (gen !== searchGeneration) return
       if (results && results.length > 0) {
@@ -1797,11 +1826,11 @@
             checked={checkedThreadIds.has(result.threadId)}
             accountId={isUnifiedView ? resultAccountId : accountId!}
             folderId={isUnifiedView ? resultFolderId : folderId!}
-            {folderType}
+            folderType={rowFolderType(result)}
             {selectedMessageIds}
             selectedIsStarred={!selectedHasUnstarred}
             selectedIsRead={!selectedHasUnread}
-            showAccountIndicator={isUnifiedView}
+            showAccountIndicator={showAccountDots}
             accountColor={resultAccountColor}
             accountName={resultAccountName}
             highlightedSubject={result.highlightedSubject}
@@ -1846,20 +1875,22 @@
     {:else if conversations.length === 0}
       {@const serverFolder = !isUnifiedView && accountId && folderId ? accountStore.getFolder(accountId, folderId) : null}
       <div class="flex flex-col items-center justify-center h-full text-center px-6 text-muted-foreground">
-        <Icon icon="mdi:inbox-outline" class="w-12 h-12 mb-2" />
+        <Icon icon={isStarredView ? 'mdi:star-outline' : 'mdi:inbox-outline'} class="w-12 h-12 mb-2" />
         {#if serverFolder && serverFolder.totalCount > 0}
           <!-- The server holds mail older than the sync period: say so instead of "no messages" (#458) -->
           <p class="max-w-xs">{$_('messageList.olderThanSyncPeriod', { values: { count: serverFolder.totalCount } })}</p>
         {:else}
           <p>{$_('messageList.noMessages')}</p>
         {/if}
-        <button
-          class="mt-2 text-sm text-primary hover:underline"
-          onclick={syncFolder}
-          disabled={syncing}
-        >
-          {$_('messageList.syncNow')}
-        </button>
+        {#if !isStarredView}
+          <button
+            class="mt-2 text-sm text-primary hover:underline"
+            onclick={syncFolder}
+            disabled={syncing}
+          >
+            {$_('messageList.syncNow')}
+          </button>
+        {/if}
       </div>
     {:else}
       {#each conversations as conv, index (conv.threadId + '-' + (conv.accountId || accountId || ''))}
@@ -1875,13 +1906,14 @@
           checked={checkedThreadIds.has(conv.threadId)}
           accountId={isUnifiedView ? convAccountId : accountId!}
           folderId={isUnifiedView ? convFolderId : folderId!}
-          {folderType}
+          folderType={rowFolderType(conv)}
           {selectedMessageIds}
           selectedIsStarred={!selectedHasUnstarred}
           selectedIsRead={!selectedHasUnread}
-          showAccountIndicator={isUnifiedView}
+          showAccountIndicator={showAccountDots}
           accountColor={convAccountColor}
           accountName={convAccountName}
+          searchFolderName={isStarredView && conv.folderType !== 'inbox' ? conv.folderName : ''}
           onSelect={(e) => selectConversation(conv.threadId, index, e)}
           onCheck={(checked, e) => handleCheck(conv.threadId, checked, index, e)}
           onClearSelection={clearSelection}

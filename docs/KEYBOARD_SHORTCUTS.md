@@ -229,11 +229,12 @@ border on the pane that received focus.
 `Alt+Up/Down` navigates through all folders in visual order:
 1. Unified Inbox (All Inboxes)
 2. Individual account inboxes under Unified Inbox
-3. Account 1 header
-4. Account 1 folders (if expanded)
-5. Account 2 header
-6. Account 2 folders (if expanded)
-7. ... and so on
+3. Starred (starred mail of all folders and accounts)
+4. Account 1 header
+5. Account 1 folders (if expanded)
+6. Account 2 header
+7. Account 2 folders (if expanded)
+8. ... and so on
 
 Collapsed accounts show only their header (not folders) in navigation.
 

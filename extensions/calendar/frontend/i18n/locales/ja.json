@@ -249,7 +249,10 @@
       "timeFormatHelp": "すべてのカレンダー表示、イベントの編集、リマインダーでの時刻の表示と入力の形式。",
       "timeFormatAuto": "自動（言語に従う）",
       "timeFormat12h": "12 時間制（午後 1:30）",
-      "timeFormat24h": "24 時間制（13:30）"
+      "timeFormat24h": "24 時間制（13:30）",
+      "viewSection": "表示",
+      "weekStart": "週の最初の曜日",
+      "weekStartAuto": "自動（言語に従う）"
     },
     "localCalendar": {
       "title": "ローカルカレンダーを追加",

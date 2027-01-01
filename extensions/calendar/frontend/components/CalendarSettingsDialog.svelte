@@ -6,7 +6,7 @@
   //      Delete, last-sync info. Add CalDAV button at the bottom.
   //   2. Alarms — informational copy (per-source toggles deferred).
 
-  import { _ } from 'svelte-i18n'
+  import { _, locale } from 'svelte-i18n'
   import * as Dialog from '$lib/components/ui/dialog'
   import * as Select from '$lib/components/ui/select'
   import { Button } from '$lib/components/ui/button'
@@ -171,6 +171,7 @@
     defaults: false,
     timezone: false,
     timeFormat: false,
+    view: false,
     oauth: false,
   })
 
@@ -188,6 +189,15 @@
       default:
         return $_('calendar.settings.timeFormatAuto')
     }
+  }
+
+  // Weekday names come from the browser, so they need no translations.
+  // 2023-01-01 was a Sunday.
+  function weekStartLabel(pref: string): string {
+    if (pref === 'auto') return $_('calendar.settings.weekStartAuto')
+    const day = pref === 'monday' ? 2 : 1
+    return new Intl.DateTimeFormat($locale || undefined, { weekday: 'long', timeZone: 'UTC' })
+      .format(new Date(Date.UTC(2023, 0, day)))
   }
 
   function organizerDisplay(src: backend.Source): string {
@@ -828,6 +838,41 @@
               <Select.Item value="24h" label={$_('calendar.settings.timeFormat24h')} />
             </Select.Content>
           </Select.Root>
+        </div>
+        {/if}
+      </section>
+
+      <!-- View — how the calendar views lay out their days (#444). -->
+      <section class="border border-border rounded-md">
+        <button
+          type="button"
+          class="w-full flex items-center justify-between p-3 text-left hover:bg-muted/30 rounded-md"
+          onclick={() => toggle('view')}
+          aria-expanded={expanded.view}
+        >
+          <h3 class="text-sm font-semibold text-foreground">
+            {$_('calendar.settings.viewSection')}
+          </h3>
+          <Icon icon={expanded.view ? 'mdi:chevron-up' : 'mdi:chevron-down'} class="w-4 h-4 text-muted-foreground" />
+        </button>
+        {#if expanded.view}
+        <div class="px-3 pb-3 pt-1 space-y-3">
+          <div class="space-y-1">
+            <p class="text-xs text-muted-foreground">{$_('calendar.settings.weekStart')}</p>
+            <Select.Root
+              value={calendarSettings.weekStart}
+              onValueChange={(v) => { if (v === 'auto' || v === 'monday' || v === 'sunday') calendarSettings.setWeekStart(v) }}
+            >
+              <Select.Trigger class="h-9 w-full text-sm">
+                {weekStartLabel(calendarSettings.weekStart)}
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Item value="auto" label={weekStartLabel('auto')} />
+                <Select.Item value="monday" label={weekStartLabel('monday')} />
+                <Select.Item value="sunday" label={weekStartLabel('sunday')} />
+              </Select.Content>
+            </Select.Root>
+          </div>
         </div>
         {/if}
       </section>

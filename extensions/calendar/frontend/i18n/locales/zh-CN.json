@@ -249,7 +249,10 @@
       "timeFormatHelp": "在所有日历视图、活动编辑器和提醒中显示和输入时间的方式。",
       "timeFormatAuto": "自动（跟随语言）",
       "timeFormat12h": "12 小时制（下午 1:30）",
-      "timeFormat24h": "24 小时制（13:30）"
+      "timeFormat24h": "24 小时制（13:30）",
+      "viewSection": "视图",
+      "weekStart": "每周第一天",
+      "weekStartAuto": "自动（跟随语言）"
     },
     "localCalendar": {
       "title": "添加本地日历",

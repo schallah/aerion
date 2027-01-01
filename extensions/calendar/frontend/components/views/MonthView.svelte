@@ -17,6 +17,8 @@
   import { calendarView } from '$extensions/calendar/frontend/stores/calendarView.svelte'
   import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
   import { events } from '$extensions/calendar/frontend/stores/events.svelte'
+  import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
+  import { orderedWeekdays } from '$extensions/calendar/frontend/lib/weekStart'
   import { toTzDate } from '$extensions/calendar/frontend/lib/tzMath'
   // @ts-ignore - wailsjs bindings
   import type { backend } from '$wailsjs/go/models'
@@ -173,15 +175,9 @@
     return out
   })
 
-  const weekdayLabels = $derived([
-    $_('calendar.month.weekdayShort.sun'),
-    $_('calendar.month.weekdayShort.mon'),
-    $_('calendar.month.weekdayShort.tue'),
-    $_('calendar.month.weekdayShort.wed'),
-    $_('calendar.month.weekdayShort.thu'),
-    $_('calendar.month.weekdayShort.fri'),
-    $_('calendar.month.weekdayShort.sat'),
-  ])
+  const weekdayLabels = $derived(
+    orderedWeekdays(calendarSettings.effectiveWeekStart).map(day => $_(`calendar.month.weekdayShort.${day}`))
+  )
 
   function onCellClick(date: Date) {
     calendarView.setViewKind('day')

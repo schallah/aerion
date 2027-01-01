@@ -9,6 +9,7 @@
 // helper reads the user's chosen display timezone from calendarSettings
 // at call time, so changes propagate to all dependent $derived values.
 
+import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
 import { toTzDate, fromTzDate } from '$extensions/calendar/frontend/lib/tzMath'
 
 export type ViewKind = 'month' | 'week' | 'day' | 'agenda'
@@ -35,9 +36,9 @@ function requestNewEvent(opts?: { defaultStart?: Date | null }) {
 // The visible UTC window for the active view + anchor. Derived so the
 // events store can re-fetch whenever the view or anchor changes.
 //
-// Month: the 6-row × 7-col grid window — from the first Sunday on/before
-// the 1st of the anchored month, to the last Saturday on/after the last
-// day of that month + spill into next month. For day/week/agenda we use
+// Month: the 6-row × 7-col grid window — from the last week start
+// on/before the 1st of the anchored month, six weeks on, so it ends with
+// spill days of the next month. For day/week/agenda we use
 // simple offsets — those aren't wired in 1D but the math is here for 1F.
 const visibleRange = $derived.by<{ fromUnix: number; toUnix: number }>(() => {
   if (viewKind === 'month') {
@@ -163,15 +164,14 @@ function addMonths(d: Date, n: number): Date {
 }
 
 function weekStart(d: Date): Date {
-  // Sunday as week start. Matches the Month view grid.
   const z = toTzDate(d)
-  z.setDate(z.getDate() - z.getDay())
+  z.setDate(z.getDate() - ((z.getDay() - calendarSettings.effectiveWeekStart + 7) % 7))
   z.setHours(0, 0, 0, 0)
   return fromTzDate(z)
 }
 
 function monthGridStart(d: Date): Date {
-  // First Sunday on/before the 1st of d's month (in tz).
+  // Last week start on/before the 1st of d's month (in tz).
   return weekStart(startOfMonth(d))
 }
 

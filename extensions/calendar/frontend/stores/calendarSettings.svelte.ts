@@ -5,6 +5,7 @@
 //
 // Holds:
 //   - displayTimezone: '' = auto-detect, '<IANA>' = override.
+//   - weekStart: first day of the week, 'auto' = follow the UI language.
 //   - globalDefaultCalendarId: the calendar pre-selected when the composer
 //     opens. '' = fall back to first writable calendar.
 //   - providerDefaults: per-source map of {sourceId → calendarId}. Edited
@@ -21,17 +22,22 @@ import { get } from 'svelte/store'
 import { locale } from 'svelte-i18n'
 import { logger } from '$extensions/calendar/frontend/lib/logger'
 import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
+import { resolveWeekStart, type WeekStartPref } from '$extensions/calendar/frontend/lib/weekStart'
 import { resolveHour12, type TimeFormatPref } from '$extensions/calendar/frontend/lib/timeFormat'
 // @ts-ignore - wailsjs bindings
 import { Calendar_SetDisplayTimezone, Calendar_SetTimeFormat } from '$wailsjs/go/app/App.js'
 
 const STORAGE_KEY_TZ        = 'aerion:calendar:displayTimezone'
 const STORAGE_KEY_TIME_FMT  = 'aerion:calendar:timeFormat'
+const STORAGE_KEY_WEEK      = 'aerion:calendar:weekStart'
 const STORAGE_KEY_GLOBAL    = 'aerion:calendar:globalDefaultCalendarId'
 const STORAGE_KEY_PROVIDER  = 'aerion:calendar:providerDefaults'
 
 let displayTimezone = $state<string>('')
 let timeFormat = $state<TimeFormatPref>('auto')
+let weekStart = $state<WeekStartPref>('auto')
+// Mirrors svelte-i18n's store so 'auto' reacts to a language change
+let uiLocale = $state<string | null | undefined>(get(locale))
 let globalDefault = $state<string>('')
 let providerDefaults = $state<Record<string, string>>({})
 
@@ -47,6 +53,13 @@ try {
 try {
   const raw = window.localStorage.getItem(STORAGE_KEY_TIME_FMT)
   if (raw === '12h' || raw === '24h') timeFormat = raw
+} catch (err) {
+  logger.warn(`calendarSettings: localStorage read failed: ${err}`)
+}
+
+try {
+  const raw = window.localStorage.getItem(STORAGE_KEY_WEEK)
+  if (raw === 'monday' || raw === 'sunday') weekStart = raw
 } catch (err) {
   logger.warn(`calendarSettings: localStorage read failed: ${err}`)
 }
@@ -106,7 +119,8 @@ function pushTimeFormatToBackend(): void {
   }
 }
 pushTimeFormatToBackend()
-locale.subscribe(() => {
+locale.subscribe((code) => {
+  uiLocale = code
   if (timeFormat === 'auto') pushTimeFormatToBackend()
 })
 
@@ -193,6 +207,26 @@ export const calendarSettings = {
       logger.warn(`calendarSettings: timeFormat write failed: ${err}`)
     }
     pushTimeFormatToBackend()
+  },
+
+  /** User's first day of the week: 'auto' follows the UI language. */
+  get weekStart() { return weekStart },
+
+  /** Resolved first weekday (0 = Sunday, 1 = Monday) every view uses. */
+  get effectiveWeekStart() { return resolveWeekStart(weekStart, uiLocale) },
+
+  setWeekStart(pref: WeekStartPref) {
+    weekStart = pref
+    try {
+      if (pref === 'auto') {
+        window.localStorage.removeItem(STORAGE_KEY_WEEK)
+      }
+      if (pref !== 'auto') {
+        window.localStorage.setItem(STORAGE_KEY_WEEK, pref)
+      }
+    } catch (err) {
+      logger.warn(`calendarSettings: weekStart write failed: ${err}`)
+    }
   },
 
   /** The calendar pre-selected when the composer opens. Returns '' if the

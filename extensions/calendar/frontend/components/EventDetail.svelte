@@ -178,8 +178,9 @@
 
   const whenLabel = $derived.by(() => {
     if (!event) return ''
-    const start = new Date(event.dtstartUnix * 1000)
-    const end = new Date(event.dtendUnix * 1000)
+    // event is the series master; show the clicked occurrence's own time.
+    const start = new Date((occurrence?.startUnix ?? event.dtstartUnix) * 1000)
+    const end = new Date((occurrence?.endUnix ?? event.dtendUnix) * 1000)
     if (event.isAllDay) {
       return `${dateFmt.format(start)} (${$_('calendar.detail.allDay')})`
     }

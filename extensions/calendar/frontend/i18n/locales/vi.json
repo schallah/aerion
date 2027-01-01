@@ -257,7 +257,12 @@
       "timeFormatHelp": "Cách hiển thị và nhập giờ trong mọi chế độ xem lịch, trình chỉnh sửa sự kiện và nhắc nhở.",
       "timeFormatAuto": "Tự động (theo ngôn ngữ)",
       "timeFormat12h": "12 giờ (1:30 CH)",
-      "timeFormat24h": "24 giờ (13:30)"
+      "timeFormat24h": "24 giờ (13:30)",
+      "viewSection": "Hiển thị",
+      "weekStart": "Ngày đầu tuần",
+      "weekStartAuto": "Tự động (theo ngôn ngữ)",
+      "showWeekNumbers": "Hiện số tuần",
+      "showSidePanel": "Bảng lịch bên cạnh thư"
     },
     "localCalendar": {
       "title": "Thêm lịch cục bộ",

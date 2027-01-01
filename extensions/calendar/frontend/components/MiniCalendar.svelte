@@ -13,6 +13,8 @@
   import { cn } from '$lib/utils'
   import { calendarView } from '$extensions/calendar/frontend/stores/calendarView.svelte'
   import { isoWeek } from '$extensions/calendar/frontend/lib/isoWeek'
+  import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
+  import { orderedWeekdays } from '$extensions/calendar/frontend/lib/weekStart'
   import { toTzDate } from '$extensions/calendar/frontend/lib/tzMath'
 
   interface Props {
@@ -38,15 +40,11 @@
   }
 
   // ── Days level ──────────────────────────────────────────────────────
-  const weekdayLabels = $derived([
-    $_('calendar.month.weekdayShort.mon'),
-    $_('calendar.month.weekdayShort.tue'),
-    $_('calendar.month.weekdayShort.wed'),
-    $_('calendar.month.weekdayShort.thu'),
-    $_('calendar.month.weekdayShort.fri'),
-    $_('calendar.month.weekdayShort.sat'),
-    $_('calendar.month.weekdayShort.sun'),
-  ])
+  const weekdayLabels = $derived(
+    orderedWeekdays(calendarSettings.effectiveWeekStart).map(day => $_(`calendar.month.weekdayShort.${day}`))
+  )
+
+  const weekColumns = $derived(calendarSettings.showWeekNumbers ? 'grid-cols-8' : 'grid-cols-7')
 
   // 6 rows × 7 cols from the grid start, same math as MonthView
   const dayRows = $derived.by(() => {
@@ -67,7 +65,7 @@
           isAnchor: date.getTime() === anchor,
         })
       }
-      rows.push({ weekNumber: isoWeek(toTzDate(cells[0].date)), cells, isAnchorWeek: calendarView.weekStart(calendarView.anchorDate).getTime() === cells[0].date.getTime() })
+      rows.push({ weekNumber: isoWeek(toTzDate(cells[3].date)), cells, isAnchorWeek: calendarView.weekStart(calendarView.anchorDate).getTime() === cells[0].date.getTime() })
     }
     return rows
   })
@@ -191,19 +189,23 @@
       </div>
 
       {#if level === 'days'}
-        <div class="grid grid-cols-8 mb-1">
-          <div class="mr-1 border-r border-border text-center text-[10px] text-muted-foreground py-0.5">{$_('calendar.sidePanel.weekShort')}</div>
+        <div class="grid {weekColumns} mb-1">
+          {#if calendarSettings.showWeekNumbers}
+            <div class="mr-1 border-r border-border text-center text-[10px] text-muted-foreground py-0.5">{$_('calendar.sidePanel.weekShort')}</div>
+          {/if}
           {#each weekdayLabels as wd (wd)}
             <div class="text-center text-[10px] font-medium text-muted-foreground py-0.5">{wd}</div>
           {/each}
         </div>
         {#each dayRows as row, r (r)}
           <div
-            class="grid grid-cols-8 rounded-md
+            class="grid {weekColumns} rounded-md
                    {weekMode ? 'hover:bg-muted transition-colors' : ''}
                    {weekMode && row.isAnchorWeek ? 'bg-primary/20' : ''}"
           >
-            <div class="mr-1 border-r border-border text-center text-[10px] leading-8 text-muted-foreground">{row.weekNumber}</div>
+            {#if calendarSettings.showWeekNumbers}
+              <div class="mr-1 border-r border-border text-center text-[10px] leading-8 text-muted-foreground">{row.weekNumber}</div>
+            {/if}
             {#each row.cells as cell (cell.date.getTime())}
               <button
                 type="button"

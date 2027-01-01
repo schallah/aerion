@@ -16,6 +16,7 @@
   import { sidePanel } from '$extensions/calendar/frontend/stores/sidePanel.svelte'
   import { clockOptions } from '$extensions/calendar/frontend/lib/timeFormat'
   import { logger } from '$extensions/calendar/frontend/lib/logger'
+  import { orderedWeekdays } from '$extensions/calendar/frontend/lib/weekStart'
   import { isoWeek } from '$extensions/calendar/frontend/lib/isoWeek'
   import { toTzDate } from '$extensions/calendar/frontend/lib/tzMath'
   import { setActiveExtension } from '$lib/stores/uiState.svelte'
@@ -60,24 +61,18 @@
   }
 
   // ── Month grid ──────────────────────────────────────────────────────
-  const weekdayLabels = $derived([
-    $_('calendar.month.weekdayShort.mon'),
-    $_('calendar.month.weekdayShort.tue'),
-    $_('calendar.month.weekdayShort.wed'),
-    $_('calendar.month.weekdayShort.thu'),
-    $_('calendar.month.weekdayShort.fri'),
-    $_('calendar.month.weekdayShort.sat'),
-    $_('calendar.month.weekdayShort.sun'),
-  ])
+  const weekdayLabels = $derived(
+    orderedWeekdays(calendarSettings.effectiveWeekStart).map(day => $_(`calendar.month.weekdayShort.${day}`))
+  )
+  const weekColumns = $derived(calendarSettings.showWeekNumbers ? 'grid-cols-8' : 'grid-cols-7')
 
   const weeks = $derived.by(() => {
     const shownMonth = toTzDate(month).getMonth()
-    const daysSinceMonday = (toTzDate(month).getDay() + 6) % 7
-    const gridStart = calendarView.addDays(month, -daysSinceMonday)
+    const gridStart = calendarView.monthGridStart(month)
     return Array.from({ length: 6 }, (_week, w) => {
-      const monday = calendarView.addDays(gridStart, w * 7)
+      const firstDay = calendarView.addDays(gridStart, w * 7)
       const days = Array.from({ length: 7 }, (_day, d) => {
-        const date = calendarView.addDays(monday, d)
+        const date = calendarView.addDays(firstDay, d)
         const wall = toTzDate(date)
         return {
           date,
@@ -87,7 +82,7 @@
           isPicked: date.getTime() === startMs,
         }
       })
-      return { number: isoWeek(toTzDate(monday)), days }
+      return { number: isoWeek(toTzDate(days[3].date)), days }
     })
   })
 
@@ -220,15 +215,19 @@
   </div>
 
   <div class="border-b border-border px-2 pb-2 pt-1">
-    <div class="grid grid-cols-8 text-center text-[10px] font-medium text-muted-foreground">
-      <div class="py-0.5">{$_('calendar.sidePanel.weekShort')}</div>
+    <div class="grid {weekColumns} text-center text-[10px] font-medium text-muted-foreground">
+      {#if calendarSettings.showWeekNumbers}
+        <div class="py-0.5">{$_('calendar.sidePanel.weekShort')}</div>
+      {/if}
       {#each weekdayLabels as label, i (i)}
         <div class="py-0.5">{label}</div>
       {/each}
     </div>
     {#each weeks as week, w (w)}
-      <div class="grid grid-cols-8 items-center">
-        <div class="mr-1 border-r border-border text-center text-[10px] leading-7 text-muted-foreground">{week.number}</div>
+      <div class="grid {weekColumns} items-center">
+        {#if calendarSettings.showWeekNumbers}
+          <div class="mr-1 border-r border-border text-center text-[10px] leading-7 text-muted-foreground">{week.number}</div>
+        {/if}
         {#each week.days as day (day.date.getTime())}
           <button
             type="button"

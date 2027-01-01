@@ -257,7 +257,12 @@
       "timeFormatHelp": "Wie Uhrzeiten in allen Kalenderansichten, im Ereignis-Editor und in Erinnerungen angezeigt und eingegeben werden.",
       "timeFormatAuto": "Automatisch (folgt der Sprache)",
       "timeFormat12h": "12 Stunden (1:30 PM)",
-      "timeFormat24h": "24 Stunden (13:30)"
+      "timeFormat24h": "24 Stunden (13:30)",
+      "viewSection": "Ansicht",
+      "weekStart": "Erster Tag der Woche",
+      "weekStartAuto": "Automatisch (folgt der Sprache)",
+      "showWeekNumbers": "Kalenderwochen anzeigen",
+      "showSidePanel": "Kalenderleiste neben den Mails"
     },
     "localCalendar": {
       "title": "Lokalen Kalender hinzufügen",

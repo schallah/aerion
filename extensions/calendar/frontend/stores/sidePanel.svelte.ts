@@ -5,6 +5,7 @@
 
 import { logger } from '$extensions/calendar/frontend/lib/logger'
 
+const STORAGE_KEY_ENABLED = 'aerion:calendar:sidePanelEnabled'
 const STORAGE_KEY_OPEN  = 'aerion:calendar:sidePanelOpen'
 const STORAGE_KEY_WIDTH = 'aerion:calendar:sidePanelWidth'
 
@@ -33,15 +34,23 @@ function clampWidth(px: number, max: number): number {
   return Math.round(Math.max(SIDE_PANEL_MIN, Math.min(SIDE_PANEL_MAX, max, px)))
 }
 
+let enabled = $state(read(STORAGE_KEY_ENABLED) !== 'false')
 let open = $state(read(STORAGE_KEY_OPEN) !== 'false')
 let width = $state(clampWidth(Number(read(STORAGE_KEY_WIDTH)) || SIDE_PANEL_DEFAULT, SIDE_PANEL_MAX))
 // null = follow today, so an app left running overnight moves on by itself
 let pickedDay = $state<Date | null>(null)
 
 export const sidePanel = {
+  /** Switched on in the calendar settings. Off hides the narrow bar as well. */
+  get enabled() { return enabled },
   get open() { return open },
   get width() { return width },
   get pickedDay() { return pickedDay },
+
+  setEnabled(value: boolean) {
+    enabled = value
+    write(STORAGE_KEY_ENABLED, String(value))
+  },
 
   setOpen(value: boolean) {
     open = value

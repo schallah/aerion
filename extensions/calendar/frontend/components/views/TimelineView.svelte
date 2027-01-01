@@ -60,7 +60,7 @@
   })
 
   // ISO week of the shown day(s)
-  const weekNumber = $derived(isoWeek(toTzDate(dates[0])))
+  const weekNumber = $derived(isoWeek(toTzDate(dates[3] ?? dates[0])))
 
   const weekdayShort = $derived([
     $_('calendar.month.weekdayShort.sun'),
@@ -717,7 +717,7 @@
     style:grid-template-columns="60px repeat({dates.length}, 1fr)"
   >
     <div class="flex items-center justify-center text-[11px] font-medium text-muted-foreground">
-      {$_('calendar.sidePanel.weekShort')} {weekNumber}
+      {#if calendarSettings.showWeekNumbers}{$_('calendar.sidePanel.weekShort')} {weekNumber}{/if}
     </div>
     {#each dates as date, i (i)}
       {@const isToday = isSameDay(date, new Date())}

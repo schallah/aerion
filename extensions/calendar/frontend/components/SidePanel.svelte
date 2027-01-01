@@ -65,7 +65,7 @@
   }
 </script>
 
-{#if visible}
+{#if sidePanel.enabled && visible}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <aside
     class="flex border-l border-border bg-background
@@ -87,7 +87,7 @@
     ></button>
     <SidePanelContent onHide={toggle} />
   </aside>
-{:else}
+{:else if sidePanel.enabled}
   <!-- Opaque and above the viewer, whose toolbar can overflow in small windows -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <aside

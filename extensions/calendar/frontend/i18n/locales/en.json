@@ -257,7 +257,12 @@
       "timeFormatHelp": "How times are shown and typed in every calendar view, the event editor and reminders.",
       "timeFormatAuto": "Automatic (follows language)",
       "timeFormat12h": "12-hour (1:30 PM)",
-      "timeFormat24h": "24-hour (13:30)"
+      "timeFormat24h": "24-hour (13:30)",
+      "viewSection": "View",
+      "weekStart": "First day of the week",
+      "weekStartAuto": "Automatic (follows language)",
+      "showWeekNumbers": "Show week numbers",
+      "showSidePanel": "Calendar panel next to the mail"
     },
     "localCalendar": {
       "title": "Add local calendar",

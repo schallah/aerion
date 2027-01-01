@@ -257,7 +257,12 @@
       "timeFormatHelp": "Hvordan klokkeslett vises og skrives inn i alle kalendervisninger, hendelsesredigeringen og påminnelser.",
       "timeFormatAuto": "Automatisk (følger språket)",
       "timeFormat12h": "12-timers (1:30 PM)",
-      "timeFormat24h": "24-timers (13:30)"
+      "timeFormat24h": "24-timers (13:30)",
+      "viewSection": "Visning",
+      "weekStart": "Første dag i uken",
+      "weekStartAuto": "Automatisk (følger språket)",
+      "showWeekNumbers": "Vis ukenumre",
+      "showSidePanel": "Kalenderpanel ved siden av e-posten"
     },
     "localCalendar": {
       "title": "Legg til lokal kalender",

@@ -31,6 +31,18 @@ func (a *App) SearchUnifiedInbox(query string, offset, limit int, filter string)
 	return results, err
 }
 
+// SearchStarred searches the starred messages of all folders and accounts
+func (a *App) SearchStarred(query string, offset, limit int, filter string) ([]*message.ConversationSearchResult, error) {
+	results, _, err := a.messageStore.SearchConversationsStarred(query, offset, limit, filter)
+	return results, err
+}
+
+// GetSearchCountStarred returns the total count of starred search results
+func (a *App) GetSearchCountStarred(query, filter string) (int, error) {
+	_, count, err := a.messageStore.SearchConversationsStarred(query, 0, 0, filter)
+	return count, err
+}
+
 // GetSearchCountUnifiedInbox returns the total count of search results across all inboxes
 func (a *App) GetSearchCountUnifiedInbox(query, filter string) (int, error) {
 	_, count, err := a.messageStore.SearchConversationsUnifiedInbox(query, 0, 0, filter)

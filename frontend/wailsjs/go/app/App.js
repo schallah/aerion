@@ -686,6 +686,10 @@ export function GetSearchCount(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['GetSearchCount'](arg1, arg2, arg3, arg4);
 }
 
+export function GetSearchCountStarred(arg1, arg2) {
+  return window['go']['app']['App']['GetSearchCountStarred'](arg1, arg2);
+}
+
 export function GetSearchCountUnifiedInbox(arg1, arg2) {
   return window['go']['app']['App']['GetSearchCountUnifiedInbox'](arg1, arg2);
 }
@@ -724,6 +728,14 @@ export function GetSpellcheckEnabled() {
 
 export function GetSpellcheckLanguages() {
   return window['go']['app']['App']['GetSpellcheckLanguages']();
+}
+
+export function GetStarredConversations(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['GetStarredConversations'](arg1, arg2, arg3, arg4);
+}
+
+export function GetStarredCount(arg1) {
+  return window['go']['app']['App']['GetStarredCount'](arg1);
 }
 
 export function GetStartHidden() {
@@ -1104,6 +1116,10 @@ export function SearchContacts(arg1, arg2) {
 
 export function SearchConversations(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['app']['App']['SearchConversations'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
+export function SearchStarred(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['SearchStarred'](arg1, arg2, arg3, arg4);
 }
 
 export function SearchUnifiedInbox(arg1, arg2, arg3, arg4) {

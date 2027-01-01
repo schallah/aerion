@@ -689,6 +689,39 @@
     })
   }
 
+  // Handle selection of the starred view (starred mail of all folders and accounts)
+  function handleStarredSelect() {
+    const name = $_('messageList.filterStarred')
+    selectedAccountId = 'unified'
+    selectedFolderId = 'starred'
+    selectedFolderName = name
+    selectedFolderType = 'starred'
+    selectionSource = 'unified'
+    selectedThreadId = null
+    selectedConversationFolderId = null
+    selectedConversationAccountId = null
+    hideSidebar()
+
+    // Persist state
+    saveUIState({
+      selectedAccountId: 'unified',
+      selectedFolderId: 'starred',
+      selectedFolderName: name,
+      selectedFolderType: 'starred',
+      selectedThreadId: null,
+      selectedConversationAccountId: null,
+      selectedConversationFolderId: null,
+    })
+  }
+
+  // The starred view mixes folders, so there the viewer goes by the folder of
+  // the open conversation (a starred draft can then still be edited).
+  const viewerFolderType = $derived.by(() => {
+    if (selectedFolderType !== 'starred' || selectedAccountId !== 'unified') return selectedFolderType
+    if (!selectedConversationAccountId || !selectedConversationFolderId) return selectedFolderType
+    return accountStore.getFolder(selectedConversationAccountId, selectedConversationFolderId)?.type ?? selectedFolderType
+  })
+
   // Handle conversation selection from list
   function handleConversationSelect(threadId: string, folderId: string, accountId: string) {
     selectedThreadId = threadId
@@ -1583,6 +1616,7 @@
         onUnifiedFolderSelect={handleUnifiedFolderSelect}
         onCompose={handleCompose}
         onUnifiedInboxSelect={handleUnifiedInboxSelect}
+        onStarredSelect={handleStarredSelect}
         onMessagesMoved={() => messageListRef?.handleActionComplete(false)}
         selectedAccountId={selectedAccountId}
         selectedFolderId={selectedFolderId}
@@ -1667,7 +1701,7 @@
         bind:this={viewerRef}
         threadId={selectedThreadId}
         folderId={selectedConversationFolderId}
-        folderType={selectedFolderType}
+        folderType={viewerFolderType}
         accountId={selectedConversationAccountId}
         onReply={handleReply}
         onComposeToAddress={handleComposeToAddress}

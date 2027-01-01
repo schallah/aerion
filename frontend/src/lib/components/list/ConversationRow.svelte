@@ -41,7 +41,7 @@
     highlightedSubject?: string     // Subject with <mark> tags for search highlighting
     highlightedSnippet?: string     // Snippet with <mark> tags for search highlighting
     highlightedFromName?: string    // From name with <mark> tags for search highlighting
-    searchFolderName?: string       // Folder name to display in search results
+    searchFolderName?: string       // Folder name to display in search results and the starred view
     searchFolderType?: string       // Folder type for icon in search results
     isNonLocal?: boolean            // Show cloud icon for non-local server search results
     onSelect: (e?: MouseEvent) => void
@@ -79,9 +79,6 @@
     onReply,
     onDelete,
   }: Props = $props()
-
-  // Check if we're in search mode (have highlighted content)
-  const isSearchResult = $derived(!!highlightedSubject || !!highlightedSnippet)
 
   // Forward keyboard access (Alt+M / Alt+C) to this row's context-menu folder picker
   let contextMenuRef: MessageContextMenu | null = null
@@ -585,8 +582,8 @@
           </span>
         {/if}
 
-        <!-- Folder Badge (for search results) -->
-        {#if isSearchResult && searchFolderName}
+        <!-- Folder Badge (for search results and the starred view) -->
+        {#if searchFolderName}
           <span
             class="flex-shrink-0 {densityClasses.badge[density]} rounded bg-muted/50 text-muted-foreground flex items-center gap-1"
             title={$_('messageList.foundIn', { values: { folder: searchFolderName } })}

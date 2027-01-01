@@ -362,6 +362,8 @@ export function GetSMIMESignPolicy(arg1:string):Promise<string>;
 
 export function GetSearchCount(arg1:string,arg2:string,arg3:string,arg4:string):Promise<number>;
 
+export function GetSearchCountStarred(arg1:string,arg2:string):Promise<number>;
+
 export function GetSearchCountUnifiedInbox(arg1:string,arg2:string):Promise<number>;
 
 export function GetShowMessageListCircles():Promise<boolean>;
@@ -381,6 +383,10 @@ export function GetSpellcheckCustomWords():Promise<Array<string>>;
 export function GetSpellcheckEnabled():Promise<boolean>;
 
 export function GetSpellcheckLanguages():Promise<Array<string>>;
+
+export function GetStarredConversations(arg1:number,arg2:number,arg3:string,arg4:string):Promise<Array<message.Conversation>>;
+
+export function GetStarredCount(arg1:string):Promise<number>;
 
 export function GetStartHidden():Promise<boolean>;
 
@@ -571,6 +577,8 @@ export function SearchAllMail(arg1:string,arg2:string,arg3:string,arg4:number,ar
 export function SearchContacts(arg1:string,arg2:number):Promise<Array<contact.Contact>>;
 
 export function SearchConversations(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number,arg6:string):Promise<Array<message.ConversationSearchResult>>;
+
+export function SearchStarred(arg1:string,arg2:number,arg3:number,arg4:string):Promise<Array<message.ConversationSearchResult>>;
 
 export function SearchUnifiedInbox(arg1:string,arg2:number,arg3:number,arg4:string):Promise<Array<message.ConversationSearchResult>>;
 

@@ -2166,6 +2166,8 @@ export namespace message {
 	    accountName?: string;
 	    accountColor?: string;
 	    folderId?: string;
+	    folderName?: string;
+	    folderType?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Conversation(source);
@@ -2189,6 +2191,8 @@ export namespace message {
 	        this.accountName = source["accountName"];
 	        this.accountColor = source["accountColor"];
 	        this.folderId = source["folderId"];
+	        this.folderName = source["folderName"];
+	        this.folderType = source["folderType"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte'
   import AccountSection from './AccountSection.svelte'
   import UnifiedInboxSection from './UnifiedInboxSection.svelte'
+  import StarredItem from './StarredItem.svelte'
   import AccountDialog from '$lib/components/settings/AccountDialog.svelte'
   import DeleteAccountDialog from '$lib/components/settings/DeleteAccountDialog.svelte'
   import SettingsDialog from '$lib/components/settings/SettingsDialog.svelte'
@@ -16,14 +17,14 @@
   // @ts-ignore - wailsjs path
   import { account, folder } from '../../../../wailsjs/go/models'
   // @ts-ignore - wailsjs path
-  import { GetUnifiedInboxUnreadCount } from '../../../../wailsjs/go/app/App'
+  import { GetStarredCount, GetUnifiedInboxUnreadCount } from '../../../../wailsjs/go/app/App'
   import { formatDistanceToNow } from 'date-fns'
   import { getCurrentDateFnsLocale } from '$lib/stores/settings.svelte'
   import { EventsOn } from '../../../../wailsjs/runtime/runtime'
 
   // Folder item type for flat navigation list
   interface FolderNavItem {
-    type: 'unified' | 'unified-account' | 'account-header' | 'folder'
+    type: 'unified' | 'unified-account' | 'starred' | 'account-header' | 'folder'
     accountId?: string
     folderId?: string
     folderPath?: string
@@ -114,6 +115,7 @@
     onFolderSelect?: (accountId: string, folderId: string, folderPath: string, folderName: string, folderType: string) => void
     onUnifiedFolderSelect?: (accountId: string, folderId: string, folderPath: string, folderName: string, folderType: string) => void
     onUnifiedInboxSelect?: () => void
+    onStarredSelect?: () => void
     onCompose?: () => void
     onMessagesMoved?: () => void
     selectedAccountId?: string | null
@@ -129,6 +131,7 @@
     onFolderSelect,
     onUnifiedFolderSelect,
     onUnifiedInboxSelect,
+    onStarredSelect,
     onCompose,
     onMessagesMoved,
     selectedAccountId = null,
@@ -142,6 +145,10 @@
 
   // Unified inbox state
   let unifiedUnreadCount = $state(0)
+
+  // Conversations in the starred view
+  let starredCount = $state(0)
+  let starredCountTimer: ReturnType<typeof setTimeout> | null = null
 
   // Dialog state
   let showAccountDialog = $state(false)
@@ -163,14 +170,21 @@
 
     contactSourcesStore.load()
     loadUnifiedInboxCount()
+    loadStarredCount()
 
     // Listen for folder count changes to update unified inbox count
     const unsubscribe = EventsOn('folders:countsChanged', (_data: Record<string, number>) => {
       loadUnifiedInboxCount()
     })
 
+    // Everything that can add, remove or move a starred message
+    const unsubscribeStarred = ['messages:starredChanged', 'messages:updated', 'folder:synced', 'folders:countsChanged']
+      .map((name) => EventsOn(name, scheduleStarredCount))
+
     return () => {
       unsubscribe()
+      for (const off of unsubscribeStarred) off()
+      if (starredCountTimer) clearTimeout(starredCountTimer)
     }
   })
 
@@ -182,6 +196,25 @@
     } catch (err) {
       console.error('Failed to load unified inbox count:', err)
     }
+  }
+
+  async function loadStarredCount() {
+    try {
+      starredCount = await GetStarredCount('')
+    } catch (err) {
+      console.error('Failed to load starred count:', err)
+    }
+  }
+
+  // A sync sends one event per folder; count once they settle.
+  function scheduleStarredCount() {
+    if (starredCountTimer) clearTimeout(starredCountTimer)
+    starredCountTimer = setTimeout(loadStarredCount, 300)
+  }
+
+  function handleStarredSelect() {
+    focusedAccountId = null
+    onStarredSelect?.()
   }
 
   // Get accounts with their inbox folders for unified inbox section
@@ -339,6 +372,10 @@
       }
     }
 
+    if (accountStore.accounts.length > 0) {
+      items.push({ type: 'starred', folderName: 'Starred', folderType: 'starred' })
+    }
+
     // 3. Add account headers and their folders
     for (const accWithFolders of accountStore.accounts) {
       // Skip if account is not fully loaded yet (can happen during reauth)
@@ -387,6 +424,10 @@
       return navList.findIndex(item =>
         item.type === 'account-header' && item.accountId === focusedAccountId
       )
+    }
+
+    if (selectedAccountId === 'unified' && selectedFolderId === 'starred') {
+      return navList.findIndex(item => item.type === 'starred')
     }
 
     // Check if Unified Inbox is selected (All Inboxes)
@@ -498,6 +539,8 @@
     let selector: string | null = null
     if (item.type === 'unified') {
       selector = '[data-sidebar-item="unified"]'
+    } else if (item.type === 'starred') {
+      selector = '[data-sidebar-item="starred"]'
     } else if (item.type === 'unified-account' && item.folderId) {
       selector = `[data-sidebar-item="unified-account"][data-folder-id="${item.folderId}"]`
     } else if (item.type === 'account-header' && item.accountId) {
@@ -524,6 +567,8 @@
 
     if (item.type === 'unified') {
       onUnifiedInboxSelect?.()
+    } else if (item.type === 'starred') {
+      onStarredSelect?.()
     } else if (item.type === 'unified-account' && item.accountId && item.folderId && item.folderPath) {
       // Select from unified section - uses onUnifiedFolderSelect
       onUnifiedFolderSelect?.(item.accountId, item.folderId, item.folderPath, item.folderName, item.folderType || 'inbox')
@@ -642,8 +687,13 @@
           onSelectUnified={handleUnifiedInboxSelect}
           onSelectAccountInbox={handleAccountInboxSelect}
         />
-        <div class="border-b border-border mx-3 my-1"></div>
       {/if}
+      <StarredItem
+        count={starredCount}
+        selected={selectedAccountId === 'unified' && selectedFolderId === 'starred'}
+        onSelect={handleStarredSelect}
+      />
+      <div class="border-b border-border mx-3 my-1"></div>
 
       {#each accountStore.accounts as accWithFolders (accWithFolders.account.id)}
         <AccountSection

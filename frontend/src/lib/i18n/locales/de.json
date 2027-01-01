@@ -62,6 +62,7 @@
     "noFoldersSynced": "Keine Ordner synchronisiert"
   },
   "messageList": {
+    "draft": "Entwurf",
     "searchMessages": "Nachrichten suchen...",
     "noMessages": "Keine Nachrichten in diesem Ordner",
     "olderThanSyncPeriod": "Dieser Ordner enthält {count} Nachrichten auf dem Server, die älter als Ihr Synchronisierungszeitraum sind",
@@ -114,6 +115,7 @@
     "expandAll": "Alle ausklappen",
     "collapseAll": "Alle einklappen",
     "print": "Drucken",
+    "continueDraft": "Entwurf fortsetzen",
     "editDraft": "Entwurf bearbeiten",
     "copyEmail": "Klicken zum Kopieren der E-Mail-Adresse",
     "copySource": "Quelltext kopieren",
@@ -423,8 +425,8 @@
     "showMessageListProfilePicsHelp": "Zeigt das Profilbild des Kontakts (ersatzweise einen farbigen Kreis) in der Nachrichtenliste. Erfordert \"Farbige Kreise in der Nachrichtenliste anzeigen\".",
     "showViewerCircles": "Farbige Kreise im Unterhaltungs-Viewer anzeigen",
     "showViewerCirclesHelp": "Farbige Kreise mit Absender-Initialen im Unterhaltungs-Viewer anzeigen",
-    "accentBarUnread": "Akzent für ungelesene Nachrichten",
-    "accentBarUnreadHelp": "Zeigt einen Akzent auf der linken Seite ungelesener Nachrichten zur leichteren Erkennung.",
+    "accentBarUnread": "Akzent für ungelesene Nachrichten und Entwürfe",
+    "accentBarUnreadHelp": "Zeigt einen Akzent auf der linken Seite ungelesener Nachrichten, in Gelb bei Unterhaltungen mit offenem Entwurf.",
     "unreadBadge": "Ungelesen-Hinweis am Taskleistensymbol",
     "unreadBadgeHelp": "Das Symbol kennzeichnen, solange es ungelesene E-Mails in einem Posteingang oder in einem Ordner mit Benachrichtigungen gibt. Nicht jeder Desktop unterstützt das.",
     "accentStyle": "Akzentstil",

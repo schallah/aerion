@@ -125,7 +125,11 @@ func (s *Store) ListConversationsStarred(offset, limit int, sortOrder, filter st
 
 		conversations = append(conversations, c)
 	}
-	return conversations, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read starred conversations: %w", err)
+	}
+	s.markOpenDrafts("", conversations)
+	return conversations, nil
 }
 
 // CountConversationsStarred returns how many conversations the starred view has.

@@ -257,6 +257,13 @@
 
   const hasUnread = $derived((conversation.unreadCount || 0) > 0)
 
+  // Accent at the left edge: unread mail first, otherwise an open draft
+  const accent = $derived.by((): 'unread' | 'draft' | null => {
+    if (!getAccentBarUnread()) return null
+    if (hasUnread) return 'unread'
+    return conversation.hasDraft ? 'draft' : null
+  })
+
   // Get message IDs from the conversation for context menu
   // Use messageIds field (populated by ListConversationsByFolder), fallback to messages array
   const ownMessageIds = $derived(
@@ -459,7 +466,7 @@
     draggable={getLayoutMode() !== 'narrow'}
     class="group relative w-full flex items-start touch-pan-y {densityClasses.row[density]} text-left border-b border-border transition-colors duration-300 cursor-pointer outline-none {selected
       ? 'bg-primary/20'
-      : 'hover:bg-muted/50'} {getAccentBarUnread() && hasUnread && getAccentUnreadStyle() === 'bar' ? 'border-l-2 border-l-primary' : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
+      : 'hover:bg-muted/50'} {accent && getAccentUnreadStyle() === 'bar' ? `border-l-2 ${accent === 'draft' ? 'border-l-amber-500' : 'border-l-primary'}` : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
     onclick={handleRowClick}
     onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect() }}}
     ondragstart={handleDragStart}
@@ -471,12 +478,12 @@
     role="button"
     tabindex="0"
   >
-    {#if getAccentBarUnread() && hasUnread && getAccentUnreadStyle() !== 'bar'}
-      <!-- Unread accent, dot variants: absolute so it never shifts row content
+    {#if accent && getAccentUnreadStyle() !== 'bar'}
+      <!-- Accent, dot variants: absolute so it never shifts row content
            (unlike the 2px bar border); glow via inline style — theme primary -->
       <span
-        class="pointer-events-none absolute -left-0.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-primary"
-        style={getAccentUnreadStyle() === 'glowdot' ? 'box-shadow: 0 0 6px 1px hsl(var(--primary) / 0.7)' : ''}
+        class="pointer-events-none absolute -left-0.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full {accent === 'draft' ? 'bg-amber-500' : 'bg-primary'}"
+        style={getAccentUnreadStyle() === 'glowdot' ? `box-shadow: 0 0 6px 1px ${accent === 'draft' ? 'rgb(245 158 11 / 0.7)' : 'hsl(var(--primary) / 0.7)'}` : ''}
       ></span>
     {/if}
 
@@ -571,6 +578,13 @@
           {#if senderDisplay.overflow > 0}
             <span class="{densityClasses.text[density]} text-muted-foreground flex-shrink-0">+{senderDisplay.overflow}</span>
           {/if}
+        {/if}
+
+        <!-- An unsent reply waits in this conversation -->
+        {#if conversation.hasDraft}
+          <span class="flex-shrink-0 {densityClasses.text[density]} font-medium text-amber-600 dark:text-amber-400">
+            {$_('messageList.draft')}
+          </span>
         {/if}
 
         <!-- Message Count Badge -->

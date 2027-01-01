@@ -1,6 +1,7 @@
 package undo
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -168,5 +169,61 @@ func TestSize(t *testing.T) {
 	}
 	if s.Size() != n {
 		t.Fatalf("expected size %d, got %d", n, s.Size())
+	}
+}
+
+// TestGroup: one user action that pushed several commands is one undo.
+func TestGroup(t *testing.T) {
+	s := NewStack(50, 30*time.Second)
+	s.Push(newMock("before"))
+	var undone []string
+	s.Group(func() {
+		for _, name := range []string{"a", "b"} {
+			cmd := newMock(name)
+			cmd.undoFn = func() error { undone = append(undone, name); return nil }
+			s.Push(cmd)
+		}
+	})
+	if s.Size() != 2 {
+		t.Fatalf("size = %d, want the earlier command and the group", s.Size())
+	}
+	if err := s.Pop().Undo(); err != nil {
+		t.Fatal(err)
+	}
+	if len(undone) != 2 || undone[0] != "b" || undone[1] != "a" {
+		t.Fatalf("undone = %v, want b then a", undone)
+	}
+	if got := s.Pop(); got == nil || got.Description() != "before" {
+		t.Fatalf("earlier command lost: %v", got)
+	}
+}
+
+// TestPushBackRetriesOnlyFailed: a retry must not repeat what already worked.
+func TestPushBackRetriesOnlyFailed(t *testing.T) {
+	s := NewStack(50, 30*time.Second)
+	okRuns, badRuns := 0, 0
+	s.Group(func() {
+		ok, bad := newMock("ok"), newMock("bad")
+		ok.undoFn = func() error { okRuns++; return nil }
+		bad.undoFn = func() error {
+			badRuns++
+			if badRuns == 1 {
+				return errors.New("not yet")
+			}
+			return nil
+		}
+		s.Push(ok)
+		s.Push(bad)
+	})
+	cmd := s.Pop()
+	if err := cmd.Undo(); err == nil {
+		t.Fatal("first undo should report the failure")
+	}
+	s.PushBack(cmd)
+	if err := s.Pop().Undo(); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if okRuns != 1 || badRuns != 2 {
+		t.Fatalf("ok ran %d times, bad %d times; want 1 and 2", okRuns, badRuns)
 	}
 }

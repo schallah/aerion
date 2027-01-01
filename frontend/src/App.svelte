@@ -1334,7 +1334,7 @@
           viewerRef.reply()
           return
         }
-        const msgId = getLastMessageId()
+        const msgId = viewerRef?.getReplyTargetId() ?? null
         if (!msgId) return
         handleReply(all ? 'reply-all' : 'reply', msgId, viewerRef?.isImagesLoaded(msgId) || false)
         return
@@ -1346,7 +1346,7 @@
           viewerRef.forward()
           return
         }
-        const msgId = getLastMessageId()
+        const msgId = viewerRef?.getReplyTargetId() ?? null
         if (msgId) handleReply('forward', msgId, viewerRef?.isImagesLoaded(msgId) || false)
         return
       }
@@ -1621,7 +1621,7 @@
       messageListRef?.handleActionComplete()
     } catch (err) {
       console.error('Undo failed:', err)
-      addToast({ type: 'error', message: $_('toast.undoFailed') })
+      addToast({ type: 'error', message: $_('toast.undoFailed'), actions: [{ label: $_('common.undo'), onClick: handleUndo }] })
     }
   }
 </script>

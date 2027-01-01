@@ -418,7 +418,7 @@ func (a *App) agentFindDraft(id string) (*draft.Draft, *message.Message, error) 
 	if strings.TrimSpace(msg.BodyText+msg.BodyHTML) == "" {
 		return nil, nil, errors.New("this draft has no readable text, it may be encrypted; the user has to change it in Aerion")
 	}
-	linked, err = a.draftOps.resolveDraft(msg.ID)
+	linked, err = a.draftOps.resolveDraftForEdit(msg.ID, a.loadServerDraft)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to open draft: %w", err)
 	}

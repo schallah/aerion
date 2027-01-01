@@ -2303,6 +2303,7 @@ export namespace message {
 	    participants: Address[];
 	    messageIds: string[];
 	    isEncrypted: boolean;
+	    hasDraft: boolean;
 	    messages?: Message[];
 	    accountId?: string;
 	    accountName?: string;
@@ -2328,6 +2329,7 @@ export namespace message {
 	        this.participants = this.convertValues(source["participants"], Address);
 	        this.messageIds = source["messageIds"];
 	        this.isEncrypted = source["isEncrypted"];
+	        this.hasDraft = source["hasDraft"];
 	        this.messages = this.convertValues(source["messages"], Message);
 	        this.accountId = source["accountId"];
 	        this.accountName = source["accountName"];

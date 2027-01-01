@@ -44,6 +44,7 @@ type Stack struct {
 	commands []Command
 	maxSize  int
 	timeout  time.Duration // How long commands remain undoable
+	pushed   int           // Commands pushed so far, see Group
 }
 
 // NewStack creates a new undo stack
@@ -65,11 +66,44 @@ func (s *Stack) Push(cmd Command) {
 
 	// Add new command
 	s.commands = append(s.commands, cmd)
+	s.pushed++
 
 	// Trim if over max size
 	if len(s.commands) > s.maxSize {
 		s.commands = s.commands[len(s.commands)-s.maxSize:]
 	}
+}
+
+// PushBack returns a command whose undo failed, so the user can try again. The
+// time it stays undoable starts anew.
+func (s *Stack) PushBack(cmd Command) {
+	s.Push(&GroupCommand{
+		BaseCommand: NewBaseCommand(cmd.Description()),
+		commands:    []Command{cmd},
+	})
+}
+
+// Group runs action and merges the commands it pushes into one, so a single
+// undo reverses all of them.
+func (s *Stack) Group(action func()) {
+	s.mu.Lock()
+	before := s.pushed
+	s.mu.Unlock()
+
+	action()
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	count := min(s.pushed-before, len(s.commands))
+	if count < 2 {
+		return
+	}
+	first := len(s.commands) - count
+	group := &GroupCommand{
+		BaseCommand: NewBaseCommand(s.commands[len(s.commands)-1].Description()),
+		commands:    append([]Command(nil), s.commands[first:]...),
+	}
+	s.commands = append(s.commands[:first], group)
 }
 
 // Pop removes and returns the most recent undoable command

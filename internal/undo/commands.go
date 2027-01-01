@@ -18,10 +18,6 @@ type UndoContext interface {
 	MoveLocalMessages(messageIDs []string, folderID string) error
 	// DeleteLocalMessages deletes messages from local database
 	DeleteLocalMessages(messageIDs []string) error
-	// FindLocalMessageIDs finds current local DB message IDs by RFC822 Message-ID and folder
-	FindLocalMessageIDs(accountID, folderID string, rfc822MessageIDs []string) ([]string, error)
-	// MoveMessagesToFolder moves messages using the full move pipeline (IMAP + local DB)
-	MoveMessagesToFolder(messageIDs []string, destFolderID string) error
 }
 
 // FlagChangeCommand handles read/star flag changes
@@ -124,47 +120,43 @@ func (c *FlagChangeCommand) Undo() error {
 // MoveCommand handles moving messages between folders
 type MoveCommand struct {
 	BaseCommand
-	undoCtx          UndoContext
-	accountID        string
-	rfc822MessageIDs []string // RFC822 Message-ID headers for reliable lookup
-	sourceFolderID   string
-	destFolderID     string
+	undo func() error
 }
 
-// NewMoveCommand creates a new MoveCommand
-func NewMoveCommand(
-	undoCtx UndoContext,
-	accountID string,
-	rfc822MessageIDs []string,
-	sourceFolderID string,
-	destFolderID string,
-	description string,
-) *MoveCommand {
-	return &MoveCommand{
-		BaseCommand:      NewBaseCommand(description),
-		undoCtx:          undoCtx,
-		accountID:        accountID,
-		rfc822MessageIDs: rfc822MessageIDs,
-		sourceFolderID:   sourceFolderID,
-		destFolderID:     destFolderID,
-	}
+// NewMoveCommand creates a new MoveCommand. moveBack reverses the move; it is
+// called again when an attempt failed and the user retries.
+func NewMoveCommand(description string, moveBack func() error) *MoveCommand {
+	return &MoveCommand{BaseCommand: NewBaseCommand(description), undo: moveBack}
 }
 
 // Execute performs the action (already done at creation time)
 func (c *MoveCommand) Execute() error { return nil }
 
-// Undo reverses the move by finding current messages in the destination folder
-// and moving them back using the standard move pipeline.
-func (c *MoveCommand) Undo() error {
-	// Find current local message IDs by RFC822 Message-ID in the destination folder
-	localMsgIDs, err := c.undoCtx.FindLocalMessageIDs(c.accountID, c.destFolderID, c.rfc822MessageIDs)
-	if err != nil {
-		return fmt.Errorf("failed to find messages: %w", err)
-	}
-	if len(localMsgIDs) == 0 {
-		return fmt.Errorf("messages not found in destination folder")
-	}
+// Undo reverses the move
+func (c *MoveCommand) Undo() error { return c.undo() }
 
-	// Reuse the full move pipeline (IMAP + local DB + events)
-	return c.undoCtx.MoveMessagesToFolder(localMsgIDs, c.sourceFolderID)
+// GroupCommand undoes several commands that came from one user action.
+type GroupCommand struct {
+	BaseCommand
+	commands []Command
+}
+
+// Execute performs the action (already done at creation time)
+func (c *GroupCommand) Execute() error { return nil }
+
+// Undo reverses every command, newest first. Commands that failed stay in the
+// group, so a retry doesn't repeat the ones that worked.
+func (c *GroupCommand) Undo() error {
+	var failed []Command
+	var firstErr error
+	for i := len(c.commands) - 1; i >= 0; i-- {
+		if err := c.commands[i].Undo(); err != nil {
+			failed = append([]Command{c.commands[i]}, failed...)
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+	}
+	c.commands = failed
+	return firstErr
 }

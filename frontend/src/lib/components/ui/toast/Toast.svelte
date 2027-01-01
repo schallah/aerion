@@ -46,7 +46,7 @@
         {#each toast.actions as action (action.label)}
           <button
             class="text-xs font-medium px-2 py-1 rounded hover:bg-white/10 transition-colors"
-            onclick={action.onClick}
+            onclick={() => { onClose(); action.onClick() }}
           >
             {action.label}
           </button>

@@ -120,7 +120,7 @@
       toasts.success($_('toast.undone', { values: { description } }))
     } catch (err) {
       console.error('Undo failed:', err)
-      toasts.error($_('toast.undoFailed'))
+      toasts.error($_('toast.undoFailed'), [{ label: $_('common.undo'), onClick: handleUndo }])
     }
   }
 

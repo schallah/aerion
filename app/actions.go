@@ -473,10 +473,14 @@ func (a *App) MoveToFolder(messageIDs []string, destFolderID string) error {
 	// so that back-to-back moves to the same folder are serialized — the second call
 	// cancels the first and starts fresh, preventing the first sync from deleting
 	// locally-moved messages whose IMAP COPY hasn't completed yet.
+	move := newServerMove()
 	go func() {
 		defer recoverPanic("app.actions", "move messages on IMAP")
+		defer move.finish()
 		for sourceFolderID, msgs := range byFolder {
-			if err := a.moveMessagesToIMAP(msgs, sourceFolderID, destFolder); err != nil {
+			uids, err := a.moveMessagesToIMAP(msgs, sourceFolderID, destFolder)
+			move.record(sourceFolderID, uids, err)
+			if err != nil {
 				log.Error().Err(err).
 					Str("sourceFolderID", sourceFolderID).
 					Str("destFolderID", destFolderID).
@@ -484,6 +488,8 @@ func (a *App) MoveToFolder(messageIDs []string, destFolderID string) error {
 				return
 			}
 		}
+
+		move.markCopied()
 
 		// Sync destination folder so moved messages get correct UIDs (headers + bodies).
 		// Clear the debounce timestamp so this request isn't silently dropped.
@@ -506,28 +512,11 @@ func (a *App) MoveToFolder(messageIDs []string, destFolderID string) error {
 		}
 	}()
 
-	// Create undo command for each source folder
-	for sourceFolderID, msgs := range byFolder {
-		rfc822IDs := make([]string, 0, len(msgs))
-		for _, m := range msgs {
-			if m.MessageID != "" {
-				rfc822IDs = append(rfc822IDs, m.MessageID)
-			}
-		}
-		if len(rfc822IDs) == 0 {
-			continue
-		}
-
-		cmd := undo.NewMoveCommand(
-			a,
-			msgs[0].AccountID,
-			rfc822IDs,
-			sourceFolderID,
-			destFolderID,
-			fmt.Sprintf("Move to %s", destFolder.Name),
-		)
-		a.undoStack.Push(cmd)
-	}
+	// One undo for the whole action, whatever folders the messages came from
+	a.undoStack.Push(undo.NewMoveCommand(
+		fmt.Sprintf("Move to %s", destFolder.Name),
+		a.moveBack(destFolder, byFolder, move),
+	))
 
 	return nil
 }
@@ -544,16 +533,18 @@ func (a *App) isGmailAccount(accountID string) bool {
 	return acc.IMAPHost == "imap.gmail.com"
 }
 
-func (a *App) moveMessagesToIMAP(messages []*message.Message, sourceFolderID string, destFolder *folder.Folder) error {
+// moveMessagesToIMAP moves messages on the server. It returns their UIDs in the
+// destination folder if the server reports them (UIDPLUS).
+func (a *App) moveMessagesToIMAP(messages []*message.Message, sourceFolderID string, destFolder *folder.Folder) ([]goImap.UID, error) {
 	log := logging.WithComponent("app.moveMessagesToIMAP")
 
 	if len(messages) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	sourceFolder, err := a.folderStore.Get(sourceFolderID)
 	if err != nil || sourceFolder == nil {
-		return fmt.Errorf("source folder not found")
+		return nil, fmt.Errorf("source folder not found")
 	}
 
 	// Collect UIDs for logging
@@ -607,7 +598,7 @@ func (a *App) moveMessagesToIMAP(messages []*message.Message, sourceFolderID str
 	// Combine all UIDs that need DELETE from source
 	allUIDs := append(moveUIDs, labelRemovalUIDs...)
 	if len(allUIDs) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	// Mark the IDLE echo-suppression window at start AND completion so the
@@ -620,6 +611,7 @@ func (a *App) moveMessagesToIMAP(messages []*message.Message, sourceFolderID str
 	// has succeeded, a drop during STORE/EXPUNGE must not COPY again on the
 	// retry, or the destination gets duplicates.
 	copied := false
+	var destUIDs []goImap.UID
 	err = a.withIMAPRetry(accountID, func(conn *imap.Client) error {
 		// Select source mailbox
 		log.Debug().Str("mailbox", sourceFolder.Path).Msg("Selecting source mailbox")
@@ -630,9 +622,11 @@ func (a *App) moveMessagesToIMAP(messages []*message.Message, sourceFolderID str
 		// COPY only the messages that need a real move (not label-removal-only)
 		if len(moveUIDs) > 0 && !copied {
 			log.Debug().Str("destMailbox", destFolder.Path).Int("count", len(moveUIDs)).Msg("Copying messages to destination")
-			if _, err := conn.CopyMessages(moveUIDs, destFolder.Path); err != nil {
+			uids, err := conn.CopyMessages(moveUIDs, destFolder.Path)
+			if err != nil {
 				return fmt.Errorf("failed to copy messages: %w", err)
 			}
+			destUIDs = uids
 			copied = true
 			log.Debug().Msg("Messages copied successfully")
 		}
@@ -648,7 +642,7 @@ func (a *App) moveMessagesToIMAP(messages []*message.Message, sourceFolderID str
 
 	if err != nil {
 		log.Error().Err(err).Msg("IMAP move operation failed")
-		return err
+		return destUIDs, err
 	}
 
 	log.Info().
@@ -657,7 +651,7 @@ func (a *App) moveMessagesToIMAP(messages []*message.Message, sourceFolderID str
 		Int("count", len(messages)).
 		Msg("IMAP move operation completed successfully")
 
-	return nil
+	return destUIDs, nil
 }
 
 // CopyToFolder copies messages to a specified folder (keeps original)
@@ -1306,15 +1300,17 @@ func (a *App) trashCrossAccount(messageIDs []string) (bool, error) {
 	}
 	var anyMoved bool
 	var firstErr error
-	for _, ids := range byAccount {
-		moved, err := a.Trash(ids)
-		if moved {
-			anyMoved = true
+	a.undoStack.Group(func() {
+		for _, ids := range byAccount {
+			moved, err := a.Trash(ids)
+			if moved {
+				anyMoved = true
+			}
+			if err != nil && firstErr == nil {
+				firstErr = err
+			}
 		}
-		if err != nil && firstErr == nil {
-			firstErr = err
-		}
-	}
+	})
 	return anyMoved, firstErr
 }
 
@@ -1326,11 +1322,13 @@ func (a *App) archiveCrossAccount(messageIDs []string) error {
 		return err
 	}
 	var firstErr error
-	for _, ids := range byAccount {
-		if err := a.Archive(ids); err != nil && firstErr == nil {
-			firstErr = err
+	a.undoStack.Group(func() {
+		for _, ids := range byAccount {
+			if err := a.Archive(ids); err != nil && firstErr == nil {
+				firstErr = err
+			}
 		}
-	}
+	})
 	return firstErr
 }
 
@@ -1342,15 +1340,17 @@ func (a *App) markAsSpamCrossAccount(messageIDs []string) (bool, error) {
 	}
 	var anyMoved bool
 	var firstErr error
-	for _, ids := range byAccount {
-		moved, err := a.MarkAsSpam(ids)
-		if moved {
-			anyMoved = true
+	a.undoStack.Group(func() {
+		for _, ids := range byAccount {
+			moved, err := a.MarkAsSpam(ids)
+			if moved {
+				anyMoved = true
+			}
+			if err != nil && firstErr == nil {
+				firstErr = err
+			}
 		}
-		if err != nil && firstErr == nil {
-			firstErr = err
-		}
-	}
+	})
 	return anyMoved, firstErr
 }
 
@@ -1361,11 +1361,13 @@ func (a *App) markAsNotSpamCrossAccount(messageIDs []string) error {
 		return err
 	}
 	var firstErr error
-	for _, ids := range byAccount {
-		if err := a.MarkAsNotSpam(ids); err != nil && firstErr == nil {
-			firstErr = err
+	a.undoStack.Group(func() {
+		for _, ids := range byAccount {
+			if err := a.MarkAsNotSpam(ids); err != nil && firstErr == nil {
+				firstErr = err
+			}
 		}
-	}
+	})
 	return firstErr
 }
 
@@ -1387,11 +1389,13 @@ func (a *App) moveToFolderCrossAccount(messageIDs []string, destFolderID string)
 		return err
 	}
 	var firstErr error
-	for _, ids := range byAccount {
-		if err := a.MoveToFolder(ids, destFolderID); err != nil && firstErr == nil {
-			firstErr = err
+	a.undoStack.Group(func() {
+		for _, ids := range byAccount {
+			if err := a.MoveToFolder(ids, destFolderID); err != nil && firstErr == nil {
+				firstErr = err
+			}
 		}
-	}
+	})
 	return firstErr
 }
 

@@ -1120,9 +1120,11 @@ func (c *Client) CopyMessages(uids []imap.UID, destMailbox string) ([]imap.UID, 
 	// Extract destination UIDs if available (UIDPLUS extension)
 	var destUIDs []imap.UID
 	if copyData != nil && copyData.DestUIDs != nil {
-		// The DestUIDs is a UIDSet - for now we just log that it's available
-		// Full extraction would require iterating the UIDSet ranges
-		c.log.Debug().Msg("Messages copied with UIDPLUS, destination UIDs available")
+		// The set says which messages arrived, not which source UID became
+		// which destination UID.
+		if nums, ok := copyData.DestUIDs.Nums(); ok {
+			destUIDs = nums
+		}
 	}
 
 	c.log.Debug().

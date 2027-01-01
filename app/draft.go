@@ -1,9 +1,12 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/mail"
 	"strings"
 	"sync"
 	"time"
@@ -992,23 +995,33 @@ func (a *App) loadServerDraft(msg *message.Message) (*message.Message, []smtp.At
 		msg = fetched
 	}
 
-	if msg.SMIMEEncrypted || msg.PGPEncrypted {
-		return nil, nil, fmt.Errorf("encrypted draft has no local copy")
-	}
-
 	stored, err := a.attachmentStore.GetByMessage(msg.ID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get attachments: %w", err)
 	}
-	if len(stored) == 0 {
+	noText := strings.TrimSpace(msg.BodyText+msg.BodyHTML) == ""
+	if len(stored) == 0 && !noText && !msg.SMIMEEncrypted && !msg.PGPEncrypted {
 		return msg, nil, nil
 	}
 	raw, err := a.syncEngine.FetchRawMessage(a.ctx, msg.AccountID, msg.FolderID, msg.UID)
 	if err != nil {
 		return nil, nil, err
 	}
+	// A body fetched on demand doesn't record that it is encrypted
+	if msg.SMIMEEncrypted || msg.PGPEncrypted || isEncryptedMessage(raw) {
+		return nil, nil, errors.New("the draft is encrypted and was not written on this device")
+	}
 	attachments, err := extractDraftAttachments(raw, stored, msg.BodyHTML)
 	return msg, attachments, err
+}
+
+func isEncryptedMessage(raw []byte) bool {
+	parsed, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		return false
+	}
+	contentType := parsed.Header.Get("Content-Type")
+	return smime.IsSMIMEEncrypted(contentType) || pgp.IsPGPEncrypted(contentType)
 }
 
 // extractDraftAttachments reads the stored attachments of a draft out of its

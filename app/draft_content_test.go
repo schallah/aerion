@@ -109,3 +109,16 @@ TE9P
 		t.Fatal("a missing attachment must be an error")
 	}
 }
+
+func TestIsEncryptedMessage(t *testing.T) {
+	for header, want := range map[string]bool{
+		`multipart/encrypted; protocol="application/pgp-encrypted"; boundary=B`: true,
+		`application/pkcs7-mime; smime-type=enveloped-data; name=smime.p7m`:     true,
+		`text/plain; charset=utf-8`:   false,
+		`multipart/mixed; boundary=B`: false,
+	} {
+		if got := isEncryptedMessage([]byte("Content-Type: " + header + "\r\n\r\nx")); got != want {
+			t.Errorf("%s: %v, want %v", header, got, want)
+		}
+	}
+}

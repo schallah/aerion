@@ -21,6 +21,20 @@ It is **off by default**. While it is off, Aerion does not listen for agents at 
 
 Aerion has to be running. "Run in background" is enough, the window can be closed.
 
+### "cannot reach Aerion" although it is running
+
+On Linux, the agent has to pass the environment variable `XDG_RUNTIME_DIR` on to `aerion --mcp`. Without it,
+the command looks for the running app in a different directory. The Claude desktop app does not seem to pass
+it on. Set it in the agent's MCP configuration, where `1000` is your user ID (`id -u`):
+
+```json
+"aerion": {
+  "command": "flatpak",
+  "args": ["run", "io.github.hkdb.Aerion", "--mcp"],
+  "env": { "XDG_RUNTIME_DIR": "/run/user/1000" }
+}
+```
+
 ## Access levels
 
 | Tool | Read mail and write drafts | Also mark, move, archive and trash |

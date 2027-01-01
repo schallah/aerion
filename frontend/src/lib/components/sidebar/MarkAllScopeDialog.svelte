@@ -7,8 +7,10 @@
     open?: boolean
     /** true = mark as read, false = mark as unread */
     seen: boolean
-    /** Messages beyond the sync period the server-wide action would reach */
+    /** Messages missing locally that the server-wide action would reach */
     count: number
+    /** true = they are older than the sync period, false = not synced yet */
+    beyondPeriod: boolean
     /** Yes: mark the whole folder on the server */
     onAll: () => void
     /** No: mark only the messages within the sync period */
@@ -19,6 +21,7 @@
     open = $bindable(false),
     seen,
     count,
+    beyondPeriod,
     onAll,
     onSynced,
   }: Props = $props()
@@ -38,7 +41,7 @@
         {seen ? $_('contextMenu.markAllScopeTitleRead') : $_('contextMenu.markAllScopeTitleUnread')}
       </AlertDialog.Title>
       <AlertDialog.Description>
-        {$_('contextMenu.markAllScopeBody', { values: { count } })}
+        {$_(beyondPeriod ? 'contextMenu.markAllScopeBody' : 'contextMenu.markAllScopeBodyNotSynced', { values: { count } })}
       </AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>

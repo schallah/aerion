@@ -11,6 +11,7 @@
     MarkWholeFolder,
     GetMarkAllCoverage,
   } from '../../../../wailsjs/go/app/App'
+  import { accountStore } from '$lib/stores/accounts.svelte'
   import { toasts } from '$lib/stores/toast'
   import type { Snippet } from 'svelte'
   import { _ } from '$lib/i18n'
@@ -27,7 +28,7 @@
   }: Props = $props()
 
   // Whole-folder scope prompt (#458): shown only when the server holds mail
-  // beyond the sync period that the local-only action would not reach.
+  // that is not synced and that the local-only action would not reach.
   let scopeOpen = $state(false)
   let scopeSeen = $state(true)
   let scopeCount = $state(0)
@@ -88,6 +89,7 @@
   bind:open={scopeOpen}
   seen={scopeSeen}
   count={scopeCount}
+  beyondPeriod={accountStore.isLimitedBySyncPeriod(folderId)}
   onAll={() => runWhole(scopeSeen)}
   onSynced={() => runLocal(scopeSeen)}
 />

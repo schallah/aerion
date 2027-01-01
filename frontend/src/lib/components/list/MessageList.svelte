@@ -1883,8 +1883,10 @@
       <div class="flex flex-col items-center justify-center h-full text-center px-6 text-muted-foreground">
         <Icon icon={isStarredView ? 'mdi:star-outline' : 'mdi:inbox-outline'} class="w-12 h-12 mb-2" />
         {#if serverFolder && serverFolder.totalCount > 0}
-          <!-- The server holds mail older than the sync period: say so instead of "no messages" (#458) -->
-          <p class="max-w-xs">{$_('messageList.olderThanSyncPeriod', { values: { count: serverFolder.totalCount } })}</p>
+          <!-- The server holds mail that is not here: say so instead of "no messages" (#458), and why (#570) -->
+          <p class="max-w-xs">
+            {$_(accountStore.isLimitedBySyncPeriod(serverFolder.id) ? 'messageList.olderThanSyncPeriod' : 'messageList.notSyncedYet', { values: { count: serverFolder.totalCount } })}
+          </p>
         {:else}
           <p>{$_('messageList.noMessages')}</p>
         {/if}

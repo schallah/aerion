@@ -160,6 +160,12 @@ class AccountStore {
 
       this.syncProgress = { ...this.syncProgress }
 
+      // The folder tree is not reloaded after a sync, so note it there too
+      const synced = this.getFolder(data.accountId, data.folderId)
+      if (synced) {
+        synced.lastSync = new Date()
+      }
+
       // Clear sync error if the failed folder just synced successfully
       if (this.syncErrors[data.accountId]?.folderId === data.folderId) {
         delete this.syncErrors[data.accountId]
@@ -243,6 +249,18 @@ class AccountStore {
     const acc = this.accounts.find((a) => a.account.id === accountId)
     if (!acc) return null
     return this.findFolderNode(acc.folders, folderId)
+  }
+
+  /**
+   * Whether the sync period can be why mail of this folder is missing locally.
+   * It is not if the folder was never synced, or if the account syncs all mail.
+   */
+  isLimitedBySyncPeriod(folderId: string): boolean {
+    for (const acc of this.accounts) {
+      const node = this.findFolderNode(acc.folders, folderId)
+      if (node) return !!node.lastSync && acc.account.syncPeriodDays > 0
+    }
+    return false
   }
 
   private findFolderNode(trees: folder.FolderTree[], folderId: string): folder.Folder | null {

@@ -24,6 +24,7 @@
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
   import { calendarView } from '$extensions/calendar/frontend/stores/calendarView.svelte'
   import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
+  import { isoWeek } from '$extensions/calendar/frontend/lib/isoWeek'
   import { toTzDate, fromTzDate } from '$extensions/calendar/frontend/lib/tzMath'
   import { toasts } from '$lib/stores/toast'
   // @ts-ignore - wailsjs bindings
@@ -57,6 +58,10 @@
     }
     return out
   })
+
+  // ISO week of the shown day(s). WeekView starts on Sunday but ISO weeks on
+  // Monday, so the second column decides there.
+  const weekNumber = $derived(isoWeek(toTzDate(dates[1] ?? dates[0])))
 
   const weekdayShort = $derived([
     $_('calendar.month.weekdayShort.sun'),
@@ -757,7 +762,9 @@
     class="grid border-b border-border bg-muted/20 shrink-0"
     style:grid-template-columns="60px repeat({dates.length}, 1fr)"
   >
-    <div></div>
+    <div class="flex items-center justify-center text-[11px] font-medium text-muted-foreground">
+      {$_('calendar.sidePanel.weekShort')} {weekNumber}
+    </div>
     {#each dates as date, i (i)}
       {@const isToday = isSameDay(date, new Date())}
       {@const zd = toTzDate(date)}

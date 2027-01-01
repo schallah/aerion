@@ -1690,19 +1690,6 @@
                       <span class="text-sm text-muted-foreground">
                         {formatDate(msg.date)}
                       </span>
-                      {#if msg.isDraft && !isTrashFolder}
-                        <!-- Per-message gate (#392): only drafts get the edit
-                             button, in whatever folder the thread is open. The
-                             composer it opens also sends. -->
-                        <button
-                          class="flex items-center gap-1 px-2 py-0.5 rounded border border-amber-500 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors"
-                          title={$_('viewer.editDraft')}
-                          onclick={(e) => { e.stopPropagation(); onEditDraft?.(msg.id) }}
-                        >
-                          <Icon icon="mdi:pencil" class="w-4 h-4" />
-                          {$_('viewer.continueDraft')}
-                        </button>
-                      {/if}
                       <button
                         class="p-1 rounded hover:bg-muted transition-colors"
                         title={isFocusedMsg ? $_('viewer.exitFocus') : $_('viewer.focusMessage')}
@@ -1715,6 +1702,19 @@
                         class="w-5 h-5 text-muted-foreground"
                       />
                     </div>
+                    {#if msg.isDraft && !isTrashFolder}
+                      <!-- Per-message gate (#392): only drafts get the edit
+                           button, in whatever folder the thread is open. The
+                           composer it opens also sends. -->
+                      <button
+                        class="flex items-center gap-1 px-2 py-0.5 rounded border border-amber-500 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors"
+                        title={$_('viewer.editDraft')}
+                        onclick={(e) => { e.stopPropagation(); onEditDraft?.(msg.id) }}
+                      >
+                        <Icon icon="mdi:pencil" class="w-4 h-4" />
+                        {$_('viewer.continueDraft')}
+                      </button>
+                    {/if}
                     {#if getDarkMailContent() && getIsDarkActive()}
                       <button
                         class="text-xs leading-none px-1.5 py-0.5 rounded hover:bg-muted transition-colors"

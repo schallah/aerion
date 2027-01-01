@@ -39,13 +39,13 @@
 
   // ── Days level ──────────────────────────────────────────────────────
   const weekdayLabels = $derived([
-    $_('calendar.month.weekdayShort.sun'),
     $_('calendar.month.weekdayShort.mon'),
     $_('calendar.month.weekdayShort.tue'),
     $_('calendar.month.weekdayShort.wed'),
     $_('calendar.month.weekdayShort.thu'),
     $_('calendar.month.weekdayShort.fri'),
     $_('calendar.month.weekdayShort.sat'),
+    $_('calendar.month.weekdayShort.sun'),
   ])
 
   // 6 rows × 7 cols from the grid start, same math as MonthView
@@ -67,8 +67,7 @@
           isAnchor: date.getTime() === anchor,
         })
       }
-      // Rows start on Sunday, ISO weeks on Monday
-      rows.push({ weekNumber: isoWeek(toTzDate(cells[1].date)), cells, isAnchorWeek: calendarView.weekStart(calendarView.anchorDate).getTime() === cells[0].date.getTime() })
+      rows.push({ weekNumber: isoWeek(toTzDate(cells[0].date)), cells, isAnchorWeek: calendarView.weekStart(calendarView.anchorDate).getTime() === cells[0].date.getTime() })
     }
     return rows
   })

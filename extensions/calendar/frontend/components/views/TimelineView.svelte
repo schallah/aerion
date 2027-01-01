@@ -59,9 +59,8 @@
     return out
   })
 
-  // ISO week of the shown day(s). WeekView starts on Sunday but ISO weeks on
-  // Monday, so the second column decides there.
-  const weekNumber = $derived(isoWeek(toTzDate(dates[1] ?? dates[0])))
+  // ISO week of the shown day(s)
+  const weekNumber = $derived(isoWeek(toTzDate(dates[0])))
 
   const weekdayShort = $derived([
     $_('calendar.month.weekdayShort.sun'),

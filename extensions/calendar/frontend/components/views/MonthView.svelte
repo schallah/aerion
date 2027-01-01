@@ -77,14 +77,13 @@
   }
 
   // Slice the 42 cells into 6 week-rows, each with precomputed day-start unix
-  // timestamps + the row's end (exclusive). Rows start on Sunday but ISO weeks
-  // on Monday, so the week number is the one of Monday to Saturday.
+  // timestamps + the row's end (exclusive).
   const weekRows = $derived.by(() => {
     const rows: { weekNumber: number; cells: Cell[]; dayStartsUnix: number[]; rowEndUnix: number }[] = []
     for (let w = 0; w < 6; w++) {
       const rowCells = cells.slice(w * 7, w * 7 + 7)
       const dayStartsUnix = rowCells.map(c => Math.floor(c.date.getTime() / 1000))
-      rows.push({ weekNumber: isoWeek(toTzDate(rowCells[1].date)), cells: rowCells, dayStartsUnix, rowEndUnix: dayStartsUnix[6] + 86400 })
+      rows.push({ weekNumber: isoWeek(toTzDate(rowCells[0].date)), cells: rowCells, dayStartsUnix, rowEndUnix: dayStartsUnix[6] + 86400 })
     }
     return rows
   })
@@ -176,13 +175,13 @@
   })
 
   const weekdayLabels = $derived([
-    $_('calendar.month.weekdayShort.sun'),
     $_('calendar.month.weekdayShort.mon'),
     $_('calendar.month.weekdayShort.tue'),
     $_('calendar.month.weekdayShort.wed'),
     $_('calendar.month.weekdayShort.thu'),
     $_('calendar.month.weekdayShort.fri'),
     $_('calendar.month.weekdayShort.sat'),
+    $_('calendar.month.weekdayShort.sun'),
   ])
 
   function onCellClick(date: Date) {

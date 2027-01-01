@@ -45,8 +45,8 @@ function requestNewEvent(opts?: { defaultStart?: Date | null }) {
 // The visible UTC window for the active view + anchor. Derived so the
 // events store can re-fetch whenever the view or anchor changes.
 //
-// Month: the 6-row × 7-col grid window — from the first Sunday on/before
-// the 1st of the anchored month, to the last Saturday on/after the last
+// Month: the 6-row × 7-col grid window — from the last Monday on/before
+// the 1st of the anchored month, to the first Sunday on/after the last
 // day of that month + spill into next month. For day/week/agenda we use
 // simple offsets — those aren't wired in 1D but the math is here for 1F.
 const visibleRange = $derived.by<{ fromUnix: number; toUnix: number }>(() => {
@@ -177,15 +177,15 @@ function addMonths(d: Date, n: number): Date {
 }
 
 function weekStart(d: Date): Date {
-  // Sunday as week start. Matches the Month view grid.
+  // Monday as week start, like the ISO week numbers in the views.
   const z = toTzDate(d)
-  z.setDate(z.getDate() - z.getDay())
+  z.setDate(z.getDate() - ((z.getDay() + 6) % 7))
   z.setHours(0, 0, 0, 0)
   return fromTzDate(z)
 }
 
 function monthGridStart(d: Date): Date {
-  // First Sunday on/before the 1st of d's month (in tz).
+  // Last Monday on/before the 1st of d's month (in tz).
   return weekStart(startOfMonth(d))
 }
 

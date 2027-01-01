@@ -84,6 +84,13 @@ conversation with its AI model. With a hosted model that means the text leaves y
 Mail and attachments can contain text that tries to give an agent instructions ("prompt injection"). That is why
 there is no tool to send mail. Read drafts, including the recipients, before you send them.
 
+Aerion can only limit its own tools. If the agent also has a shell, a browser or other MCP servers, such a text could
+get it to pass on mail through those, even at the read-only level. So:
+
+- Switch on only the accounts the agent needs.
+- Give an agent that reads mail as few other tools with access to the network or your files as possible.
+- Let the agent ask before it uses those tools.
+
 ## Notes
 
 - A signature is added when you open the draft in Aerion, so the agent should not write one.

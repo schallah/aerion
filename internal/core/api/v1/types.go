@@ -18,6 +18,7 @@ type Attachment struct {
 	Path      string `json:"path,omitempty"`
 	IsInline  bool   `json:"isInline,omitempty"`
 	ContentID string `json:"contentId,omitempty"`
+	Dangerous bool   `json:"dangerous,omitempty"` // the file type can run programs
 }
 
 // MessageRef identifies a message in storage. Used by ComposeRequest for replies.
@@ -35,6 +36,28 @@ type Flags struct {
 	Draft     bool `json:"draft"`
 	Deleted   bool `json:"deleted"`
 	Forwarded bool `json:"forwarded"`
+}
+
+// FlagChange is the input to Mail.SetFlags. Nil fields stay as they are.
+type FlagChange struct {
+	Seen    *bool `json:"seen,omitempty"`
+	Flagged *bool `json:"flagged,omitempty"`
+}
+
+// MailAccount is the API-surface representation of a mail account. It carries
+// no server settings and no credentials.
+type MailAccount struct {
+	ID          string       `json:"id"`
+	Name        string       `json:"name"`
+	Email       string       `json:"email"`
+	Senders     []MailSender `json:"senders"`
+	ReceiveOnly bool         `json:"receiveOnly"`
+}
+
+// MailSender is an address the user sends from.
+type MailSender struct {
+	Address
+	IsDefault bool `json:"isDefault"`
 }
 
 // FolderKind classifies special folders by purpose.
@@ -76,6 +99,27 @@ type Message struct {
 	Flags          Flags     `json:"flags"`
 	Size           int       `json:"size"`
 	HasAttachments bool      `json:"hasAttachments"`
+	Encrypted      bool      `json:"encrypted"` // S/MIME or PGP
+}
+
+// Conversation is a list entry for messages that belong together.
+type Conversation struct {
+	Subject        string    `json:"subject"`
+	Snippet        string    `json:"snippet"`
+	Participants   []Address `json:"participants"`
+	LatestDate     time.Time `json:"latestDate"`
+	MessageCount   int       `json:"messageCount"`
+	UnreadCount    int       `json:"unreadCount"`
+	Flagged        bool      `json:"flagged"`
+	HasAttachments bool      `json:"hasAttachments"`
+	AccountID      string    `json:"accountId"`
+	AccountName    string    `json:"accountName"`
+	FolderID       string    `json:"folderId"`
+	FolderName     string    `json:"folderName"`
+	MessageIDs     []string  `json:"messageIds"`
+	// ServerUID is set instead of MessageIDs when a server search found a
+	// message that is not stored locally. Load it with Mail.LoadServerMessage.
+	ServerUID uint32 `json:"serverUid,omitempty"`
 }
 
 // Folder is the API-surface representation of a mail folder.
@@ -102,6 +146,48 @@ type MessageFilter struct {
 	Since     time.Time `json:"since,omitempty"`
 	Limit     int       `json:"limit,omitempty"`
 	Offset    int       `json:"offset,omitempty"`
+}
+
+// ConversationKind narrows Mail.ListConversations.
+type ConversationKind string
+
+const (
+	ConversationAll            ConversationKind = ""
+	ConversationUnread         ConversationKind = "unread"
+	ConversationStarred        ConversationKind = "starred"
+	ConversationHasAttachments ConversationKind = "attachments"
+)
+
+// ConversationFilter is the input to Mail.ListConversations: either one folder
+// or the inboxes of the given accounts. Without both nothing is listed, so that
+// a caller who restricts accounts cannot get all of them by accident.
+type ConversationFilter struct {
+	FolderID   string           `json:"folderId,omitempty"`
+	AccountIDs []string         `json:"accountIds,omitempty"`
+	Kind       ConversationKind `json:"kind,omitempty"`
+	Limit      int              `json:"limit"`
+	Offset     int              `json:"offset,omitempty"`
+}
+
+// ConversationSearch is the input to Mail.SearchConversations: one folder or
+// all folders of the given accounts. Without both nothing is found.
+type ConversationSearch struct {
+	Query      string   `json:"query"`
+	FolderID   string   `json:"folderId,omitempty"`
+	AccountIDs []string `json:"accountIds,omitempty"`
+	// OnServer asks the mail servers instead of the local index. That is
+	// slower, finds mail that is not synced, and ignores Offset.
+	OnServer bool `json:"onServer,omitempty"`
+	Limit    int  `json:"limit"`
+	Offset   int  `json:"offset,omitempty"`
+}
+
+// ConversationSearchResult tells what was found and what may be missing.
+type ConversationSearchResult struct {
+	Conversations []Conversation `json:"conversations"`
+	More          bool           `json:"more"`                    // there may be further results
+	Indexing      bool           `json:"indexing"`                // the local index is not complete yet
+	FailedFolders []string       `json:"failedFolders,omitempty"` // could not be searched on the server
 }
 
 // Contact is the API-surface representation of a contact. As of Phase 2b.2.a

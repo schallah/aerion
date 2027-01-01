@@ -222,10 +222,6 @@ export function GetAccounts():Promise<Array<account.Account>>;
 
 export function GetAllAccountIdentities():Promise<Array<app.AccountIdentityGroup>>;
 
-export function GetAgentAccess():Promise<string>;
-
-export function GetAgentCommand():Promise<string>;
-
 export function GetAlwaysLoadImages():Promise<boolean>;
 
 export function GetAlwaysShowMessageCheckbox():Promise<boolean>;
@@ -494,6 +490,12 @@ export function MarkAsUnread(arg1:Array<string>):Promise<void>;
 
 export function MarkWholeFolder(arg1:string,arg2:boolean):Promise<void>;
 
+export function Mcp_GetSettings():Promise<backend.McpSettings>;
+
+export function Mcp_SetAccounts(arg1:Array<string>):Promise<void>;
+
+export function Mcp_SetLevel(arg1:string):Promise<void>;
+
 export function MoveLocalMessages(arg1:Array<string>,arg2:string):Promise<void>;
 
 export function MoveMessagesToFolder(arg1:Array<string>,arg2:string):Promise<void>;
@@ -589,8 +591,6 @@ export function SetAccentUnreadStyle(arg1:string):Promise<void>;
 export function SetAccountEnabled(arg1:string,arg2:boolean):Promise<void>;
 
 export function SetAddressbookEnabled(arg1:string,arg2:boolean):Promise<void>;
-
-export function SetAgentAccess(arg1:string):Promise<void>;
 
 export function SetAlwaysLoadImages(arg1:boolean):Promise<void>;
 

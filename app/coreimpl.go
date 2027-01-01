@@ -44,7 +44,8 @@ func newCoreForExtension(a *App, ext coreapi.Extension) *coreImpl {
 	}
 }
 
-func (c *coreImpl) Mail() coreapi.Mail         { return c.app.mailAPI }
+func (c *coreImpl) Mail() coreapi.Mail         { return mailCoreImpl{API: c.app.mailAPI, app: c.app} }
+func (c *coreImpl) Drafts() coreapi.Drafts     { return draftsCoreImpl{app: c.app} }
 func (c *coreImpl) Composer() coreapi.Composer { return c.app.composerAPI }
 
 // Contacts returns a coreapi.Contacts surface that exposes source management

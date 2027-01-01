@@ -199,6 +199,17 @@ type Extension interface {
 
 The returned `Unregister` removes everything Register wired. Called by the host on process shutdown.
 
+An extension that does something on its own instead of only answering the frontend also implements the optional `Runner`:
+
+```go
+type Runner interface {
+    Start() error
+    Stop()
+}
+```
+
+The host calls `Start` at startup if the extension is enabled and whenever the user enables it, and `Stop` when the user disables it and when the app quits ([`app/extension_runner.go`](../app/extension_runner.go)). If `Start` fails while the user is enabling the extension, it stays disabled and the user sees the error. The MCP extension uses this for the socket agents connect to.
+
 ### Example: Contacts extension
 
 The Contacts extension splits into TWO Go types in `extensions/contacts/backend/`:
@@ -449,7 +460,8 @@ This is the complete list of APIs your extension is allowed to consume. Anything
 
 | Surface | Status | What works today | Notes |
 |---|---|---|---|
-| `core.Mail()` | ⚠️ | `ListMessages`, `GetMessage`, `ListFolders`, `GetSpecialFolder` | Mutators (`MoveMessage`, `Archive`, `Trash`, `SetFlags`, `AppendMessage`) and `SubscribeToMailEvents` return `ErrUnimplemented`. |
+| `core.Mail()` | ⚠️ | `ListAccounts`, `ListMessages`, `GetMessage`, `ListFolders`, `GetFolder`, `GetSpecialFolder`, `ListConversations`, `SearchConversations`, `ListThread`, `LoadMessage`, `LoadServerMessage`, `ListAttachments`, `ReadAttachment`, `MoveMessages`, `ArchiveMessages`, `TrashMessages`, `SetFlags` | `AppendMessage` and `SubscribeToMailEvents` return `ErrUnimplemented`. Consumer: the MCP extension. |
+| `core.Drafts()` | ✅ | `GetDraft`, `CreateDraft`, `CreateReply`, `UpdateDraft` | Saves drafts as the composer does, without opening it. Cannot send. Consumer: the MCP extension. |
 | `core.Composer()` | ⚠️ | `OpenComposer` (mailto URL form) | `Attachments` and `ReplyTo` in `ComposeRequest` return `ErrUnimplemented`. |
 | `core.Contacts()` | ✅ | `ListSources`, `LinkAccountSource`, `ListAddressbooks`, `SetSourceWritable`, `SearchContacts`; `ContactSource.AccountID` field surfaced | Source-management surface used by the Contacts extension itself + the first read-side cross-extension method (`SearchContacts`). `SearchContacts` was wired in v0.3.0 to back the Calendar extension's attendee-picker autocomplete — see [§ Cross-extension consumption (Search example)](#cross-extension-consumption-search-example) below. Remaining contact CRUD methods (`GetContact`/`ListContacts`/`Create`/`Update`/`Delete`/`ListAddressbooks`) still return `ErrUnimplemented` — no cross-extension consumer queries those yet, and routing them through coreImpl would force the Contacts extension to initialize even when disabled. They get wired in when a real consumer arrives. |
 | `core.Auth()` | ✅ | `HTTPClient(accountID, scopes)` — bearer + transparent refresh; `StartIncrementalConsent(req StartIncrementalConsentRequest)` — synchronous OAuth consent flow that persists tokens against either an account or a standalone contacts source (see [§ Write-access grant flow](#write-access-grant-flow-account-picker-model)) | `IMAPClient` and `SMTPClient` return `ErrUnimplemented`. |
@@ -539,6 +551,7 @@ Aerion is still pre-1.0 — the surface may continue to evolve as more first-par
 ```go
 type Core interface {
     Mail() Mail
+    Drafts() Drafts
     Composer() Composer
     Contacts() Contacts
     Auth() Auth
@@ -563,17 +576,29 @@ Extensions call `core.Mail().ListMessages(...)`, `core.Auth().HTTPClient(...)`, 
 ```go
 type Mail interface {
     // Read
+    ListAccounts() ([]MailAccount, error)
     ListMessages(filter MessageFilter) ([]Message, error)
     GetMessage(id string, includeBody bool) (*Message, error)
     ListFolders(accountID string) ([]Folder, error)
+    GetFolder(id string) (*Folder, error)
     GetSpecialFolder(accountID string, kind FolderKind) (*Folder, error)
 
-    // Mutate — Phase 1 returns ErrUnimplemented; Phase 2+ wires through
-    // app/actions.go so undo/sync/events fire identically to user actions.
-    MoveMessage(id, destFolderID string) error
-    Archive(id string) error
-    Trash(id string) error
-    SetFlags(id string, flags Flags) error
+    // Conversations
+    ListConversations(filter ConversationFilter) ([]Conversation, error)
+    SearchConversations(ctx context.Context, search ConversationSearch) (*ConversationSearchResult, error)
+    ListThread(messageID string) ([]Message, error)
+
+    // Download what is not stored locally
+    LoadMessage(id string) (*Message, error)
+    LoadServerMessage(folderID string, uid uint32) (*Message, error)
+    ListAttachments(messageID string) ([]Attachment, error)
+    ReadAttachment(ctx context.Context, messageID, filename string) ([]byte, error)
+
+    // Mutate — same pipeline as user actions, so undo/sync/events fire identically
+    MoveMessages(ids []string, destFolderID string) error
+    ArchiveMessages(ids []string) error
+    TrashMessages(ids []string) error
+    SetFlags(ids []string, change FlagChange) error
     AppendMessage(accountID, folderID string, raw []byte, flags Flags) error
 
     // Events
@@ -581,7 +606,28 @@ type Mail interface {
 }
 ```
 
-Concrete impl: [`internal/extensions/mail/api.go`](../internal/extensions/mail/api.go). Read methods are wired. Mutators + `SubscribeToMailEvents` return `coreapi.ErrUnimplemented` in v0.3.0.
+Plain store reads live in [`internal/extensions/mail/api.go`](../internal/extensions/mail/api.go). Everything that needs the mail server or the undo history is in [`app/coreimpl_mail.go`](../app/coreimpl_mail.go).
+
+- Reading never marks a message as read.
+- Encrypted messages come without text, and their attachments are refused.
+- `ListConversations` and `SearchConversations` only look at the accounts named in the request. No account means no result, not all accounts.
+- The mutators check all messages first and change nothing if one of them is unknown.
+- There is no method that sends mail or deletes it permanently.
+
+### `Drafts`
+
+[`internal/core/api/v1/drafts.go`](../internal/core/api/v1/drafts.go)
+
+```go
+type Drafts interface {
+    GetDraft(id string) (*Draft, error)
+    CreateDraft(ctx context.Context, req DraftRequest) (*Draft, error)
+    CreateReply(ctx context.Context, req ReplyRequest) (*Draft, error)
+    UpdateDraft(ctx context.Context, id string, change DraftChange) (*Draft, error)
+}
+```
+
+Concrete impl: [`app/coreimpl_drafts.go`](../app/coreimpl_drafts.go). Bodies are plain text. `CreateReply` fills in sender, recipients, subject and quote like the composer. `UpdateDraft` refuses drafts it could not save again without losing something.
 
 ### `Composer`
 
@@ -1186,13 +1232,13 @@ Two things gate on the enabled flag:
 1. **`Bridge.gateEnabled()` short-circuits Wails-bound methods.** Disabled = the method returns `nil`/empty (no error) before `ensureInit()` is ever called. Frontend code never needs to check enabled state.
 2. **Lazy init fires once.** The first enabled call invokes `ensureInit()`, which opens SQLite, applies migrations, and constructs `Store + API`. Subsequent calls reuse the live API.
 
-Background services (sync schedulers, IDLE managers, event publishers) follow the same lazy pattern — start them inside `ensureInit()` rather than at `Startup`, so a disabled extension contributes no goroutines, no timers, and no file handles. The Bridge struct itself is the only thing in memory.
+Extensions that need to run without a frontend call implement [`Runner`](#extension-lifecycle). Other background services (sync schedulers, IDLE managers, event publishers) follow the same lazy pattern — start them inside `ensureInit()` rather than at `Startup`, so a disabled extension contributes no goroutines, no timers, and no file handles. The Bridge struct itself is the only thing in memory.
 
 **Implication for the user:** enabling an extension after Aerion is launched works — the first method call performs the migrations + initialization transparently. Disabling an extension stops new Wails calls from reaching its API; the already-allocated Store + API stay in memory until the next app restart. Users who want to **fully reclaim memory** after disabling must restart — the project deliberately accepts this trade-off because (a) disable→memory-free without restart would require a coordinated shutdown of the extension's goroutines that isn't worth designing yet, and (b) Aerion is a long-running desktop app where restart is cheap.
 
 ### Enable / disable
 
-User-facing enable/disable goes through `App.SetExtensionEnabled(name, enabled)` ([§ Wails-bound surface](#wails-bound-surface)). The host is responsible for starting/stopping the extension's background services in response to the flag changing. Phase 1 ships the flag; full lifecycle wiring lands when each extension ships its own background services.
+User-facing enable/disable goes through `App.SetExtensionEnabled(name, enabled)` ([§ Wails-bound surface](#wails-bound-surface)). For extensions that implement [`Runner`](#extension-lifecycle), the host calls `Start` or `Stop` right away.
 
 ---
 
@@ -1231,7 +1277,7 @@ Extension-relevant subset. Many other `App.*` methods exist for mail-side concer
 | `App.IsExtensionEnabled(name string) (bool, error)` | Read the extension's enabled flag |
 | `App.SetExtensionEnabled(name string, enabled bool) error` | Write the enabled flag (frontend triggers from Settings UI) |
 | `App.LogFrontend(level, message string)` | Bridge for frontend logging — appears in the same zerolog stream as backend logs with `component=frontend`. Levels: `debug|info|warn|error`. Unknown levels fall through to info. |
-| `App.ListEnabledExtensions() ([]string, error)` | All currently-enabled extension names (iterates `settings.AllExtensionKeys`). The frontend rail renders when `len() >= 1` (one enabled extension + always-on Mail = two rail items to switch between). |
+| `App.ListEnabledExtensions() ([]string, error)` | All currently-enabled extension names (iterates `settings.AllExtensionKeys`). The frontend rail renders when at least one enabled extension has a rail tab (that tab + always-on Mail = two rail items to switch between). |
 | `App.ListExtensionRailTabs() ([]v1.RailTabRequest, error)` | Rail tabs for currently-enabled extensions only. Source: [`app/extension_ui.go`](../app/extension_ui.go). |
 | `App.ListAccountSetupHooksForProvider(provider string) ([]v1.AccountSetupHookRequest, error)` | Hooks matching a provider, returned regardless of enable state (hooks are the discovery surface that enables an extension). Called by `AccountDialog.svelte` after a new account is created. |
 | `App.ListExtensions() ([]app.ExtensionInfo, error)` | Full extension listing for Settings → Extensions tab. Returns manifest fields + current `enabled` state per extension. Iterates `a.knownExtensions`. Source: [`app/extension_ui.go`](../app/extension_ui.go). |
@@ -2194,7 +2240,7 @@ If the extension wants to read or write data Aerion itself owns (e.g., list mess
 
 **Extension contributions do NOT add new methods to `internal/core/api/v1/`.** API surface evolution is a separate, deliberate process owned by the project maintainer:
 
-- If your extension needs a `coreapi` surface that doesn't exist today (e.g., `Mail.AppendMessage` is wired but returns `ErrUnimplemented`, or there's no `Calendar` interface at all), **open a Feature Request issue describing the use case** before writing extension code that depends on it.
+- If your extension needs a `coreapi` surface that doesn't exist today (e.g., `Mail.AppendMessage` exists but returns `ErrUnimplemented`, or there's no `Calendar` interface at all), **open a Feature Request issue describing the use case** before writing extension code that depends on it.
 - The maintainer evaluates whether the requested surface fits the API's stability promise (see [§ Stability promise](#stability-promise)), what shape it should take, and which release it would land in.
 - Only after the API ships does the extension PR depending on it become reviewable.
 
@@ -2333,7 +2379,7 @@ Things extensions CANNOT do in v0.3.0. Items marked with a phase have a planned 
 
 ### Backend
 
-- `Mail` mutate methods (`MoveMessage`, `Archive`, `Trash`, `SetFlags`, `AppendMessage`) — return `ErrUnimplemented`. Phase 3+ when a real consumer (filter extension) needs them.
+- `Mail.AppendMessage` — `ErrUnimplemented`. Phase 3+ when a real consumer (filter extension) needs it.
 - `SubscribeToMailEvents` — `ErrUnimplemented`. Needs a core event-bus wiring first.
 - `Contacts.SubscribeToContactEvents` — `ErrUnimplemented`. Same as above.
 - `Composer.OpenComposer` with `Attachments` or `ReplyTo` — `ErrUnimplemented`. Mailto-URL-only path. Phase 2+ when a consumer needs richer compose semantics.

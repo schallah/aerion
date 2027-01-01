@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/hkdb/aerion/internal/logging"
@@ -20,11 +21,24 @@ func (a *App) IsExtensionEnabled(name string) (bool, error) {
 	return a.settingsStore.IsExtensionEnabled(name)
 }
 
-// SetExtensionEnabled toggles a first-party extension on or off. Phase 1
-// only writes the setting flag; Phase 2 hooks this to start/stop the
-// extension's background services and emit a UI refresh event.
+// SetExtensionEnabled toggles a first-party extension on or off and starts or
+// stops it if it runs on its own. An extension that cannot start stays off.
 func (a *App) SetExtensionEnabled(name string, enabled bool) error {
-	return a.settingsStore.SetExtensionEnabled(name, enabled)
+	if err := a.settingsStore.SetExtensionEnabled(name, enabled); err != nil {
+		return err
+	}
+	runner := a.extensionRunner(name)
+	if runner == nil {
+		return nil
+	}
+	if !enabled {
+		runner.Stop()
+		return nil
+	}
+	if err := runner.Start(); err != nil {
+		return errors.Join(err, a.settingsStore.SetExtensionEnabled(name, false))
+	}
+	return nil
 }
 
 // GetReadReceiptResponsePolicy returns the current read receipt response policy

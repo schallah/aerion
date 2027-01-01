@@ -1,4 +1,4 @@
-package mcp
+package protocol
 
 import (
 	"context"
@@ -8,11 +8,17 @@ import (
 	"testing"
 )
 
+var testTools = []Tool{{Name: "list_folders"}, {Name: "get_message"}, {Name: "trash_messages"}}
+
+// testList offers only the first tool, as if the user allowed no more.
+func testList(context.Context) ([]Tool, error) { return testTools[:1], nil }
+
 // talk sends the lines to a server and returns its answers keyed by raw ID.
 func talk(t *testing.T, call Caller, lines ...string) map[string]map[string]any {
 	t.Helper()
 	var out strings.Builder
-	if err := Serve(context.Background(), strings.NewReader(strings.Join(lines, "\n")), &out, "1.2.3", call); err != nil {
+	options := Options{Name: "test", Version: "1.2.3", Instructions: "help", Tools: testTools, List: testList, Call: call}
+	if err := Serve(context.Background(), strings.NewReader(strings.Join(lines, "\n")), &out, options); err != nil {
 		t.Fatalf("Serve: %v", err)
 	}
 	answers := map[string]map[string]any{}
@@ -78,7 +84,7 @@ func TestProtocolErrors(t *testing.T) {
 
 func TestToolCall(t *testing.T) {
 	call := func(_ context.Context, tool string, arguments json.RawMessage) ([]Content, error) {
-		if tool == ToolGetMessage {
+		if tool == "get_message" {
 			return nil, errors.New("unknown message ID")
 		}
 		return []Content{TextContent(`{"got":` + string(arguments) + `}`)}, nil
@@ -113,25 +119,26 @@ func TestContentJSON(t *testing.T) {
 	}
 }
 
-func TestToolDefinitions(t *testing.T) {
-	seen := map[string]bool{}
-	for _, tool := range Tools() {
-		if seen[tool.Name] {
-			t.Errorf("%s is defined twice", tool.Name)
+func TestToolsList(t *testing.T) {
+	for name, tc := range map[string]struct {
+		list Lister
+		want int
+	}{
+		"allowed tools":   {testList, 1},
+		"nothing allowed": {func(context.Context) ([]Tool, error) { return nil, nil }, 0},
+		"app not running": {func(context.Context) ([]Tool, error) { return nil, ErrUnavailable }, len(testTools)},
+	} {
+		var out strings.Builder
+		in := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+		if err := Serve(context.Background(), in, &out, Options{Tools: testTools, List: tc.list, Call: noCall}); err != nil {
+			t.Fatal(err)
 		}
-		seen[tool.Name] = true
-		if strings.Contains(tool.Name, "send") || strings.Contains(tool.Name, "delete") {
-			t.Errorf("%s: agents must not send or permanently delete mail", tool.Name)
+		var answer struct{ Result struct{ Tools []Tool } }
+		if err := json.Unmarshal([]byte(out.String()), &answer); err != nil {
+			t.Fatal(err)
 		}
-		if tool.Organize && tool.Annotations.ReadOnlyHint {
-			t.Errorf("%s changes mail but claims to be read-only", tool.Name)
-		}
-		properties := tool.InputSchema["properties"].(map[string]any)
-		required, _ := tool.InputSchema["required"].([]string)
-		for _, name := range required {
-			if _, ok := properties[name]; !ok {
-				t.Errorf("%s requires undefined parameter %s", tool.Name, name)
-			}
+		if answer.Result.Tools == nil || len(answer.Result.Tools) != tc.want {
+			t.Errorf("%s: %s", name, out.String())
 		}
 	}
 }

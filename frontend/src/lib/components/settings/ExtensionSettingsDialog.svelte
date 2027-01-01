@@ -14,6 +14,7 @@
   import { getOpenSettingsExtension, closeExtensionSettings } from '$lib/stores/extensionRegistry.svelte'
   import ContactsSettingsDialog from '$extensions/contacts/frontend/components/ContactsSettingsDialog.svelte'
   import CalendarSettingsDialog from '$extensions/calendar/frontend/components/CalendarSettingsDialog.svelte'
+  import McpSettingsDialog from '$extensions/mcp/frontend/components/McpSettingsDialog.svelte'
 
   let openExtension = $derived(getOpenSettingsExtension())
 
@@ -21,6 +22,7 @@
   // based on the open state. Closing the dialog calls closeExtensionSettings.
   let contactsOpen = $derived(openExtension === 'contacts')
   let calendarOpen = $derived(openExtension === 'calendar')
+  let mcpOpen = $derived(openExtension === 'mcp')
 </script>
 
 <ContactsSettingsDialog
@@ -30,5 +32,10 @@
 
 <CalendarSettingsDialog
   open={calendarOpen}
+  onClose={closeExtensionSettings}
+/>
+
+<McpSettingsDialog
+  open={mcpOpen}
   onClose={closeExtensionSettings}
 />

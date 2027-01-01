@@ -1,0 +1,20 @@
+{
+  "mcp": {
+    "settings": {
+      "title": "Přístup pro AI agenty",
+      "description": "Umožní AI agentovi na tomto počítači pracovat s vaší poštou přes MCP. Agenti nikdy nemohou poštu odeslat ani trvale smazat. Zprávy, které agent přečte, se předávají poskytovateli jeho AI modelu.",
+      "accounts": "Účty, se kterými mohou agenti pracovat",
+      "accountsHelp": "Agenti vidí jen poštu v účtech, které zapnete. Kontakty nepatří k žádnému účtu, agenti mohou prohledávat všechny.",
+      "noAccount": "Není zapnutý žádný účet, agenti tedy zatím nemohou nic dělat.",
+      "level": "Co agenti smějí dělat",
+      "levelRead": "Číst poštu",
+      "levelDrafts": "Číst poštu a psát koncepty",
+      "levelOrganize": "Navíc označovat, přesouvat, archivovat a vyhazovat do koše",
+      "levelHelp": "Nižší úroveň platí okamžitě. Vyšší úroveň mohou agenti zaznamenat až po novém připojení.",
+      "command": "Příkaz pro agenta",
+      "commandHelp": "Aerion musí být spuštěný. Přidejte tento příkaz do svého agenta jako MCP server.",
+      "loadFailed": "Nastavení se nepodařilo načíst",
+      "saveFailed": "Nastavení se nepodařilo uložit"
+    }
+  }
+}

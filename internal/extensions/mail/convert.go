@@ -29,10 +29,10 @@ func fromHeader(h *message.MessageHeader) coreapi.Message {
 	}
 }
 
-// fromMessage converts a fully-loaded internal Message into the API-surface
+// FromMessage converts a fully-loaded internal Message into the API-surface
 // Message. Address fields stored as JSON arrays in the internal store are
 // unmarshalled into typed Address slices for the API.
-func fromMessage(m *message.Message, includeBody bool) coreapi.Message {
+func FromMessage(m *message.Message, includeBody bool) coreapi.Message {
 	out := coreapi.Message{
 		ID:             m.ID,
 		AccountID:      m.AccountID,
@@ -48,6 +48,7 @@ func fromMessage(m *message.Message, includeBody bool) coreapi.Message {
 		Snippet:        m.Snippet,
 		Size:           m.Size,
 		HasAttachments: m.HasAttachments,
+		Encrypted:      m.SMIMEEncrypted || m.PGPEncrypted,
 		Flags: coreapi.Flags{
 			Seen:      m.IsRead,
 			Flagged:   m.IsStarred,
@@ -63,6 +64,28 @@ func fromMessage(m *message.Message, includeBody bool) coreapi.Message {
 	if includeBody {
 		out.BodyHTML = m.BodyHTML
 		out.BodyText = m.BodyText
+	}
+	return out
+}
+
+// FromConversation converts a conversation of the message list.
+func FromConversation(c *message.Conversation) coreapi.Conversation {
+	out := coreapi.Conversation{
+		Subject:        c.Subject,
+		Snippet:        c.Snippet,
+		Participants:   make([]coreapi.Address, 0, len(c.Participants)),
+		LatestDate:     c.LatestDate,
+		MessageCount:   c.MessageCount,
+		UnreadCount:    c.UnreadCount,
+		Flagged:        c.IsStarred,
+		HasAttachments: c.HasAttachments,
+		AccountID:      c.AccountID,
+		AccountName:    c.AccountName,
+		FolderID:       c.FolderID,
+		MessageIDs:     c.MessageIDs,
+	}
+	for _, p := range c.Participants {
+		out.Participants = append(out.Participants, coreapi.Address{Name: p.Name, Email: p.Email})
 	}
 	return out
 }

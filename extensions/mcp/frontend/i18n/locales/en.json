@@ -1,0 +1,20 @@
+{
+  "mcp": {
+    "settings": {
+      "title": "Access for AI agents",
+      "description": "Lets an AI agent on this computer work with your mail through MCP. Agents can never send mail or delete it permanently. Mail an agent reads goes to the provider of its AI model.",
+      "accounts": "Accounts agents may work with",
+      "accountsHelp": "Agents only see mail in the accounts you switch on. Contacts are not tied to an account; agents can search all of them.",
+      "noAccount": "No account is switched on, so agents cannot do anything yet.",
+      "level": "What agents may do",
+      "levelRead": "Read mail",
+      "levelDrafts": "Read mail and write drafts",
+      "levelOrganize": "Also mark, move, archive and trash",
+      "levelHelp": "A lower level takes effect at once. Agents may have to reconnect to notice a higher one.",
+      "command": "Command for the agent",
+      "commandHelp": "Aerion has to be running. Add this command to your agent as an MCP server.",
+      "loadFailed": "Failed to load the settings",
+      "saveFailed": "Failed to save the setting"
+    }
+  }
+}

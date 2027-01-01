@@ -4,12 +4,14 @@ Aerion can let an AI agent on your computer work with your mail, through the
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP). The agent can look things up and
 prepare drafts; you review and send them in Aerion.
 
-It is **off by default**. While it is off, Aerion does not listen for agents at all.
+It is an extension and **off by default**. While it is off, Aerion does not listen for agents at all.
 
 ## Setup
 
-1. Open **Settings > General > AI agents**, choose an access level and save.
-2. Add the command shown there to your agent as an MCP server (transport: stdio). For Claude Code:
+1. Open **Settings > Extensions** and switch on **AI Agents (MCP)**.
+2. Click its edit button, switch on the accounts agents may work with and choose an access level. Without an
+   account, agents cannot do anything. Changes are saved at once.
+3. Add the command shown there to your agent as an MCP server (transport: stdio). For Claude Code:
 
    ```bash
    # Flatpak
@@ -35,17 +37,26 @@ it on. Set it in the agent's MCP configuration, where `1000` is your user ID (`i
 }
 ```
 
+## Accounts
+
+Agents only see the accounts you switch on. Mail, folders and drafts of every other account do not exist for
+them, also if they know an ID from before. Accounts you add later stay hidden until you switch them on.
+
+Contacts are not tied to an account, so `search_contacts` searches all of them.
+
 ## Access levels
 
-| Tool | Read mail and write drafts | Also mark, move, archive and trash |
-|---|---|---|
-| `list_accounts`, `list_folders`, `list_messages` | yes | yes |
-| `search_messages` (synced mail, or on the server) | yes | yes |
-| `get_message`, `get_thread`, `get_attachment`, `search_contacts` | yes | yes |
-| `create_draft`, `create_reply_draft`, `update_draft` | yes | yes |
-| `mark_messages`, `move_messages`, `archive_messages`, `trash_messages` | no | yes |
+| Tool | Read mail (default) | ... and write drafts | ... and mark, move, archive, trash |
+|---|---|---|---|
+| `list_accounts`, `list_folders`, `list_messages` | yes | yes | yes |
+| `search_messages` (synced mail, or on the server) | yes | yes | yes |
+| `get_message`, `get_thread`, `get_attachment`, `search_contacts` | yes | yes | yes |
+| `create_draft`, `create_reply_draft`, `update_draft` | no | yes | yes |
+| `mark_messages`, `move_messages`, `archive_messages`, `trash_messages` | no | no | yes |
 
-The level is checked in Aerion on every call, so lowering it takes effect at once.
+An agent is only offered the tools its level allows. Agents usually ask for the list once, so after choosing a
+higher level the agent may have to reconnect. Accounts and level are checked in Aerion on every call, so
+taking something away takes effect at once.
 
 ## What agents cannot do
 
@@ -84,5 +95,7 @@ there is no tool to send mail. Read drafts, including the recipients, before you
 
 `aerion --mcp` opens no window. It speaks MCP on stdin/stdout and passes each tool call to the running
 app over a local socket (`mcp.sock` in the per-user runtime directory, a named pipe on Windows) that
-only your user can access. The code is in `internal/mcp` (protocol, tool definitions, socket) and
-`app/agent*.go` (access check, tools).
+only your user can access. The socket exists only while the extension is switched on.
+
+The code is in `extensions/mcp`: `protocol` (MCP over stdio, the socket) and `backend` (tools, accounts, level).
+The extension reaches mail only through `coreapi` (`Mail`, `Drafts`, `Contacts`), which has no way to send.

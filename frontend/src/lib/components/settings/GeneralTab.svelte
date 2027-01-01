@@ -9,7 +9,6 @@
   import { getIsDarkActive, SYSTEM_PAIRS, isCustomSystemMode, makeCustomSystemMode, parseCustomSystemMode } from '$lib/stores/theme.svelte'
   import type { ThemeMode } from '$lib/stores/settings.svelte'
   import { getCustomThemes } from '$lib/stores/customThemes.svelte'
-  import AgentAccessSection from './AgentAccessSection.svelte'
 
   interface Props {
     markAsReadDelaySeconds: number
@@ -20,7 +19,6 @@
     runBackground: boolean
     startHidden: boolean
     autostart: boolean
-    agentAccess: string
     language: string
     onDelayChange: (value: number) => void
     onDensityChange: (value: string) => void
@@ -49,7 +47,6 @@
     runBackground = $bindable(),
     startHidden = $bindable(),
     autostart = $bindable(),
-    agentAccess = $bindable(),
     language = $bindable(),
     onDelayChange,
     onDensityChange,
@@ -598,8 +595,5 @@
     </div>
   </div>
 
-  <!-- Divider -->
-  <div class="border-t border-border"></div>
-
-  <AgentAccessSection bind:agentAccess />
 </div>
+

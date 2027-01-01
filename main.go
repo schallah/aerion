@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"embed"
 	"flag"
 	"fmt"
@@ -14,7 +13,6 @@ import (
 	"github.com/hkdb/aerion/app"
 	"github.com/hkdb/aerion/internal/appstate"
 	"github.com/hkdb/aerion/internal/logging"
-	"github.com/hkdb/aerion/internal/mcp"
 	"github.com/hkdb/aerion/internal/platform"
 	"github.com/hkdb/aerion/internal/settings"
 	"github.com/rs/zerolog"
@@ -84,7 +82,7 @@ func main() {
 	// Before anything that touches the UI or could print: stdout belongs to
 	// the protocol, and this process never opens a window.
 	if *mcpMode {
-		if err := mcp.Serve(context.Background(), os.Stdin, os.Stdout, app.Version, mcp.Call); err != nil {
+		if err := app.ServeMCP(); err != nil {
 			fmt.Fprintf(os.Stderr, "aerion: %v\n", err)
 			os.Exit(1)
 		}

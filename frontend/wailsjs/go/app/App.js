@@ -406,14 +406,6 @@ export function GetAllAccountIdentities() {
   return window['go']['app']['App']['GetAllAccountIdentities']();
 }
 
-export function GetAgentAccess() {
-  return window['go']['app']['App']['GetAgentAccess']();
-}
-
-export function GetAgentCommand() {
-  return window['go']['app']['App']['GetAgentCommand']();
-}
-
 export function GetAlwaysLoadImages() {
   return window['go']['app']['App']['GetAlwaysLoadImages']();
 }
@@ -950,6 +942,18 @@ export function MarkWholeFolder(arg1, arg2) {
   return window['go']['app']['App']['MarkWholeFolder'](arg1, arg2);
 }
 
+export function Mcp_GetSettings() {
+  return window['go']['app']['App']['Mcp_GetSettings']();
+}
+
+export function Mcp_SetAccounts(arg1) {
+  return window['go']['app']['App']['Mcp_SetAccounts'](arg1);
+}
+
+export function Mcp_SetLevel(arg1) {
+  return window['go']['app']['App']['Mcp_SetLevel'](arg1);
+}
+
 export function MoveLocalMessages(arg1, arg2) {
   return window['go']['app']['App']['MoveLocalMessages'](arg1, arg2);
 }
@@ -1140,10 +1144,6 @@ export function SetAccountEnabled(arg1, arg2) {
 
 export function SetAddressbookEnabled(arg1, arg2) {
   return window['go']['app']['App']['SetAddressbookEnabled'](arg1, arg2);
-}
-
-export function SetAgentAccess(arg1) {
-  return window['go']['app']['App']['SetAgentAccess'](arg1);
 }
 
 export function SetAlwaysLoadImages(arg1) {

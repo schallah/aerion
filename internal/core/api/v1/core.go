@@ -12,6 +12,7 @@ package v1
 // in Phase 1, all capabilities are implicitly granted.
 type Core interface {
 	Mail() Mail
+	Drafts() Drafts
 	Composer() Composer
 	Contacts() Contacts
 	Auth() Auth

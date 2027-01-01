@@ -1,0 +1,20 @@
+{
+  "mcp": {
+    "settings": {
+      "title": "Quyền truy cập cho tác nhân AI",
+      "description": "Cho phép tác nhân AI trên máy tính này làm việc với thư của bạn qua MCP. Tác nhân không bao giờ có thể gửi thư hoặc xóa thư vĩnh viễn. Thư mà tác nhân đọc sẽ được chuyển đến nhà cung cấp mô hình AI của nó.",
+      "accounts": "Tài khoản mà tác nhân được phép dùng",
+      "accountsHelp": "Tác nhân chỉ thấy thư trong các tài khoản bạn bật. Danh bạ không thuộc về tài khoản nào; tác nhân có thể tìm trong toàn bộ danh bạ.",
+      "noAccount": "Chưa bật tài khoản nào nên tác nhân chưa thể làm gì.",
+      "level": "Tác nhân được phép làm gì",
+      "levelRead": "Đọc thư",
+      "levelDrafts": "Đọc thư và viết thư nháp",
+      "levelOrganize": "Thêm đánh dấu, di chuyển, lưu trữ và chuyển vào thùng rác",
+      "levelHelp": "Mức thấp hơn có hiệu lực ngay. Tác nhân có thể phải kết nối lại mới nhận ra mức cao hơn.",
+      "command": "Lệnh cho tác nhân",
+      "commandHelp": "Aerion phải đang chạy. Thêm lệnh này vào tác nhân của bạn dưới dạng máy chủ MCP.",
+      "loadFailed": "Không thể tải cài đặt",
+      "saveFailed": "Không thể lưu cài đặt"
+    }
+  }
+}

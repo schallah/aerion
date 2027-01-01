@@ -1,0 +1,20 @@
+{
+  "mcp": {
+    "settings": {
+      "title": "Dostęp dla agentów AI",
+      "description": "Pozwala agentowi AI na tym komputerze pracować z Twoją pocztą przez MCP. Agenci nigdy nie mogą wysyłać wiadomości ani trwale ich usuwać. Wiadomości odczytane przez agenta trafiają do dostawcy jego modelu AI.",
+      "accounts": "Konta, z którymi mogą pracować agenci",
+      "accountsHelp": "Agenci widzą tylko pocztę na kontach, które włączysz. Kontakty nie należą do żadnego konta; agenci mogą przeszukiwać wszystkie.",
+      "noAccount": "Żadne konto nie jest włączone, więc agenci nie mogą jeszcze nic zrobić.",
+      "level": "Co mogą robić agenci",
+      "levelRead": "Czytanie poczty",
+      "levelDrafts": "Czytanie poczty i pisanie szkiców",
+      "levelOrganize": "Dodatkowo oznaczanie, przenoszenie, archiwizowanie i usuwanie do kosza",
+      "levelHelp": "Niższy poziom działa od razu. Wyższy agenci mogą zauważyć dopiero po ponownym połączeniu.",
+      "command": "Polecenie dla agenta",
+      "commandHelp": "Aerion musi być uruchomiony. Dodaj to polecenie do swojego agenta jako serwer MCP.",
+      "loadFailed": "Nie udało się wczytać ustawień",
+      "saveFailed": "Nie udało się zapisać ustawienia"
+    }
+  }
+}

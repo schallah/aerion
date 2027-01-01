@@ -1,0 +1,15 @@
+{
+  "id": "mcp",
+  "name": "AI Agents (MCP)",
+  "version": "0.1.0",
+  "description": "Lets an AI agent on this computer work with your mail through the Model Context Protocol. You choose the accounts and what agents may do. They can never send mail or delete it permanently.",
+  "author": "Aerion",
+  "minAerionVersion": "0.3.8",
+  "capabilities": [
+    "mail.read",
+    "mail.write",
+    "drafts.write",
+    "contacts.read",
+    "storage"
+  ]
+}

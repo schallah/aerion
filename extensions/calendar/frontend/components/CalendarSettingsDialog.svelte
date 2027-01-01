@@ -8,6 +8,8 @@
 
   import { _, locale } from 'svelte-i18n'
   import * as Dialog from '$lib/components/ui/dialog'
+  import Switch from '$lib/components/ui/switch/Switch.svelte'
+  import { Label } from '$lib/components/ui/label'
   import * as Select from '$lib/components/ui/select'
   import { Button } from '$lib/components/ui/button'
   import ConfirmDialog from '$lib/components/kit/ConfirmDialog.svelte'
@@ -872,6 +874,14 @@
                 <Select.Item value="sunday" label={weekStartLabel('sunday')} />
               </Select.Content>
             </Select.Root>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <Label for="calendar-week-numbers">{$_('calendar.settings.showWeekNumbers')}</Label>
+            <Switch
+              id="calendar-week-numbers"
+              checked={calendarSettings.showWeekNumbers}
+              onCheckedChange={(v) => calendarSettings.setShowWeekNumbers(v)}
+            />
           </div>
         </div>
         {/if}

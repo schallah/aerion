@@ -258,7 +258,8 @@
       "timeFormat24h": "24-hour (13:30)",
       "viewSection": "View",
       "weekStart": "First day of the week",
-      "weekStartAuto": "Automatic (follows language)"
+      "weekStartAuto": "Automatic (follows language)",
+      "showWeekNumbers": "Show week numbers"
     },
     "localCalendar": {
       "title": "Add local calendar",

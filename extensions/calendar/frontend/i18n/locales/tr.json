@@ -258,7 +258,8 @@
       "timeFormat24h": "24 saat (13:30)",
       "viewSection": "Görünüm",
       "weekStart": "Haftanın ilk günü",
-      "weekStartAuto": "Otomatik (dili izler)"
+      "weekStartAuto": "Otomatik (dili izler)",
+      "showWeekNumbers": "Hafta numaralarını göster"
     },
     "localCalendar": {
       "title": "Yerel takvim ekle",

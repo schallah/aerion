@@ -6,6 +6,7 @@
 // Holds:
 //   - displayTimezone: '' = auto-detect, '<IANA>' = override.
 //   - weekStart: first day of the week, 'auto' = follow the UI language.
+//   - showWeekNumbers: ISO week numbers in the views, on by default.
 //   - globalDefaultCalendarId: the calendar pre-selected when the composer
 //     opens. '' = fall back to first writable calendar.
 //   - providerDefaults: per-source map of {sourceId → calendarId}. Edited
@@ -30,12 +31,14 @@ import { Calendar_SetDisplayTimezone, Calendar_SetTimeFormat } from '$wailsjs/go
 const STORAGE_KEY_TZ        = 'aerion:calendar:displayTimezone'
 const STORAGE_KEY_TIME_FMT  = 'aerion:calendar:timeFormat'
 const STORAGE_KEY_WEEK      = 'aerion:calendar:weekStart'
+const STORAGE_KEY_WEEK_NO   = 'aerion:calendar:showWeekNumbers'
 const STORAGE_KEY_GLOBAL    = 'aerion:calendar:globalDefaultCalendarId'
 const STORAGE_KEY_PROVIDER  = 'aerion:calendar:providerDefaults'
 
 let displayTimezone = $state<string>('')
 let timeFormat = $state<TimeFormatPref>('auto')
 let weekStart = $state<WeekStartPref>('auto')
+let showWeekNumbers = $state(true)
 // Mirrors svelte-i18n's store so 'auto' reacts to a language change
 let uiLocale = $state<string | null | undefined>(get(locale))
 let globalDefault = $state<string>('')
@@ -60,6 +63,12 @@ try {
 try {
   const raw = window.localStorage.getItem(STORAGE_KEY_WEEK)
   if (raw === 'monday' || raw === 'sunday') weekStart = raw
+} catch (err) {
+  logger.warn(`calendarSettings: localStorage read failed: ${err}`)
+}
+
+try {
+  showWeekNumbers = window.localStorage.getItem(STORAGE_KEY_WEEK_NO) !== 'false'
 } catch (err) {
   logger.warn(`calendarSettings: localStorage read failed: ${err}`)
 }
@@ -226,6 +235,17 @@ export const calendarSettings = {
       }
     } catch (err) {
       logger.warn(`calendarSettings: weekStart write failed: ${err}`)
+    }
+  },
+
+  get showWeekNumbers() { return showWeekNumbers },
+
+  setShowWeekNumbers(show: boolean) {
+    showWeekNumbers = show
+    try {
+      window.localStorage.setItem(STORAGE_KEY_WEEK_NO, String(show))
+    } catch (err) {
+      logger.warn(`calendarSettings: showWeekNumbers write failed: ${err}`)
     }
   },
 

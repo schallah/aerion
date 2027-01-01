@@ -258,7 +258,8 @@
       "timeFormat24h": "24hodinový (13:30)",
       "viewSection": "Zobrazení",
       "weekStart": "První den týdne",
-      "weekStartAuto": "Automaticky (podle jazyka)"
+      "weekStartAuto": "Automaticky (podle jazyka)",
+      "showWeekNumbers": "Zobrazit čísla týdnů"
     },
     "localCalendar": {
       "title": "Přidat místní kalendář",

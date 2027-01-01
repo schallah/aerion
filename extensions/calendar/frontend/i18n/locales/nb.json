@@ -258,7 +258,8 @@
       "timeFormat24h": "24-timers (13:30)",
       "viewSection": "Visning",
       "weekStart": "Første dag i uken",
-      "weekStartAuto": "Automatisk (følger språket)"
+      "weekStartAuto": "Automatisk (følger språket)",
+      "showWeekNumbers": "Vis ukenumre"
     },
     "localCalendar": {
       "title": "Legg til lokal kalender",

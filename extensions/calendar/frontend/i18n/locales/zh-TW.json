@@ -258,7 +258,8 @@
       "timeFormat24h": "24 小時制（13:30）",
       "viewSection": "檢視",
       "weekStart": "每週第一天",
-      "weekStartAuto": "自動（依語言）"
+      "weekStartAuto": "自動（依語言）",
+      "showWeekNumbers": "顯示週數"
     },
     "localCalendar": {
       "title": "新增本機日曆",

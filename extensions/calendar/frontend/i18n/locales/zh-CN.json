@@ -258,7 +258,8 @@
       "timeFormat24h": "24 小时制（13:30）",
       "viewSection": "视图",
       "weekStart": "每周第一天",
-      "weekStartAuto": "自动（跟随语言）"
+      "weekStartAuto": "自动（跟随语言）",
+      "showWeekNumbers": "显示周数"
     },
     "localCalendar": {
       "title": "添加本地日历",

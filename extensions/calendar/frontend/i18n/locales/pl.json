@@ -258,7 +258,8 @@
       "timeFormat24h": "24-godzinny (13:30)",
       "viewSection": "Widok",
       "weekStart": "Pierwszy dzień tygodnia",
-      "weekStartAuto": "Automatycznie (zgodnie z językiem)"
+      "weekStartAuto": "Automatycznie (zgodnie z językiem)",
+      "showWeekNumbers": "Pokaż numery tygodni"
     },
     "localCalendar": {
       "title": "Dodaj kalendarz lokalny",

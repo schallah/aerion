@@ -85,7 +85,7 @@
     for (let w = 0; w < 6; w++) {
       const rowCells = cells.slice(w * 7, w * 7 + 7)
       const dayStartsUnix = rowCells.map(c => Math.floor(c.date.getTime() / 1000))
-      rows.push({ weekNumber: isoWeek(toTzDate(rowCells[0].date)), cells: rowCells, dayStartsUnix, rowEndUnix: dayStartsUnix[6] + 86400 })
+      rows.push({ weekNumber: isoWeek(toTzDate(rowCells[3].date)), cells: rowCells, dayStartsUnix, rowEndUnix: dayStartsUnix[6] + 86400 })
     }
     return rows
   })
@@ -189,8 +189,9 @@
     calendarView.selectEvent(inst.id)
   }
 
-  // Narrow week-number column, then the 7 days
-  const gridColumns = '2rem repeat(7, minmax(0, 1fr))'
+  // Narrow week-number column if wanted, then the 7 days
+  const gridColumns = $derived(`${calendarSettings.showWeekNumbers ? '2rem ' : ''}repeat(7, minmax(0, 1fr))`)
+  const firstDayColumn = $derived(calendarSettings.showWeekNumbers ? 2 : 1)
 
   const noSources = $derived(calendarSources.sources.length === 0)
 </script>
@@ -205,9 +206,11 @@
   {#if !noSources}
     <!-- Weekday header row -->
     <div class="grid border-b border-border bg-muted/20" style:grid-template-columns={gridColumns}>
-      <div class="flex items-center justify-center text-[10px] text-muted-foreground border-r border-border">
-        {$_('calendar.sidePanel.weekShort')}
-      </div>
+      {#if calendarSettings.showWeekNumbers}
+        <div class="flex items-center justify-center text-[10px] text-muted-foreground border-r border-border">
+          {$_('calendar.sidePanel.weekShort')}
+        </div>
+      {/if}
       {#each weekdayLabels as label, i (i)}
         <div class="px-2 py-1 text-[11px] font-medium text-muted-foreground uppercase tracking-wide text-center">
           {label}
@@ -226,13 +229,15 @@
           style:grid-template-rows={`auto ${band.laneCount > 0 ? `repeat(${band.laneCount}, minmax(0, auto)) ` : ''}1fr`}
         >
           <!-- ISO week number -->
-          <div
-            class="pt-1 text-[10px] leading-5 text-muted-foreground text-center bg-muted/20 border-r border-border"
-            style:grid-column="1"
-            style:grid-row="1 / -1"
-          >
-            {row.weekNumber}
-          </div>
+          {#if calendarSettings.showWeekNumbers}
+            <div
+              class="pt-1 text-[10px] leading-5 text-muted-foreground text-center bg-muted/20 border-r border-border"
+              style:grid-column="1"
+              style:grid-row="1 / -1"
+            >
+              {row.weekNumber}
+            </div>
+          {/if}
 
           <!-- Background cell layer: borders, hover, empty-area click → DayView -->
           {#each row.cells as cell, i (i)}
@@ -241,7 +246,7 @@
               aria-label={String(toTzDate(cell.date).getDate())}
               class="border-r border-border min-h-0 hover:bg-muted/30 transition-colors
                      {cell.isOtherMonth ? 'bg-muted/10' : 'bg-background'}"
-              style:grid-column={`${i + 2}`}
+              style:grid-column={`${i + firstDayColumn}`}
               style:grid-row="1 / -1"
               onclick={() => onCellClick(cell.date)}
             ></button>
@@ -251,7 +256,7 @@
           {#each row.cells as cell, i (i)}
             <div
               class="pointer-events-none px-1 pt-1 pb-1 flex items-start justify-start"
-              style:grid-column={`${i + 2}`}
+              style:grid-column={`${i + firstDayColumn}`}
               style:grid-row="1"
             >
               <span
@@ -268,7 +273,7 @@
           {#each band.blocks as block (block.instance.id + ':' + block.instance.instanceStartUnix)}
             <div
               class="pointer-events-auto px-1 min-w-0"
-              style:grid-column={`${block.startColIdx + 2} / ${block.endColIdx + 3}`}
+              style:grid-column={`${block.startColIdx + firstDayColumn} / ${block.endColIdx + firstDayColumn + 1}`}
               style:grid-row={`${block.laneIdx + 2}`}
             >
               <EventCard
@@ -288,7 +293,7 @@
             {@const overflow = cellPills.length - visible.length}
             <div
               class="pointer-events-none flex flex-col gap-0.5 px-1 pb-1 min-h-0 overflow-hidden"
-              style:grid-column={`${i + 2}`}
+              style:grid-column={`${i + firstDayColumn}`}
               style:grid-row={`${2 + band.laneCount} / -1`}
             >
               {#each visible as inst (inst.id + ':' + inst.instanceStartUnix)}

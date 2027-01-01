@@ -6,6 +6,8 @@ import (
 	"encoding/binary"
 	"strings"
 	"testing"
+
+	"github.com/hkdb/aerion/internal/message"
 )
 
 // tnefObj encodes a single TNEF object in the layout teamwork/tnef decodes:
@@ -101,7 +103,7 @@ func TestExtractAttachmentContent_TNEF(t *testing.T) {
 	raw := winmailMessage("report.pdf", content)
 
 	d := NewAttachmentDownloader(t.TempDir())
-	got, err := d.ExtractAttachmentContent(raw, "report.pdf")
+	got, err := d.ExtractAttachmentContent(raw, &message.Attachment{Filename: "report.pdf"})
 	if err != nil {
 		t.Fatalf("ExtractAttachmentContent(report.pdf) error: %v", err)
 	}

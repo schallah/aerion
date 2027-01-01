@@ -156,6 +156,26 @@ type Attachment struct {
 	IsInline    bool   `json:"isInline"`
 	LocalPath   string `json:"localPath,omitempty"` // Path to downloaded file
 	Content     []byte `json:"-"`                   // Raw content for inline attachments (not serialized to JSON)
+
+	// Occurrence is the position among the message's attachments with the same
+	// name and size, counted from 0. See NumberOccurrences.
+	Occurrence int `json:"-"`
+}
+
+// NumberOccurrences sets Occurrence on all attachments of one message, which
+// must be in the order of the message. Name and size are all that is stored
+// to find an attachment in the message again; this tells the rest apart.
+func NumberOccurrences(attachments []*Attachment) {
+	type key struct {
+		filename string
+		size     int
+	}
+	seen := make(map[key]int)
+	for _, a := range attachments {
+		k := key{a.Filename, a.Size}
+		a.Occurrence = seen[k]
+		seen[k]++
+	}
 }
 
 // FetchOptions specifies which parts of a message to fetch

@@ -382,8 +382,8 @@ export function DownloadAttachment(arg1, arg2) {
   return window['go']['app']['App']['DownloadAttachment'](arg1, arg2);
 }
 
-export function DownloadEncryptedAttachment(arg1, arg2, arg3) {
-  return window['go']['app']['App']['DownloadEncryptedAttachment'](arg1, arg2, arg3);
+export function DownloadEncryptedAttachment(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['DownloadEncryptedAttachment'](arg1, arg2, arg3, arg4);
 }
 
 export function EmptySpam(arg1, arg2) {
@@ -1022,8 +1022,8 @@ export function OpenComposerWindow(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['app']['App']['OpenComposerWindow'](arg1, arg2, arg3, arg4, arg5);
 }
 
-export function OpenEncryptedAttachment(arg1, arg2, arg3) {
-  return window['go']['app']['App']['OpenEncryptedAttachment'](arg1, arg2, arg3);
+export function OpenEncryptedAttachment(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['OpenEncryptedAttachment'](arg1, arg2, arg3, arg4);
 }
 
 export function OpenFile(arg1, arg2) {
@@ -1138,8 +1138,8 @@ export function SaveDraft(arg1, arg2, arg3) {
   return window['go']['app']['App']['SaveDraft'](arg1, arg2, arg3);
 }
 
-export function SaveEncryptedAttachmentAs(arg1, arg2) {
-  return window['go']['app']['App']['SaveEncryptedAttachmentAs'](arg1, arg2);
+export function SaveEncryptedAttachmentAs(arg1, arg2, arg3) {
+  return window['go']['app']['App']['SaveEncryptedAttachmentAs'](arg1, arg2, arg3);
 }
 
 export function SavePendingOAuthTokens(arg1) {

@@ -52,7 +52,7 @@ func (a *App) agentGetAttachment(ctx context.Context, args agentAttachmentArgs) 
 	if err != nil {
 		return nil, fmt.Errorf("failed to download the attachment from the mail server: %w", err)
 	}
-	content, err := email.NewAttachmentDownloader(a.paths.AttachmentsPath()).ExtractAttachmentContent(raw, att.Filename)
+	content, err := email.NewAttachmentDownloader(a.paths.AttachmentsPath()).ExtractAttachmentContent(raw, att)
 	if err != nil {
 		return nil, fmt.Errorf("failed to extract the attachment: %w", err)
 	}
@@ -74,7 +74,7 @@ func (a *App) agentGetAttachment(ctx context.Context, args agentAttachmentArgs) 
 var errAgentAttachmentSize = fmt.Errorf("the attachment is larger than %d MB; the user can open it in Aerion", agentMaxAttachment>>20)
 
 // findAgentAttachment picks an attachment by name and tells how many share
-// that name, because Aerion finds the content in a message by name only.
+// that name, because an agent can only ask for it by name.
 func findAgentAttachment(attachments []*message.Attachment, filename string) (*message.Attachment, int, error) {
 	var found *message.Attachment
 	count := 0

@@ -133,11 +133,11 @@
     }
   }
 
-  async function handleEncryptedDownload(att: DecryptedAttachment) {
-    const key = att.filename
+  async function handleEncryptedDownload(att: DecryptedAttachment, index: number) {
+    const key = String(index)
     downloadingIds = new Set([...downloadingIds, key])
     try {
-      const path = await SaveEncryptedAttachmentAs(messageId, att.filename)
+      const path = await SaveEncryptedAttachmentAs(messageId, att.filename, index)
       if (path) {
         toasts.success($_('toast.attachmentSaved', { values: { filename: displayName(att.filename) } }), [
           {
@@ -158,11 +158,12 @@
     }
   }
 
-  async function handleEncryptedOpen(att: DecryptedAttachment) {
-    const key = att.filename
+  // Filenames are not unique, so the position in the list tells which one
+  async function handleEncryptedOpen(att: DecryptedAttachment, index: number) {
+    const key = String(index)
     downloadingIds = new Set([...downloadingIds, key])
     try {
-      await openGuarded(att.filename, (confirmed) => OpenEncryptedAttachment(messageId, att.filename, confirmed))
+      await openGuarded(att.filename, (confirmed) => OpenEncryptedAttachment(messageId, att.filename, index, confirmed))
     } catch (err) {
       console.error('Failed to open encrypted attachment:', err)
       toasts.error($_('toast.failedToOpenAttachment', { values: { filename: displayName(att.filename) } }))
@@ -277,9 +278,9 @@
   </div>
 {:else if isEncrypted && encryptedAttachments && encryptedAttachments.length > 0}
   <div class="space-y-2">
-    {#each encryptedAttachments as att (att.filename)}
-      {@const isDownloading = downloadingIds.has(att.filename)}
-      {@render row(att, isDownloading, () => handleEncryptedOpen(att), () => handleEncryptedDownload(att))}
+    {#each encryptedAttachments as att, index (index)}
+      {@const isDownloading = downloadingIds.has(String(index))}
+      {@render row(att, isDownloading, () => handleEncryptedOpen(att, index), () => handleEncryptedDownload(att, index))}
     {/each}
 
     {#if encryptedAttachments.length > 1}

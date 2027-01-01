@@ -111,7 +111,7 @@ func (a *App) DownloadAttachment(attachmentID, savePath string) (string, error) 
 
 	// Extract attachment content
 	downloader := email.NewAttachmentDownloader(a.paths.AttachmentsPath())
-	content, err := downloader.ExtractAttachmentContent(raw, att.Filename)
+	content, err := downloader.ExtractAttachmentContent(raw, att)
 	if err != nil {
 		log.Error().Err(err).Str("filename", att.Filename).Msg("Failed to extract attachment content")
 		return "", fmt.Errorf("failed to extract attachment: %w", err)
@@ -398,7 +398,7 @@ func (a *App) SaveAllAttachments(messageID string) (string, error) {
 	savedCount := 0
 
 	for _, att := range attachments {
-		content, err := downloader.ExtractAttachmentContent(raw, att.Filename)
+		content, err := downloader.ExtractAttachmentContent(raw, att)
 		if err != nil {
 			log.Warn().Err(err).Str("filename", att.Filename).Msg("Failed to extract attachment")
 			continue
@@ -492,8 +492,10 @@ func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
 }
 
 // DownloadEncryptedAttachment decrypts an encrypted message, extracts a specific attachment,
-// and saves it to disk. Returns the path where the file was saved.
-func (a *App) DownloadEncryptedAttachment(messageID, filename, savePath string) (string, error) {
+// and saves it to disk. index is the position in the attachment list the
+// frontend got, because several attachments can have the same filename.
+// Returns the path where the file was saved.
+func (a *App) DownloadEncryptedAttachment(messageID, filename string, index int, savePath string) (string, error) {
 	log := logging.WithComponent("app")
 	log.Debug().Str("messageID", messageID).Str("filename", filename).Msg("DownloadEncryptedAttachment called")
 
@@ -511,21 +513,17 @@ func (a *App) DownloadEncryptedAttachment(messageID, filename, savePath string) 
 		return "", fmt.Errorf("failed to decrypt message: %w", err)
 	}
 
+	attachments := regularAttachments(a.syncEngine.ParseDecryptedBody(innerBytes, messageID).Attachments)
+	if index < 0 || index >= len(attachments) || attachments[index].Filename != filename {
+		return "", fmt.Errorf("attachment not found in decrypted message: %s", filename)
+	}
+	att := attachments[index]
+
 	// Extract attachment content from the decrypted body
 	downloader := email.NewAttachmentDownloader(a.paths.AttachmentsPath())
-	content, err := downloader.ExtractAttachmentContent(innerBytes, filename)
+	content, err := downloader.ExtractAttachmentContent(innerBytes, att)
 	if err != nil {
 		return "", fmt.Errorf("failed to extract attachment from decrypted message: %w", err)
-	}
-
-	// Temporary attachment record for SaveAttachment. MessageID picks the
-	// per-message folder; without it SaveAttachment used to panic on the
-	// default-path branch, so Open never completed (security report item 25).
-	att := &message.Attachment{
-		MessageID:   messageID,
-		Filename:    filename,
-		ContentType: "application/octet-stream",
-		Size:        len(content),
 	}
 
 	localPath, err := downloader.SaveAttachment(att, content, savePath)
@@ -539,7 +537,7 @@ func (a *App) DownloadEncryptedAttachment(messageID, filename, savePath string) 
 
 // SaveEncryptedAttachmentAs shows a Save As dialog and saves an attachment from an encrypted message.
 // Returns the path where the file was saved, or empty string if cancelled.
-func (a *App) SaveEncryptedAttachmentAs(messageID, filename string) (string, error) {
+func (a *App) SaveEncryptedAttachmentAs(messageID, filename string, index int) (string, error) {
 	log := logging.WithComponent("app")
 	log.Debug().Str("messageID", messageID).Str("filename", filename).Msg("SaveEncryptedAttachmentAs called")
 
@@ -555,7 +553,7 @@ func (a *App) SaveEncryptedAttachmentAs(messageID, filename string) (string, err
 			return "", nil
 		}
 		a.rememberSavePath(savePath)
-		return a.DownloadEncryptedAttachment(messageID, filename, savePath)
+		return a.DownloadEncryptedAttachment(messageID, filename, index, savePath)
 	}
 
 	// Native: use Wails dialog
@@ -572,13 +570,13 @@ func (a *App) SaveEncryptedAttachmentAs(messageID, filename string) (string, err
 	}
 	a.rememberSavePath(savePath)
 
-	return a.DownloadEncryptedAttachment(messageID, filename, savePath)
+	return a.DownloadEncryptedAttachment(messageID, filename, index, savePath)
 }
 
 // OpenEncryptedAttachment decrypts an encrypted message, extracts and opens
 // an attachment. confirmed must be true for program-like file types.
-func (a *App) OpenEncryptedAttachment(messageID, filename string, confirmed bool) error {
-	localPath, err := a.DownloadEncryptedAttachment(messageID, filename, "")
+func (a *App) OpenEncryptedAttachment(messageID, filename string, index int, confirmed bool) error {
+	localPath, err := a.DownloadEncryptedAttachment(messageID, filename, index, "")
 	if err != nil {
 		return err
 	}
@@ -605,13 +603,7 @@ func (a *App) SaveAllEncryptedAttachments(messageID string) (string, error) {
 	}
 
 	// Parse to get attachment list
-	parsed := a.syncEngine.ParseDecryptedBody(innerBytes, messageID)
-	var regularAtts []*message.Attachment
-	for _, att := range parsed.Attachments {
-		if !att.IsInline {
-			regularAtts = append(regularAtts, att)
-		}
-	}
+	regularAtts := regularAttachments(a.syncEngine.ParseDecryptedBody(innerBytes, messageID).Attachments)
 	if len(regularAtts) == 0 {
 		return "", fmt.Errorf("no attachments found in encrypted message")
 	}
@@ -635,7 +627,7 @@ func (a *App) SaveAllEncryptedAttachments(messageID string) (string, error) {
 	savedCount := 0
 
 	for _, att := range regularAtts {
-		content, err := downloader.ExtractAttachmentContent(innerBytes, att.Filename)
+		content, err := downloader.ExtractAttachmentContent(innerBytes, att)
 		if err != nil {
 			log.Warn().Err(err).Str("filename", att.Filename).Msg("Failed to extract encrypted attachment")
 			continue

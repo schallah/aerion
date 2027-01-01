@@ -72,7 +72,7 @@ func (s *AttachmentStore) GetByMessage(messageID string) ([]*Attachment, error) 
 		SELECT id, message_id, filename, content_type, size, content_id, is_inline, local_path
 		FROM attachments
 		WHERE message_id = ?
-		ORDER BY filename
+		ORDER BY filename, rowid
 	`
 	rows, err := s.db.Query(query, messageID)
 	if err != nil {
@@ -101,24 +101,18 @@ func (s *AttachmentStore) GetByMessage(messageID string) ([]*Attachment, error) 
 
 		attachments = append(attachments, a)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read attachments: %w", err)
+	}
 
+	NumberOccurrences(attachments)
 	return attachments, nil
 }
 
-// Get returns a single attachment by ID
+// Get returns a single attachment by ID, or nil if there is none
 func (s *AttachmentStore) Get(id string) (*Attachment, error) {
-	query := `
-		SELECT id, message_id, filename, content_type, size, content_id, is_inline, local_path
-		FROM attachments
-		WHERE id = ?
-	`
-	row := s.db.QueryRow(query, id)
-
-	a := &Attachment{}
-	var contentID, localPath sql.NullString
-	var isInline int
-
-	err := row.Scan(&a.ID, &a.MessageID, &a.Filename, &a.ContentType, &a.Size, &contentID, &isInline, &localPath)
+	var messageID string
+	err := s.db.QueryRow("SELECT message_id FROM attachments WHERE id = ?", id).Scan(&messageID)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -126,15 +120,17 @@ func (s *AttachmentStore) Get(id string) (*Attachment, error) {
 		return nil, fmt.Errorf("failed to get attachment: %w", err)
 	}
 
-	if contentID.Valid {
-		a.ContentID = contentID.String
+	// Through the whole list, because Occurrence depends on the others
+	attachments, err := s.GetByMessage(messageID)
+	if err != nil {
+		return nil, err
 	}
-	if localPath.Valid {
-		a.LocalPath = localPath.String
+	for _, a := range attachments {
+		if a.ID == id {
+			return a, nil
+		}
 	}
-	a.IsInline = isInline == 1
-
-	return a, nil
+	return nil, nil
 }
 
 // UpdateLocalPath updates the local path for a downloaded attachment

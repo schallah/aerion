@@ -362,6 +362,10 @@ type App struct {
 	// toast's Open file / Open folder actions may open them (#474).
 	recentSaveMu    goSync.Mutex
 	recentSavePaths map[string]struct{}
+
+	// Held while fetching a message for its attachment previews, so that
+	// these fetches never occupy more than one connection.
+	thumbnailFetchMu goSync.Mutex
 }
 
 // NewApp creates a new App application struct

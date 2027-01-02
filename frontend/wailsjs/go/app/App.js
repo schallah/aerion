@@ -422,6 +422,10 @@ export function GetAttachment(arg1) {
   return window['go']['app']['App']['GetAttachment'](arg1);
 }
 
+export function GetAttachmentThumbnails(arg1) {
+  return window['go']['app']['App']['GetAttachmentThumbnails'](arg1);
+}
+
 export function GetAttachments(arg1) {
   return window['go']['app']['App']['GetAttachments'](arg1);
 }
@@ -516,6 +520,10 @@ export function GetDefaultAddressEnabled(arg1, arg2) {
 
 export function GetDraft(arg1) {
   return window['go']['app']['App']['GetDraft'](arg1);
+}
+
+export function GetEncryptedAttachmentThumbnails(arg1) {
+  return window['go']['app']['App']['GetEncryptedAttachmentThumbnails'](arg1);
 }
 
 export function GetFTSIndexStatus(arg1) {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from '@iconify/svelte'
-  import { GetAttachments, SaveAttachmentAs, SaveAllAttachments, OpenAttachment, SaveEncryptedAttachmentAs, OpenEncryptedAttachment, SaveAllEncryptedAttachments, OpenFile, OpenFolder, IsDangerousAttachmentName } from '../../../../wailsjs/go/app/App'
+  import { GetAttachments, GetAttachmentThumbnails, GetEncryptedAttachmentThumbnails, SaveAttachmentAs, SaveAllAttachments, OpenAttachment, SaveEncryptedAttachmentAs, OpenEncryptedAttachment, SaveAllEncryptedAttachments, OpenFile, OpenFolder, IsDangerousAttachmentName } from '../../../../wailsjs/go/app/App'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   // @ts-ignore - wailsjs path
   import { message as messageModels } from '../../../../wailsjs/go/models'
@@ -28,6 +28,9 @@
   let loading = $state(false)
   let downloadingIds = $state<Set<string>>(new Set())
   let savingAll = $state(false)
+  // Previews (data URLs) of image attachments, by attachment ID, or by list
+  // position for encrypted messages
+  let thumbnails = $state<Record<string, string>>({})
 
   // Determine if we're in encrypted mode
   let isEncrypted = $derived(encryptedAttachments != null && encryptedAttachments.length > 0)
@@ -95,6 +98,41 @@
     } finally {
       loading = false
     }
+  }
+
+  // Previews arrive after the list. The short wait keeps skimming through
+  // messages from fetching each of them.
+  const THUMBNAIL_DELAY_MS = 300
+
+  $effect(() => {
+    const msgId = messageId
+    const encrypted = isEncrypted
+    const names = encrypted ? encryptedAttachments! : attachments
+    thumbnails = {}
+    if (!msgId || !names.some(mayBeImage)) return
+
+    let stale = false
+    const timer = setTimeout(async () => {
+      try {
+        const result = encrypted
+          ? Object.fromEntries((await GetEncryptedAttachmentThumbnails(msgId) || []).entries())
+          : await GetAttachmentThumbnails(msgId)
+        if (!stale) thumbnails = result || {}
+      } catch (err) {
+        // Not worth a message: the file icons stay
+        console.debug('No attachment previews:', err)
+      }
+    }, THUMBNAIL_DELAY_MS)
+
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  })
+
+  // Only avoids pointless calls; the backend looks at the content itself
+  function mayBeImage(att: { filename: string; contentType: string }): boolean {
+    return att.contentType.startsWith('image/') || /\.(jpe?g|png|gif|webp|tiff?)$/i.test(att.filename)
   }
 
   async function handleDownload(att: messageModels.Attachment) {
@@ -226,6 +264,16 @@
   }
 </script>
 
+{#snippet preview(contentType: string, thumbnail: string | undefined)}
+  <div class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center overflow-hidden">
+    {#if thumbnail}
+      <img src={thumbnail} alt="" class="w-full h-full object-cover" draggable="false" />
+    {:else}
+      <Icon icon={getFileIcon(contentType)} class="w-5 h-5 text-primary" />
+    {/if}
+  </div>
+{/snippet}
+
 {#if loading && !isEncrypted}
   <div class="flex items-center gap-2 text-sm text-muted-foreground">
     <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
@@ -233,12 +281,10 @@
   </div>
 {:else if isEncrypted && encryptedAttachments && encryptedAttachments.length > 0}
   <div class="space-y-2">
-    {#each encryptedAttachments as att (att.filename)}
+    {#each encryptedAttachments as att, index (att.filename)}
       {@const isDownloading = downloadingIds.has(att.filename)}
       <div class="flex items-center gap-3 p-2 rounded-md border border-border bg-muted/30 hover:bg-muted/50 transition-colors group">
-        <div class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center">
-          <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
-        </div>
+        {@render preview(att.contentType, thumbnails[index])}
         <div class="flex-1 min-w-0">
           <div class="font-medium text-sm text-foreground truncate" title={displayName(att.filename)}>
             {displayName(att.filename)}
@@ -293,9 +339,7 @@
     {#each attachments as att (att.id)}
       {@const isDownloading = downloadingIds.has(att.id)}
       <div class="flex items-center gap-3 p-2 rounded-md border border-border bg-muted/30 hover:bg-muted/50 transition-colors group">
-        <div class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center">
-          <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
-        </div>
+        {@render preview(att.contentType, thumbnails[att.id])}
         <div class="flex-1 min-w-0">
           <div class="font-medium text-sm text-foreground truncate" title={displayName(att.filename)}>
             {displayName(att.filename)}

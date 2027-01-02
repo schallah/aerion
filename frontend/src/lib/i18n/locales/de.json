@@ -989,6 +989,7 @@
     "removeAttachment": "Anhang entfernen",
     "saving": "Wird gespeichert...",
     "saveAll": "Alle speichern ({count} Dateien)",
+    "saveWithoutInline": "Ohne eingebettete speichern ({count} Dateien)",
     "inline": "(eingebettet)",
     "dangerousTitle": "Eine Datei öffnen, die Programme ausführen kann?",
     "dangerousDescription": "\"{filename}\" ist ein Dateityp, der Code auf deinem Computer ausführen kann. Öffne die Datei nur, wenn du dem Absender vertraust.",

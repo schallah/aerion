@@ -989,6 +989,7 @@
     "removeAttachment": "Usuń załącznik",
     "saving": "Zapisywanie...",
     "saveAll": "Zapisz wszystkie ({count})",
+    "saveWithoutInline": "Zapisz bez osadzonych ({count})",
     "inline": "(osadzony)",
     "dangerousTitle": "Otworzyć plik, który może uruchamiać programy?",
     "dangerousDescription": "„{filename}” to typ pliku, który może uruchamiać kod na Twoim komputerze. Otwórz go tylko wtedy, gdy ufasz nadawcy.",

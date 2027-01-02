@@ -989,6 +989,7 @@
     "removeAttachment": "移除附件",
     "saving": "儲存中...",
     "saveAll": "全部儲存（{count} 個檔案）",
+    "saveWithoutInline": "儲存（不含內嵌，{count} 個檔案）",
     "inline": "（內嵌）",
     "dangerousTitle": "開啟可執行程式的檔案？",
     "dangerousDescription": "「{filename}」是一種可在您的電腦上執行程式碼的檔案。僅在信任寄件者時才開啟它。",

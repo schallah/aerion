@@ -989,6 +989,7 @@
     "removeAttachment": "Quitar adjunto",
     "saving": "Guardando...",
     "saveAll": "Guardar todo ({count} archivos)",
+    "saveWithoutInline": "Guardar sin los insertados ({count} archivos)",
     "inline": "(insertada)",
     "dangerousTitle": "¿Abrir un archivo que puede ejecutar programas?",
     "dangerousDescription": "\"{filename}\" es un tipo de archivo que puede ejecutar código en tu computadora. Ábrelo solo si confías en el remitente.",

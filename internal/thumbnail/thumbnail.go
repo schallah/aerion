@@ -1,4 +1,4 @@
-// Package thumbnail turns untrusted image bytes from mail attachments into
+// Package thumbnail turns untrusted images and PDFs from mail attachments into
 // small preview images.
 //
 // The input is whatever a sender chose to attach, so everything here is
@@ -45,7 +45,7 @@ const (
 )
 
 // ErrUnsupported is returned for content that is not one of the accepted
-// image formats, whatever its name or declared type says.
+// formats, whatever its name or declared type says.
 var ErrUnsupported = errors.New("thumbnail: not a supported image")
 
 // ErrTooLarge is returned for images over the size or pixel limit.
@@ -75,21 +75,22 @@ var candidateExtensions = map[string]bool{
 	".webp": true,
 	".tif":  true,
 	".tiff": true,
+	".pdf":  true,
 }
 
-// IsCandidate reports whether an attachment claims to be an image we could
+// IsCandidate reports whether an attachment claims to be something we could
 // preview. It only decides if looking at the content is worthwhile; Create
 // trusts nothing but the content itself.
 func IsCandidate(filename, contentType string) bool {
 	switch strings.ToLower(contentType) {
-	case "image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/gif", "image/webp", "image/tiff":
+	case "image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/gif", "image/webp", "image/tiff", "application/pdf":
 		return true
 	}
 	return candidateExtensions[strings.ToLower(filepath.Ext(filename))]
 }
 
-// Create decodes the image and returns a small preview, encoded as JPEG or,
-// when the image has transparency, as PNG.
+// Create returns a small preview of an image or of the first page of a PDF,
+// encoded as JPEG or, when the image has transparency, as PNG.
 func Create(raw []byte) (thumb []byte, err error) {
 	if len(raw) > MaxInputBytes {
 		return nil, ErrTooLarge
@@ -110,6 +111,9 @@ func Create(raw []byte) (thumb []byte, err error) {
 
 	cfg, format, err := image.DecodeConfig(newDeadlineReader(raw, deadline))
 	if err != nil {
+		if looksLikePDF(raw) {
+			return createFromPDF(raw)
+		}
 		return nil, fmt.Errorf("%w: %w", ErrUnsupported, err)
 	}
 	if !acceptedFormats[format] {

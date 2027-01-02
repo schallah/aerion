@@ -28,7 +28,7 @@
   let loading = $state(false)
   let downloadingIds = $state<Set<string>>(new Set())
   let savingAll = $state(false)
-  // Previews (data URLs) of image attachments, by attachment ID, or by list
+  // Previews (data URLs) of image and PDF attachments, by attachment ID, or by list
   // position for encrypted messages
   let thumbnails = $state<Record<string, string>>({})
 
@@ -109,7 +109,7 @@
     const encrypted = isEncrypted
     const names = encrypted ? encryptedAttachments! : attachments
     thumbnails = {}
-    if (!msgId || !names.some(mayBeImage)) return
+    if (!msgId || !names.some(mayHavePreview)) return
 
     let stale = false
     const timer = setTimeout(async () => {
@@ -131,8 +131,12 @@
   })
 
   // Only avoids pointless calls; the backend looks at the content itself
-  function mayBeImage(att: { filename: string; contentType: string }): boolean {
-    return att.contentType.startsWith('image/') || /\.(jpe?g|png|gif|webp|tiff?)$/i.test(att.filename)
+  function mayHavePreview(att: { filename: string; contentType: string }): boolean {
+    return isPDF(att) || att.contentType.startsWith('image/') || /\.(jpe?g|png|gif|webp|tiff?)$/i.test(att.filename)
+  }
+
+  function isPDF(att: { filename: string; contentType: string }): boolean {
+    return att.contentType === 'application/pdf' || /\.pdf$/i.test(att.filename)
   }
 
   async function handleDownload(att: messageModels.Attachment) {
@@ -264,12 +268,13 @@
   }
 </script>
 
-{#snippet preview(contentType: string, thumbnail: string | undefined)}
+{#snippet preview(att: { filename: string; contentType: string }, thumbnail: string | undefined)}
   <div class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center overflow-hidden">
     {#if thumbnail}
-      <img src={thumbnail} alt="" class="w-full h-full object-cover" draggable="false" />
+      <!-- The head of a page says more about it than its middle -->
+      <img src={thumbnail} alt="" class="w-full h-full object-cover {isPDF(att) ? 'object-top' : ''}" draggable="false" />
     {:else}
-      <Icon icon={getFileIcon(contentType)} class="w-5 h-5 text-primary" />
+      <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
     {/if}
   </div>
 {/snippet}
@@ -284,7 +289,7 @@
     {#each encryptedAttachments as att, index (att.filename)}
       {@const isDownloading = downloadingIds.has(att.filename)}
       <div class="flex items-center gap-3 p-2 rounded-md border border-border bg-muted/30 hover:bg-muted/50 transition-colors group">
-        {@render preview(att.contentType, thumbnails[index])}
+        {@render preview(att, thumbnails[index])}
         <div class="flex-1 min-w-0">
           <div class="font-medium text-sm text-foreground truncate" title={displayName(att.filename)}>
             {displayName(att.filename)}
@@ -339,7 +344,7 @@
     {#each attachments as att (att.id)}
       {@const isDownloading = downloadingIds.has(att.id)}
       <div class="flex items-center gap-3 p-2 rounded-md border border-border bg-muted/30 hover:bg-muted/50 transition-colors group">
-        {@render preview(att.contentType, thumbnails[att.id])}
+        {@render preview(att, thumbnails[att.id])}
         <div class="flex-1 min-w-0">
           <div class="font-medium text-sm text-foreground truncate" title={displayName(att.filename)}>
             {displayName(att.filename)}

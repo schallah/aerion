@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,14 +19,14 @@ import (
 
 const (
 	// maxThumbnailFetchSize is the largest message fetched from the server
-	// just to show previews of its image attachments.
+	// just to show previews of its attachments.
 	maxThumbnailFetchSize = 20 * 1024 * 1024
 
 	thumbnailFetchTimeout = time.Minute
 )
 
 // GetAttachmentThumbnails returns small previews (data URLs) of a message's
-// image attachments by attachment ID. Attachments without a preview are
+// image and PDF attachments by attachment ID. Attachments without a preview are
 // missing from the result; the UI keeps their file icon.
 //
 // Previews are made from what is stored locally where possible. Otherwise the
@@ -213,6 +214,9 @@ func (t *attachmentThumbnailer) create(att *message.Attachment, content []byte) 
 	thumb, err := thumbnail.Create(content)
 	if err != nil {
 		log.Debug().Err(err).Str("attachmentID", att.ID).Msg("No preview for attachment")
+		if errors.Is(err, thumbnail.ErrWorker) {
+			return nil // not the file's fault, so leave it for another time
+		}
 		thumb = nil
 	}
 	if err := t.attachments.SetThumbnail(att.ID, thumb); err != nil {

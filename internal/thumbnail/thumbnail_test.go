@@ -185,7 +185,6 @@ func TestCreateRejectsOtherContent(t *testing.T) {
 	for name, raw := range map[string][]byte{
 		"empty": nil,
 		"text":  []byte("just some text"),
-		"pdf":   []byte("%PDF-1.7\n1 0 obj\n"),
 		"svg":   []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="http://x.test/a.png"/></svg>`),
 		"bmp":   append([]byte("BM"), make([]byte, 100)...),
 	} {
@@ -212,7 +211,7 @@ func TestIsCandidate(t *testing.T) {
 		{"SCAN.TIF", "application/octet-stream", true},
 		{"logo.svg", "image/svg+xml", false},
 		{"photo.heic", "image/heic", false},
-		{"offer.pdf", "application/pdf", false},
+		{"offer.pdf", "application/octet-stream", true},
 		{"letter.docx", "application/octet-stream", false},
 	} {
 		if got := IsCandidate(tc.filename, tc.contentType); got != tc.want {

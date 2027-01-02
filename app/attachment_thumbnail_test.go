@@ -20,6 +20,28 @@ import (
 	"github.com/hkdb/aerion/internal/thumbnail"
 )
 
+// TestMain lets the test binary act as the PDF preview process, as main does.
+func TestMain(m *testing.M) {
+	thumbnail.RunWorker()
+	os.Exit(m.Run())
+}
+
+// tinyPDF has one page of 200x100 points.
+const tinyPDF = `%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] >>
+endobj
+trailer
+<< /Root 1 0 R >>
+%%EOF
+`
+
 type mailPart struct {
 	name, contentType string
 	content           []byte
@@ -139,12 +161,14 @@ func TestThumbnailsFetchedOnce(t *testing.T) {
 		mailPart{"no-type.png", "application/octet-stream", pngOf(t, 50, 50)},
 		mailPart{"really-a-pdf.jpg", "image/jpeg", []byte("%PDF-1.7 not an image")},
 		mailPart{"really-svg.png", "image/png", []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`)},
-		mailPart{"offer.pdf", "application/pdf", []byte("%PDF-1.7")},
+		mailPart{"offer.pdf", "application/pdf", []byte(tinyPDF)},
+		mailPart{"broken.pdf", "application/pdf", []byte("%PDF-1.7")},
+		mailPart{"letter.docx", "application/msword", []byte("PK")},
 	)
 	for range 2 {
 		thumbs := f.get(t)
-		if len(thumbs) != 3 {
-			t.Fatalf("%d previews, want 3: %v", len(thumbs), thumbs)
+		if len(thumbs) != 4 {
+			t.Fatalf("%d previews, want 4: %v", len(thumbs), thumbs)
 		}
 		if got := thumbSize(t, thumbs["att-0"]); got != image.Pt(160, 80) {
 			t.Errorf("a.png: %v, want 160x80", got)
@@ -155,6 +179,9 @@ func TestThumbnailsFetchedOnce(t *testing.T) {
 		if got := thumbSize(t, thumbs["att-2"]); got != image.Pt(50, 50) {
 			t.Errorf("no-type.png: %v, want 50x50", got)
 		}
+		if got := thumbSize(t, thumbs["att-5"]); got != image.Pt(160, 80) {
+			t.Errorf("offer.pdf: %v, want 160x80", got)
+		}
 	}
 	if f.fetches != 1 {
 		t.Errorf("%d fetches, want 1", f.fetches)
@@ -164,8 +191,8 @@ func TestThumbnailsFetchedOnce(t *testing.T) {
 func TestThumbnailsWithoutFetch(t *testing.T) {
 	img := pngOf(t, 50, 50)
 
-	t.Run("no images", func(t *testing.T) {
-		f := newThumbnailFixture(t, mailPart{"offer.pdf", "application/pdf", []byte("%PDF")})
+	t.Run("other files", func(t *testing.T) {
+		f := newThumbnailFixture(t, mailPart{"letter.docx", "application/msword", []byte("PK")})
 		if thumbs := f.get(t); len(thumbs) != 0 || f.fetches != 0 {
 			t.Errorf("%d previews, %d fetches, want none", len(thumbs), f.fetches)
 		}
@@ -244,10 +271,10 @@ func TestThumbnailsSameName(t *testing.T) {
 // TestThumbnailsFromRaw covers decrypted messages: previews follow the order
 // of the attachment list.
 func TestThumbnailsFromRaw(t *testing.T) {
-	pdf, img := []byte("%PDF-1.7"), pngOf(t, 50, 50)
-	raw := rawMail(mailPart{"offer.pdf", "application/pdf", pdf}, mailPart{"a.png", "image/png", img})
+	doc, img := []byte("PK"), pngOf(t, 50, 50)
+	raw := rawMail(mailPart{"letter.docx", "application/msword", doc}, mailPart{"a.png", "image/png", img})
 	got := thumbnailsFromRaw(raw, []*message.Attachment{
-		{ID: "1", Filename: "offer.pdf", ContentType: "application/pdf", Size: len(pdf)},
+		{ID: "1", Filename: "letter.docx", ContentType: "application/msword", Size: len(doc)},
 		{ID: "2", Filename: "a.png", ContentType: "image/png", Size: len(img)},
 	})
 	if len(got) != 2 || got[0] != "" || thumbSize(t, got[1]) != image.Pt(50, 50) {

@@ -213,6 +213,7 @@
     "opening": "Otevírání...",
     "attachFiles": "Přiložit soubory",
     "filesAttached": "Přiloženo souborů: {count}",
+    "attachmentsIncomplete": "Nepodařilo se načíst všechny přílohy původní zprávy",
     "ctrlEnterToSend": "Ctrl+Enter pro odeslání",
     "dropToAttach": "Přetáhněte soubory pro vložení nebo přiložení",
     "flatpakDndTitle": "Přetahování není dostupné",

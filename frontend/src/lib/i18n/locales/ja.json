@@ -213,6 +213,7 @@
     "opening": "開いています...",
     "attachFiles": "ファイルを添付",
     "filesAttached": "{count} 個のファイルを添付しました",
+    "attachmentsIncomplete": "元のメールの添付ファイルの一部を読み込めませんでした",
     "ctrlEnterToSend": "Ctrl+Enter で送信",
     "dropToAttach": "ファイルをドロップして挿入または添付",
     "flatpakDndTitle": "ドラッグ＆ドロップは利用できません",

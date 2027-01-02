@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -86,6 +87,7 @@ func newForwardApp(t *testing.T, raw []byte, credentials func(string) (*imap.Cli
 		attachmentStore: message.NewAttachmentStore(db),
 	}
 	a.syncEngine = sync.NewEngine(pool, a.accountStore, a.folderStore, a.messageStore, a.attachmentStore)
+	a.composeOps = composeOps{attachmentStore: a.attachmentStore, syncEngine: a.syncEngine}
 
 	inbox := &folder.Folder{ID: "f-inbox", AccountID: "acct", Name: "INBOX", Path: "INBOX", Type: folder.TypeInbox}
 	if err := a.folderStore.Create(inbox); err != nil {
@@ -157,6 +159,21 @@ func compareAttachments(t *testing.T, got map[string]int, want ...string) {
 	}
 }
 
+// prepareDetached prepares "m1" the way the detached composer window does.
+func prepareDetached(t *testing.T, a *App, mode string) *smtp.ComposeMessage {
+	t.Helper()
+	c := NewComposerApp(ComposerConfig{AccountID: "acct", Mode: mode, MessageID: "m1"})
+	c.ctx = a.ctx
+	c.accountStore = a.accountStore
+	c.messageStore = a.messageStore
+	c.composeOps = a.composeOps
+	msg, err := c.PrepareReply()
+	if err != nil {
+		t.Fatalf("PrepareReply (detached): %v", err)
+	}
+	return msg
+}
+
 // A forward carries every attachment exactly once, whatever the sender marked
 // as inline. Only what the text shows is inline; the composer lists the rest.
 func TestPrepareReply_ForwardKeepsAllAttachments(t *testing.T) {
@@ -183,7 +200,7 @@ func TestPrepareReply_ForwardKeepsAllAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PrepareReply: %v", err)
 	}
-	compareAttachments(t, describe(t, msg.Attachments),
+	want := []string{
 		"logo.png cid:logo@x logo 4",
 		fmt.Sprintf("photo.png cid:photo@x large photox %d", large),
 		"plain.pdf file plain 5",
@@ -196,7 +213,12 @@ func TestPrepareReply_ForwardKeepsAllAttachments(t *testing.T) {
 		"terms.pdf file terms C 7",
 		"one.pdf file one 3",
 		"two.pdf file two 3",
-	)
+	}
+	compareAttachments(t, describe(t, msg.Attachments), want...)
+	if msg.AttachmentsIncomplete || len(msg.MissingAttachments) > 0 {
+		t.Errorf("complete forward reports missing attachments: %v", msg.MissingAttachments)
+	}
+	compareAttachments(t, describe(t, prepareDetached(t, a, "forward").Attachments), want...)
 
 	// A reply still has only the images it quotes (#381)
 	msg, err = a.PrepareReply("m1", "reply")
@@ -204,9 +226,11 @@ func TestPrepareReply_ForwardKeepsAllAttachments(t *testing.T) {
 		t.Fatalf("PrepareReply: %v", err)
 	}
 	compareAttachments(t, describe(t, msg.Attachments), "logo.png cid:logo@x logo 4")
+	compareAttachments(t, describe(t, prepareDetached(t, a, "reply").Attachments), "logo.png cid:logo@x logo 4")
 }
 
-// Without the server a forward still has what is stored locally.
+// Without the server a forward still has what is stored locally, and says what
+// is missing.
 func TestPrepareReply_ForwardOffline(t *testing.T) {
 	raw := forwardTestMessage(`<img src="cid:logo@x">`,
 		mimePart("image/png", "inline", "logo.png", "logo@x", "logo"),
@@ -219,8 +243,13 @@ func TestPrepareReply_ForwardOffline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PrepareReply: %v", err)
 	}
-	compareAttachments(t, describe(t, msg.Attachments),
-		"logo.png cid:logo@x logo 4",
-		"outlook.pdf file outlook 7",
-	)
+	for _, m := range []*smtp.ComposeMessage{msg, prepareDetached(t, a, "forward")} {
+		compareAttachments(t, describe(t, m.Attachments),
+			"logo.png cid:logo@x logo 4",
+			"outlook.pdf file outlook 7",
+		)
+		if !m.AttachmentsIncomplete || !slices.Equal(m.MissingAttachments, []string{"plain.pdf"}) {
+			t.Errorf("incomplete = %v, missing = %v, want plain.pdf", m.AttachmentsIncomplete, m.MissingAttachments)
+		}
+	}
 }

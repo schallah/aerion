@@ -27,6 +27,7 @@ import (
 	"github.com/hkdb/aerion/internal/settings"
 	"github.com/hkdb/aerion/internal/smime"
 	"github.com/hkdb/aerion/internal/smtp"
+	"github.com/hkdb/aerion/internal/sync"
 	"github.com/hkdb/aerion/internal/themes"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -214,6 +215,7 @@ func (c *ComposerApp) Startup(ctx context.Context) {
 	c.oauth2Manager = oauth2.NewManager()
 
 	// Initialize shared compose operations
+	attachmentStore := message.NewAttachmentStore(db)
 	c.composeOps = composeOps{
 		accountStore:   c.accountStore,
 		folderStore:    c.folderStore,
@@ -228,6 +230,10 @@ func (c *ComposerApp) Startup(ctx context.Context) {
 		pgpSigner:      c.pgpSigner,
 		pgpEncryptor:   c.pgpEncryptor,
 		draftOps:       &c.draftOps,
+
+		attachmentStore: attachmentStore,
+		// Only fetches messages here, the main window does the syncing
+		syncEngine: sync.NewEngine(c.imapPool, c.accountStore, c.folderStore, c.messageStore, attachmentStore),
 	}
 
 	// Connect to main window's IPC server
@@ -673,6 +679,7 @@ func (c *ComposerApp) PrepareReply() (*smtp.ComposeMessage, error) {
 
 	c.originalMessage = msg
 	c.composeMessage = c.buildReplyMessage(msg, c.config.Mode)
+	c.composeOps.addOriginalAttachments(c.ctx, c.composeMessage, msg, c.config.Mode)
 	return c.composeMessage, nil
 }
 

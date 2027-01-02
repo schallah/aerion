@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	goSync "sync"
 	"time"
 
 	goImap "github.com/emersion/go-imap/v2"
@@ -25,6 +26,7 @@ import (
 	"github.com/hkdb/aerion/internal/pgp"
 	"github.com/hkdb/aerion/internal/smime"
 	"github.com/hkdb/aerion/internal/smtp"
+	"github.com/hkdb/aerion/internal/sync"
 	"github.com/rs/zerolog"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -53,6 +55,10 @@ type composeOps struct {
 	pgpSigner      *pgp.Signer
 	pgpEncryptor   *pgp.Encryptor
 	draftOps       *draftOps // for draft cleanup on send
+
+	// For the attachments of the message being answered
+	attachmentStore *message.AttachmentStore
+	syncEngine      *sync.Engine
 }
 
 // getValidOAuthToken returns a valid OAuth token, refreshing if needed.
@@ -733,24 +739,29 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 		refs = append(refs, ensureAngleBrackets(msg.MessageID))
 	}
 
-	var attachments []smtp.Attachment
-	if mode == "forward" {
-		attachments = a.forwardAttachments(log, msg, quotedHTML)
-	} else {
-		attachments = a.quotedInlineAttachments(log, messageID, quotedHTML)
+	compose := &smtp.ComposeMessage{
+		From:       from,
+		To:         to,
+		Cc:         cc,
+		Subject:    subject,
+		HTMLBody:   htmlBody,
+		TextBody:   textBody,
+		InReplyTo:  ensureAngleBrackets(msg.MessageID),
+		References: refs,
 	}
+	a.composeOps.addOriginalAttachments(a.ctx, compose, msg, mode)
+	return compose, nil
+}
 
-	return &smtp.ComposeMessage{
-		From:        from,
-		To:          to,
-		Cc:          cc,
-		Subject:     subject,
-		HTMLBody:    htmlBody,
-		TextBody:    textBody,
-		InReplyTo:   ensureAngleBrackets(msg.MessageID),
-		References:  refs,
-		Attachments: attachments,
-	}, nil
+// addOriginalAttachments adds what a reply or forward takes along from the
+// original message: a reply the images it quotes, a forward all attachments.
+func (ops *composeOps) addOriginalAttachments(ctx context.Context, compose *smtp.ComposeMessage, msg *message.Message, mode string) {
+	log := logging.WithComponent("composeOps")
+	if mode != "forward" {
+		compose.Attachments = ops.quotedInlineAttachments(log, msg.ID, compose.HTMLBody)
+		return
+	}
+	ops.addForwardAttachments(ctx, log, compose, msg)
 }
 
 // quotedHTMLReferencesCID reports whether the quoted HTML actually references
@@ -764,8 +775,8 @@ func quotedHTMLReferencesCID(html, cid string) bool {
 
 // quotedInlineAttachments returns the inline attachments a reply needs so that
 // cid: references in the quoted HTML render correctly.
-func (a *App) quotedInlineAttachments(log zerolog.Logger, messageID, quotedHTML string) []smtp.Attachment {
-	inlineMap, inlineErr := a.attachmentStore.GetInlineByMessage(messageID)
+func (ops *composeOps) quotedInlineAttachments(log zerolog.Logger, messageID, quotedHTML string) []smtp.Attachment {
+	inlineMap, inlineErr := ops.attachmentStore.GetInlineByMessage(messageID)
 	if inlineErr != nil {
 		log.Warn().Err(inlineErr).Msg("Failed to get inline attachments for reply")
 	}
@@ -774,7 +785,7 @@ func (a *App) quotedInlineAttachments(log zerolog.Logger, messageID, quotedHTML 
 	// (…@…prod.outlook.com) look like forbidden ".com" files to receiving
 	// servers, bouncing the whole reply (#370).
 	inlineNames := map[string]string{}
-	if rows, rowsErr := a.attachmentStore.GetByMessage(messageID); rowsErr == nil {
+	if rows, rowsErr := ops.attachmentStore.GetByMessage(messageID); rowsErr == nil {
 		for _, row := range rows {
 			if row.ContentID != "" && row.Filename != "" {
 				inlineNames[row.ContentID] = row.Filename
@@ -809,45 +820,34 @@ func (a *App) quotedInlineAttachments(log zerolog.Logger, messageID, quotedHTML 
 	return attachments
 }
 
-// forwardAttachments returns every attachment of msg exactly once. Only parts
-// the quoted HTML embeds stay inline: is_inline also covers ordinary documents
-// with a Content-ID, which the composer would not list and a plain-text
-// forward would drop. Content that is not stored comes from the server.
-// Failures are logged but not fatal.
-func (a *App) forwardAttachments(log zerolog.Logger, msg *message.Message, quotedHTML string) []smtp.Attachment {
-	rows, err := a.attachmentStore.GetByMessage(msg.ID)
+// addForwardAttachments adds every attachment of msg exactly once. Only parts
+// the HTML embeds stay inline: is_inline also covers ordinary documents with a
+// Content-ID, which the composer would not list and a plain-text forward would
+// drop. Content that is not stored comes from the server. Failures are not
+// fatal, but compose tells the composer that attachments are missing.
+func (ops *composeOps) addForwardAttachments(ctx context.Context, log zerolog.Logger, compose *smtp.ComposeMessage, msg *message.Message) {
+	// Attachments are only known once the body was fetched
+	compose.AttachmentsIncomplete = !msg.BodyFetched
+
+	rows, err := ops.attachmentStore.GetByMessage(msg.ID)
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to get attachments for forward")
-		return nil
+		compose.AttachmentsIncomplete = true
+		return
 	}
 
-	downloader := email.NewAttachmentDownloader(a.paths.AttachmentsPath())
-	var raw []byte
-	var fetchErr error
-	var attachments []smtp.Attachment
+	// Fetch the raw message only once, and only if it is needed
+	fetchRaw := goSync.OnceValues(func() ([]byte, error) {
+		return ops.syncEngine.FetchRawMessage(ctx, msg.AccountID, msg.FolderID, msg.UID)
+	})
 	embedded := map[string]bool{}
 	for _, row := range rows {
-		content, contentErr := a.attachmentStore.GetContent(row.ID)
+		content, contentErr := ops.attachmentContent(row, fetchRaw)
 		if contentErr != nil {
-			log.Warn().Err(contentErr).Str("filename", row.Filename).Msg("Failed to read stored attachment for forward")
-		}
-		if len(content) == 0 {
-			// Fetch the raw message only once, and only if it is needed
-			if raw == nil && fetchErr == nil {
-				raw, fetchErr = a.syncEngine.FetchRawMessage(a.ctx, msg.AccountID, msg.FolderID, msg.UID)
-				if fetchErr != nil {
-					log.Warn().Err(fetchErr).Msg("Failed to fetch raw message for forward attachments (offline?)")
-				}
-			}
-			if fetchErr != nil {
-				continue
-			}
-			var extractErr error
-			content, extractErr = downloader.ExtractAttachmentContent(raw, row)
-			if extractErr != nil {
-				log.Warn().Err(extractErr).Str("filename", row.Filename).Msg("Failed to extract attachment for forward")
-				continue
-			}
+			log.Warn().Err(contentErr).Str("filename", row.Filename).Msg("Failed to get attachment for forward (offline?)")
+			compose.AttachmentsIncomplete = true
+			compose.MissingAttachments = append(compose.MissingAttachments, row.Filename)
+			continue
 		}
 
 		att := smtp.Attachment{
@@ -857,15 +857,28 @@ func (a *App) forwardAttachments(log zerolog.Logger, msg *message.Message, quote
 		}
 		// A Content-ID can only stand for one part; others with the same one
 		// go along as files.
-		if row.ContentID != "" && !embedded[row.ContentID] && quotedHTMLReferencesCID(quotedHTML, row.ContentID) {
+		if row.ContentID != "" && !embedded[row.ContentID] && quotedHTMLReferencesCID(compose.HTMLBody, row.ContentID) {
 			embedded[row.ContentID] = true
 			att.ContentID = row.ContentID
 			att.Inline = true
 			att.Filename = sanitizeAttachmentFilename(row.Filename)
 		}
-		attachments = append(attachments, att)
+		compose.Attachments = append(compose.Attachments, att)
 	}
-	return attachments
+}
+
+// attachmentContent returns the stored content of an attachment, or else
+// extracts it from the raw message.
+func (ops *composeOps) attachmentContent(att *message.Attachment, fetchRaw func() ([]byte, error)) ([]byte, error) {
+	content, err := ops.attachmentStore.GetContent(att.ID)
+	if err == nil && len(content) > 0 {
+		return content, nil
+	}
+	raw, err := fetchRaw()
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch raw message: %w", err)
+	}
+	return email.NewAttachmentDownloader("").ExtractAttachmentContent(raw, att)
 }
 
 // parseDataURL extracts the content type and base64 data from a data URL.

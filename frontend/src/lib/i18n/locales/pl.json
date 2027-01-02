@@ -213,6 +213,7 @@
     "opening": "Otwieranie...",
     "attachFiles": "Dołącz pliki",
     "filesAttached": "{count} plik(ów) dołączony(ch)",
+    "attachmentsIncomplete": "Nie udało się wczytać wszystkich załączników oryginalnej wiadomości",
     "ctrlEnterToSend": "Ctrl+Enter aby wysłać",
     "dropToAttach": "Upuść pliki aby wstawić lub dołączyć",
     "flatpakDndTitle": "Przeciąganie i upuszczanie niedostępne",

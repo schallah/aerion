@@ -213,6 +213,7 @@
     "opening": "開啟中...",
     "attachFiles": "附加檔案",
     "filesAttached": "已附加 {count} 個檔案",
+    "attachmentsIncomplete": "無法載入原郵件的全部附件",
     "ctrlEnterToSend": "Ctrl+Enter 傳送",
     "dropToAttach": "拖放檔案以插入或附加",
     "flatpakDndTitle": "無法使用拖放功能",

@@ -7,6 +7,7 @@ import (
 	"net"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,11 +36,11 @@ const (
 type faultySession struct {
 	imapserver.Session
 	conn  *imapserver.Conn
-	fault *moveFault
+	fault *atomic.Value // moveFault
 }
 
 func (s faultySession) Copy(numSet goImap.NumSet, dest string) (*goImap.CopyData, error) {
-	if *s.fault == faultCopy {
+	if s.fault.Load() == faultCopy {
 		return nil, &goImap.Error{Type: goImap.StatusResponseTypeNo, Text: "try later"}
 	}
 	return s.Session.Copy(numSet, dest)
@@ -47,7 +48,7 @@ func (s faultySession) Copy(numSet goImap.NumSet, dest string) (*goImap.CopyData
 
 func (s faultySession) Expunge(w *imapserver.ExpungeWriter, uids *goImap.UIDSet) error {
 	refused := &goImap.Error{Type: goImap.StatusResponseTypeNo, Text: "try later"}
-	switch *s.fault {
+	switch s.fault.Load() {
 	case faultExpunge:
 		return refused
 	case faultExpungeHalf:
@@ -66,7 +67,7 @@ func (s faultySession) Expunge(w *imapserver.ExpungeWriter, uids *goImap.UIDSet)
 
 // newMoveServer starts an IMAP server on localhost with the folders INBOX and
 // Trash and the messages in the INBOX.
-func newMoveServer(t *testing.T, fault *moveFault, raws []string) (*imap.ClientConfig, *imapmemserver.User) {
+func newMoveServer(t *testing.T, fault *atomic.Value, raws []string) (*imap.ClientConfig, *imapmemserver.User) {
 	t.Helper()
 	user := imapmemserver.NewUser("a@x.test", "secret")
 	for _, mailbox := range []string{"INBOX", "Trash"} {
@@ -187,12 +188,13 @@ func TestRecoverFailedMove(t *testing.T) {
 				raws = append(raws, "From: b@x.test\r\n"+header+"Subject: Test\r\n\r\nText\r\n")
 				msgs = append(msgs, &message.Message{ID: fmt.Sprint(i), AccountID: "acct", FolderID: "f-inbox", UID: uint32(i), MessageID: id})
 			}
-			fault := tc.fault
+			var fault atomic.Value
+			fault.Store(tc.fault)
 			config, user := newMoveServer(t, &fault, raws)
 			connections := 0
 			a, inbox, trash := newMoveApp(t, func(string) (*imap.ClientConfig, error) {
 				connections++
-				if fault == faultAnswerLost && connections > 1 {
+				if fault.Load() == faultAnswerLost && connections > 1 {
 					return nil, errors.New("network is unreachable")
 				}
 				return config, nil
@@ -206,7 +208,7 @@ func TestRecoverFailedMove(t *testing.T) {
 				copies = nil
 			}
 
-			fault = faultNone
+			fault.Store(faultNone)
 			rec, err := a.recoverFailedMove(inbox, trash, msgs, copies)
 			if err != nil {
 				t.Fatalf("recoverFailedMove: %v", err)

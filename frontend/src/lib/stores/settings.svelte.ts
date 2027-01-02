@@ -194,12 +194,9 @@ export function setSpellcheckCustomWords(v: string[]) {
   spellcheckCustomWords = v
 }
 
-export function setLanguage(lang: string) {
+export async function setLanguage(lang: string): Promise<void> {
   language = lang
-  if (lang) {
-    setI18nLocale(lang)
-    loadDateFnsLocale(lang)
-  }
+  if (lang) await setI18nLocale(lang)
 }
 
 export function setComposerMode(mode: ComposerMode) {

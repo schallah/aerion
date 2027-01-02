@@ -19,6 +19,9 @@ const (
 	// TypeDraftDeleted indicates a draft was deleted
 	TypeDraftDeleted = "draft_deleted"
 
+	// TypeSpellcheckWordAdded indicates a word was added to the user dictionary
+	TypeSpellcheckWordAdded = "spellcheck_word_added"
+
 	// TypeComposerReady indicates the composer finished loading
 	TypeComposerReady = "composer_ready"
 
@@ -76,6 +79,11 @@ type DraftSavedPayload struct {
 // DraftDeletedPayload is the payload for TypeDraftDeleted messages.
 type DraftDeletedPayload struct {
 	AccountID string `json:"account_id"`
+}
+
+// SpellcheckWordAddedPayload is the payload for TypeSpellcheckWordAdded messages.
+type SpellcheckWordAddedPayload struct {
+	Word string `json:"word"`
 }
 
 // ComposerClosedPayload is the payload for TypeComposerClosed messages.

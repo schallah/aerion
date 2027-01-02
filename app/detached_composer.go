@@ -483,6 +483,22 @@ func (c *ComposerApp) notifyDraftDeleted(accountID string) {
 	_ = c.ipcClient.Send(msg)
 }
 
+// notifySpellcheckWordAdded tells the main window about a new word in the user
+// dictionary.
+func (c *ComposerApp) notifySpellcheckWordAdded(word string) {
+	if c.ipcClient == nil {
+		return
+	}
+
+	msg, err := ipc.NewMessage(ipc.TypeSpellcheckWordAdded, ipc.SpellcheckWordAddedPayload{
+		Word: word,
+	})
+	if err != nil {
+		return
+	}
+	_ = c.ipcClient.Send(msg)
+}
+
 // getIMAPCredentials returns IMAP credentials for an account.
 // Handles both password and OAuth2 authentication.
 func (c *ComposerApp) getIMAPCredentials(accountID string) (*imap.ClientConfig, error) {
@@ -564,6 +580,38 @@ func (c *ComposerApp) ListCustomThemes() ([]themes.Theme, error) {
 // with the surface matching the user's choice).
 func (c *ComposerApp) GetDarkComposerBody() (bool, error) {
 	return c.settingsStore.GetDarkComposerBody()
+}
+
+// GetLanguage returns the saved UI language (locale code), or "" when the
+// system language applies.
+func (c *ComposerApp) GetLanguage() (string, error) {
+	return c.settingsStore.GetLanguage()
+}
+
+// GetSpellcheckEnabled returns whether composer spellcheck is on (defaults on)
+func (c *ComposerApp) GetSpellcheckEnabled() (bool, error) {
+	return c.settingsStore.GetSpellcheckEnabled()
+}
+
+// GetSpellcheckLanguages returns the enabled dictionary codes (empty = frontend
+// default).
+func (c *ComposerApp) GetSpellcheckLanguages() ([]string, error) {
+	return c.settingsStore.GetSpellcheckLanguages()
+}
+
+// GetSpellcheckCustomWords returns the user-added dictionary words
+func (c *ComposerApp) GetSpellcheckCustomWords() ([]string, error) {
+	return c.settingsStore.GetSpellcheckCustomWords()
+}
+
+// AddSpellcheckCustomWord appends a word to the user dictionary and passes it
+// on to the main window.
+func (c *ComposerApp) AddSpellcheckCustomWord(word string) error {
+	if err := c.settingsStore.AddSpellcheckCustomWord(word); err != nil {
+		return err
+	}
+	c.notifySpellcheckWordAdded(word)
+	return nil
 }
 
 // GetDefaultAddress returns the account's default address list for the given

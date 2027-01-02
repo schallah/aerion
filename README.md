@@ -65,6 +65,10 @@ Found a problem in this build? Please [report it here](https://github.com/schall
 
 *The bell switches notifications on for a folder.*
 
+<img src="docs/fork/attachment-previews.png" alt="Attachment list with previews of a PDF, a photo and a scan, a lock on a protected PDF and two save buttons" width="600">
+
+*Previews in the attachment list. The lock marks a PDF that needs a password. One button saves everything, the other leaves out files that are embedded in the text, here the logo.*
+
 ### Spellcheck
 
 | Change | Branch | Issue |

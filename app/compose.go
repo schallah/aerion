@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/hkdb/aerion/internal/message"
 	"github.com/hkdb/aerion/internal/oauth2"
 	"github.com/hkdb/aerion/internal/pgp"
+	"github.com/hkdb/aerion/internal/settings"
 	"github.com/hkdb/aerion/internal/smime"
 	"github.com/hkdb/aerion/internal/smtp"
 	"github.com/hkdb/aerion/internal/sync"
@@ -64,6 +66,10 @@ type composeOps struct {
 	smimeVerifier   *smime.Verifier
 	pgpDecryptor    *pgp.Decryptor
 	pgpVerifier     *pgp.Verifier
+
+	// For the remote images in it
+	settingsStore       *settings.Store
+	imageAllowlistStore *settings.ImageAllowlistStore
 }
 
 // getValidOAuthToken returns a valid OAuth token, refreshing if needed.
@@ -530,7 +536,7 @@ func (a *App) handleExternalMailto(rawURL string) {
 			log.Warn().Msg("No accounts available for mailto")
 			return
 		}
-		if err := a.OpenComposerWindow(accounts[0].ID, "new", "", "", rawURL); err != nil {
+		if err := a.OpenComposerWindow(accounts[0].ID, "new", "", "", rawURL, false); err != nil {
 			log.Warn().Err(err).Msg("Failed to open detached composer for mailto")
 		}
 		return
@@ -691,42 +697,7 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 	original := a.composeOps.openOriginal(a.ctx, msg)
 	msg = original.Message
 
-	// Build the quoted body
-	dateStr := msg.Date.Format("Mon, Jan 2 2006 at 3:04:05 PM MST")
-	sender := msg.FromEmail
-	if msg.FromName != "" {
-		sender = msg.FromName + " <" + msg.FromEmail + ">"
-	}
-
-	// Re-sanitise and block remote images in quoted content. The stored body
-	// was sanitised at ingest, but possibly under an older policy; the
-	// composer has no CSP, so the current inline-style allowlist must apply
-	// before the quote reaches TipTap (security report item 15). Original
-	// <img> URLs are preserved in data-original-src for restoration on send;
-	// the frontend can unblock them if the sender is in the image allowlist.
-	quotedHTML := sharedSanitizer.SanitizeWithRemoteImageBlocking(messageHTML(msg))
-
-	// Plaintext quote source: prefer the original's text part, but fall back to
-	// deriving it from HTML so HTML-only originals still produce a real quote
-	// (msg.BodyText is empty for HTML-only mail). Consumed by the plaintext composer.
-	quotedText := msg.BodyText
-	if strings.TrimSpace(quotedText) == "" && msg.BodyHTML != "" {
-		quotedText = email.ExtractPlainTextFromHTML(msg.BodyHTML)
-	}
-
-	var htmlBody, textBody string
-	if mode == "forward" {
-		// Forward format
-		htmlBody = fmt.Sprintf("<p></p><p></p><p>---------- Forwarded message ----------<br>From: %s<br>Subject: %s<br>Date: %s<br>To: %s</p><p></p>%s",
-			escapeHTML(sender), escapeHTML(msg.Subject), escapeHTML(dateStr), escapeHTML(msg.ToList), quotedHTML)
-		textBody = fmt.Sprintf("\n\n---------- Forwarded message ----------\nFrom: %s\nSubject: %s\nDate: %s\nTo: %s\n\n%s",
-			sender, msg.Subject, dateStr, msg.ToList, quotedText)
-	} else {
-		// Reply format
-		citation := fmt.Sprintf("On %s, %s wrote:", dateStr, sender)
-		htmlBody = fmt.Sprintf("<p></p><p></p><p>%s</p><blockquote type=\"cite\">%s</blockquote>", escapeHTML(citation), quotedHTML)
-		textBody = fmt.Sprintf("\n\n%s\n%s", citation, quoteText(quotedText))
-	}
+	htmlBody, textBody := quotedBody(msg, mode)
 
 	// Build References header per RFC 5322:
 	// References = parent's References + parent's Message-ID
@@ -811,11 +782,107 @@ func messageHTML(msg *message.Message) string {
 	return "<p>" + strings.ReplaceAll(escapeHTML(msg.BodyText), "\n", "<br>") + "</p>"
 }
 
+// quotedBody returns the text a reply or forward of msg starts with.
+func quotedBody(msg *message.Message, mode string) (htmlBody, textBody string) {
+	dateStr := msg.Date.Format("Mon, Jan 2 2006 at 3:04:05 PM MST")
+	sender := formatAddress(smtp.Address{Name: msg.FromName, Address: msg.FromEmail})
+
+	// Re-sanitise and block remote images in quoted content. The stored body
+	// was sanitised at ingest, but possibly under an older policy; the
+	// composer has no CSP, so the current inline-style allowlist must apply
+	// before the quote reaches TipTap (security report item 15). Original
+	// <img> URLs are preserved in data-original-src for restoration on send;
+	// the frontend unblocks them if RemoteImagesAllowed is set.
+	quotedHTML := sharedSanitizer.SanitizeWithRemoteImageBlocking(messageHTML(msg))
+
+	// Plaintext quote source: prefer the original's text part, but fall back to
+	// deriving it from HTML so HTML-only originals still produce a real quote
+	// (msg.BodyText is empty for HTML-only mail). Consumed by the plaintext composer.
+	quotedText := msg.BodyText
+	if strings.TrimSpace(quotedText) == "" && msg.BodyHTML != "" {
+		quotedText = email.ExtractPlainTextFromHTML(msg.BodyHTML)
+	}
+
+	if mode != "forward" {
+		citation := fmt.Sprintf("On %s, %s wrote:", dateStr, sender)
+		return fmt.Sprintf("<p></p><p></p><p>%s</p><blockquote type=\"cite\">%s</blockquote>", escapeHTML(citation), quotedHTML),
+			fmt.Sprintf("\n\n%s\n%s", citation, quoteText(quotedText))
+	}
+
+	header := []string{"---------- Forwarded message ----------", "From: " + sender, "Subject: " + msg.Subject, "Date: " + dateStr}
+	if to := formatAddressList(msg.ToList); to != "" {
+		header = append(header, "To: "+to)
+	}
+	if cc := formatAddressList(msg.CcList); cc != "" {
+		header = append(header, "Cc: "+cc)
+	}
+	return "<p></p><p></p><p>" + strings.ReplaceAll(escapeHTML(strings.Join(header, "\n")), "\n", "<br>") + "</p><p></p>" + quotedHTML,
+		"\n\n" + strings.Join(header, "\n") + "\n\n" + quotedText
+}
+
+// formatAddress returns an address the way it is shown to people.
+func formatAddress(addr smtp.Address) string {
+	if addr.Name == "" || strings.EqualFold(addr.Name, addr.Address) {
+		return addr.Address
+	}
+	if strings.ContainsAny(addr.Name, ",;") {
+		// Would read as two recipients in a list
+		return `"` + addr.Name + `" <` + addr.Address + ">"
+	}
+	return addr.Name + " <" + addr.Address + ">"
+}
+
+// formatAddressList does the same for a stored address list.
+func formatAddressList(stored string) string {
+	addrs := parseAddressList(stored)
+	formatted := make([]string, len(addrs))
+	for i, addr := range addrs {
+		formatted[i] = formatAddress(addr)
+	}
+	return strings.Join(formatted, ", ")
+}
+
+// remoteImagesAllowed reports whether the user wants to see the remote images
+// of this sender without being asked.
+func (ops *composeOps) remoteImagesAllowed(sender string) bool {
+	if always, err := ops.settingsStore.GetAlwaysLoadImages(); err == nil && always {
+		return true
+	}
+	if sender == "" {
+		return false
+	}
+	allowed, err := ops.imageAllowlistStore.IsAllowed(sender)
+	return err == nil && allowed
+}
+
+// blockDraftImages blocks the remote images in a draft that is opened for
+// editing. It is saved with their real addresses. What the own signature shows
+// is not blocked.
+func (ops *composeOps) blockDraftImages(accountID string, msg *smtp.ComposeMessage) {
+	log := logging.WithComponent("composeOps")
+	identities, err := ops.accountStore.GetIdentities(accountID)
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to get identities, blocking the images of signatures too")
+	}
+	own := map[string]bool{}
+	for _, identity := range identities {
+		maps.Copy(own, email.RemoteImages(identity.SignatureHTML))
+	}
+	msg.HTMLBody = email.BlockRemoteImagesExcept(msg.HTMLBody, own)
+
+	sender, err := ops.messageStore.GetSenderByMessageID(accountID, msg.InReplyTo)
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to look up the message a draft answers")
+	}
+	msg.RemoteImagesAllowed = ops.remoteImagesAllowed(sender)
+}
+
 // addOriginalContent adds what a reply or forward takes along from the original
 // message besides its text: a reply the images it quotes, a forward all
 // attachments. What was encrypted stays so, also in the draft.
 func (ops *composeOps) addOriginalContent(ctx context.Context, compose *smtp.ComposeMessage, original *originalMessage, mode string) {
 	log := logging.WithComponent("composeOps")
+	compose.RemoteImagesAllowed = ops.remoteImagesAllowed(original.FromEmail)
 	if original.notDecrypted {
 		compose.OriginalNotDecrypted = true
 		return
@@ -1108,7 +1175,7 @@ func parseAddressList(s string) []smtp.Address {
 				Address: strings.TrimSpace(msgAddr.Email),
 			})
 		}
-		if len(addrs) > 0 && addrs[0].Address != "" {
+		if len(addrs) == 0 || addrs[0].Address != "" {
 			return addrs
 		}
 	}

@@ -1206,6 +1206,22 @@ func (s *Store) UpdateBodiesBatch(updates []BodyUpdate) error {
 	return nil
 }
 
+// GetSenderByMessageID returns the sender address of the message with this
+// Message-ID header, with or without angle brackets, or "" if it is unknown.
+func (s *Store) GetSenderByMessageID(accountID, messageID string) (string, error) {
+	bare := strings.Trim(messageID, "<> ")
+	if bare == "" {
+		return "", nil
+	}
+	var sender sql.NullString
+	err := s.db.QueryRow("SELECT from_email FROM messages WHERE account_id = ? AND message_id IN (?, ?) LIMIT 1",
+		accountID, bare, "<"+bare+">").Scan(&sender)
+	if err != nil && err != sql.ErrNoRows {
+		return "", fmt.Errorf("failed to get sender: %w", err)
+	}
+	return sender.String, nil
+}
+
 // GetSMIMERawBody returns the raw S/MIME body bytes for a message (for on-view decryption/verification)
 func (s *Store) GetSMIMERawBody(messageID string) ([]byte, error) {
 	var rawBody []byte

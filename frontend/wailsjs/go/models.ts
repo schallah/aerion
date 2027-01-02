@@ -2759,6 +2759,7 @@ export namespace smtp {
 	    attachments_incomplete?: boolean;
 	    missing_attachments?: string[];
 	    original_not_decrypted?: boolean;
+	    remote_images_allowed?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ComposeMessage(source);
@@ -2785,6 +2786,7 @@ export namespace smtp {
 	        this.attachments_incomplete = source["attachments_incomplete"];
 	        this.missing_attachments = source["missing_attachments"];
 	        this.original_not_decrypted = source["original_not_decrypted"];
+	        this.remote_images_allowed = source["remote_images_allowed"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

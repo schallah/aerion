@@ -15,7 +15,6 @@ import (
 	"github.com/hkdb/aerion/internal/credentials"
 	"github.com/hkdb/aerion/internal/database"
 	"github.com/hkdb/aerion/internal/draft"
-	"github.com/hkdb/aerion/internal/email"
 	"github.com/hkdb/aerion/internal/folder"
 	"github.com/hkdb/aerion/internal/imap"
 	"github.com/hkdb/aerion/internal/ipc"
@@ -40,6 +39,8 @@ type ComposerConfig struct {
 	MessageID  string // Original message ID (for reply/forward)
 	DraftID    string // Draft ID to resume editing
 	MailtoURL  string // External mailto: URL to pre-fill (detached mode)
+
+	ImagesLoaded bool // The user already loaded the remote images of this message
 }
 
 // ComposeMode represents the compose mode data returned to the frontend.
@@ -244,6 +245,9 @@ func (c *ComposerApp) Startup(ctx context.Context) {
 		smimeVerifier:   smimeVerifier,
 		pgpDecryptor:    c.pgpDecryptor,
 		pgpVerifier:     pgpVerifier,
+
+		settingsStore:       c.settingsStore,
+		imageAllowlistStore: settings.NewImageAllowlistStore(db),
 	}
 
 	// Connect to main window's IPC server
@@ -623,7 +627,13 @@ func (c *ComposerApp) GetDraft() (*smtp.ComposeMessage, error) {
 	if c.currentDraft == nil {
 		return nil, nil
 	}
-	return c.draftToComposeMessage(c.currentDraft), nil
+	compose, err := c.draftOps.toComposeMessage(c.currentDraft)
+	if err != nil {
+		return nil, err
+	}
+	c.composeOps.blockDraftImages(c.currentDraft.AccountID, compose)
+	compose.RemoteImagesAllowed = compose.RemoteImagesAllowed || c.config.ImagesLoaded
+	return compose, nil
 }
 
 // PrepareReply builds a ComposeMessage for the current mode.
@@ -689,12 +699,9 @@ func (c *ComposerApp) PrepareReply() (*smtp.ComposeMessage, error) {
 
 	c.originalMessage = msg
 	original := c.composeOps.openOriginal(c.ctx, msg)
-	if original.decrypted != nil {
-		// A remote image could tell its server what was encrypted
-		original.BodyHTML = sharedSanitizer.SanitizeWithRemoteImageBlocking(original.BodyHTML)
-	}
 	c.composeMessage = c.buildReplyMessage(original.Message, c.config.Mode)
 	c.composeOps.addOriginalContent(c.ctx, c.composeMessage, original, c.config.Mode)
+	c.composeMessage.RemoteImagesAllowed = c.composeMessage.RemoteImagesAllowed || c.config.ImagesLoaded
 	return c.composeMessage, nil
 }
 
@@ -902,9 +909,41 @@ func (c *ComposerApp) syncDraftToIMAP(ctx context.Context, localDraft *draft.Dra
 	c.notifyDraftSaved(localDraft.AccountID, localDraft.ID)
 }
 
+// draftUploadTimeout limits how long a closed window keeps running to upload
+// its draft. What is not uploaded by then follows at the next start.
+const draftUploadTimeout = time.Minute
+
 // CloseWindow requests the window to close.
 func (c *ComposerApp) CloseWindow() {
 	wailsRuntime.Quit(c.ctx)
+}
+
+// BeforeClose is called however the window is closed. The window disappears at
+// once, but this process ends only after a draft saved just now is on the server.
+func (c *ComposerApp) BeforeClose(ctx context.Context) (prevent bool) {
+	wailsRuntime.WindowHide(ctx)
+	if !c.waitForDraftSync(draftUploadTimeout) {
+		log := logging.WithComponent("composer")
+		log.Warn().Msg("Closing before the draft is on the server")
+	}
+	return false
+}
+
+// waitForDraftSync waits until the last saved draft is uploaded and reports
+// whether that happened in time.
+func (c *ComposerApp) waitForDraftSync(timeout time.Duration) bool {
+	c.draftSyncMu.Lock()
+	done := c.draftSyncDone
+	c.draftSyncMu.Unlock()
+	if done == nil {
+		return true
+	}
+	select {
+	case <-done:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
 }
 
 // PickAttachmentFiles opens a file picker dialog and returns the selected files as attachments.
@@ -920,12 +959,6 @@ func (c *ComposerApp) ReadFileAsAttachment(filePath string) (*ComposerAttachment
 // ============================================================================
 // Helper methods
 // ============================================================================
-
-// draftToComposeMessage converts a draft to a ComposeMessage.
-// If the draft is encrypted (S/MIME or PGP), decrypts the body first.
-func (c *ComposerApp) draftToComposeMessage(d *draft.Draft) *smtp.ComposeMessage {
-	return c.draftOps.toComposeMessage(d)
-}
 
 // buildReplyMessage builds a compose message for reply/forward.
 // This is a simplified version of the logic in app.go PrepareReply.
@@ -985,32 +1018,7 @@ func (c *ComposerApp) buildReplyMessage(msg *message.Message, mode string) *smtp
 		// Leave empty for user to fill
 	}
 
-	// Build quoted body
-	dateStr := msg.Date.Format("Mon, Jan 2 2006 at 3:04:05 PM MST")
-	sender := msg.FromEmail
-	if msg.FromName != "" {
-		sender = msg.FromName + " <" + msg.FromEmail + ">"
-	}
-
-	// Plaintext quote source: prefer the original's text part, but fall back to
-	// deriving it from HTML so HTML-only originals still produce a real quote
-	// (msg.BodyText is empty for HTML-only mail).
-	quotedText := msg.BodyText
-	if strings.TrimSpace(quotedText) == "" && msg.BodyHTML != "" {
-		quotedText = email.ExtractPlainTextFromHTML(msg.BodyHTML)
-	}
-
-	var htmlBody, textBody string
-	if mode == "forward" {
-		htmlBody = fmt.Sprintf("<br><br>---------- Forwarded message ----------<br>From: %s<br>Subject: %s<br>Date: %s<br>To: %s<br><br>%s",
-			escapeHTML(sender), escapeHTML(msg.Subject), escapeHTML(dateStr), escapeHTML(msg.ToList), messageHTML(msg))
-		textBody = fmt.Sprintf("\n\n---------- Forwarded message ----------\nFrom: %s\nSubject: %s\nDate: %s\nTo: %s\n\n%s",
-			sender, msg.Subject, dateStr, msg.ToList, quotedText)
-	} else {
-		citation := fmt.Sprintf("On %s, %s wrote:", dateStr, sender)
-		htmlBody = fmt.Sprintf("<br><br>%s<br><blockquote type=\"cite\">%s</blockquote>", escapeHTML(citation), messageHTML(msg))
-		textBody = fmt.Sprintf("\n\n%s\n%s", citation, quoteText(quotedText))
-	}
+	htmlBody, textBody := quotedBody(msg, mode)
 
 	return &smtp.ComposeMessage{
 		From:      from,

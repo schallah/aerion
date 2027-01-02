@@ -54,6 +54,7 @@
   import { WindowShow, WindowHide, EventsOn } from '../wailsjs/runtime/runtime'
   import { _ } from '$lib/i18n'
   import { logger } from '$lib/logger'
+  import { draftErrorKey } from '$lib/draftError'
 
   // Component refs for keyboard navigation. Plain `let` (not $state) is
   // intentional: svelte-check warns "Changing its value will not correctly
@@ -719,7 +720,7 @@
 
     // Check if detached mode is preferred
     if (getComposerMode() === 'detached') {
-      OpenComposerWindow(accountId, 'new', '', '', '')
+      OpenComposerWindow(accountId, 'new', '', '', '', false)
       return
     }
 
@@ -748,7 +749,7 @@
       console.error('Failed to load draft:', err)
       addToast({
         type: 'error',
-        message: $_('composer.failedToLoadDraft'),
+        message: $_(draftErrorKey(err)),
       })
     }
   }
@@ -799,7 +800,7 @@
 
     // Check if detached mode is preferred for mailto
     if (getMailtoMode() === 'detached' && rawMailtoURL) {
-      OpenComposerWindow(accountId, 'new', '', '', rawMailtoURL)
+      OpenComposerWindow(accountId, 'new', '', '', rawMailtoURL, false)
       return
     }
 
@@ -827,7 +828,7 @@
 
     // Force detached composer when in focus mode — preserves the focused view
     if (focusMode !== 'off') {
-      OpenComposerWindow(accountId, mode, messageId, '', '')
+      OpenComposerWindow(accountId, mode, messageId, '', '', imagesLoaded || false)
       return
     }
 
@@ -858,6 +859,7 @@
     showComposer = false
     composerAccountId = null
     composerInitialMessage = null
+    composerImagesLoaded = false
   }
 
   // Pane sizing state

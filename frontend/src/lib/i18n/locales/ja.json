@@ -207,6 +207,7 @@
     "senderCertUnavailable": "署名または暗号化できません: 選択した送信者に有効な証明書またはキーがありません",
     "noRecipients": "宛先を少なくとも 1 人追加してください",
     "failedToLoadDraft": "下書きを読み込めませんでした",
+    "draftNotDecrypted": "この下書きは暗号化されており、対応する鍵がないため復号できませんでした。内容は変更されていません。",
     "certImported": "{email} の証明書をインポートしました",
     "pgpKeyImported": "{email} の PGP キーをインポートしました",
     "close": "閉じる",

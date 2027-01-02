@@ -195,7 +195,7 @@ func (a *App) handleComposerDraftDeleted(payload ipc.DraftDeletedPayload) {
 // OpenComposerWindow spawns a new detached composer window.
 // This creates a separate process of the same executable with composer mode flags.
 // If mailtoURL is non-empty, the --mailto flag is appended for the composer to handle.
-func (a *App) OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL string) error {
+func (a *App) OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL string, imagesLoaded bool) error {
 	log := logging.WithComponent("app.ipc")
 
 	if a.ipcServer == nil || a.ipcTokenMgr == nil {
@@ -227,6 +227,10 @@ func (a *App) OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL 
 	// Add mailto URL if provided
 	if mailtoURL != "" {
 		args = append(args, "--mailto", mailtoURL)
+	}
+
+	if imagesLoaded {
+		args = append(args, "--images-loaded")
 	}
 
 	// Forward the parent's logging options so a capture session covers the

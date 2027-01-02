@@ -207,6 +207,7 @@
     "senderCertUnavailable": "Impossible de signer ou de chiffrer : aucun certificat ou clé valide pour l'expéditeur sélectionné",
     "noRecipients": "Veuillez ajouter au moins un destinataire",
     "failedToLoadDraft": "Échec du chargement du brouillon",
+    "draftNotDecrypted": "Ce brouillon est chiffré et n'a pas pu être déchiffré, car la clé correspondante est absente. Rien n'a été modifié.",
     "certImported": "Certificat importé pour {email}",
     "pgpKeyImported": "Clé PGP importée pour {email}",
     "close": "Fermer",

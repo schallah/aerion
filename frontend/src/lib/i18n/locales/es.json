@@ -207,6 +207,7 @@
     "senderCertUnavailable": "No se puede firmar ni cifrar: no hay un certificado o una clave válidos para el remitente seleccionado",
     "noRecipients": "Agrega al menos un destinatario",
     "failedToLoadDraft": "No se pudo cargar el borrador",
+    "draftNotDecrypted": "Este borrador está cifrado y no se pudo descifrar porque falta la clave correspondiente. No se ha modificado nada.",
     "certImported": "Certificado importado para {email}",
     "pgpKeyImported": "Clave PGP importada para {email}",
     "close": "Cerrar",

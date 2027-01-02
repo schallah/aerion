@@ -9,6 +9,7 @@
   import SpellSuggestionMenu from './lib/spellcheck/SpellSuggestionMenu.svelte'
   import { _ } from '$lib/i18n'
   import { createComposerWindowApi } from '$lib/composerApi'
+  import { draftErrorKey } from '$lib/draftError'
   import { getShowTitleBar, getNativeTitleBar, setShowTitleBar, setNativeTitleBar, setDarkComposerBody } from '$lib/stores/settings.svelte'
   import { initTheme, handleThemeChanged, handleSystemThemeEvent, handleMediaQueryChange, type ThemeMode } from '$lib/stores/theme.svelte'
   import { initCustomThemes } from '$lib/stores/customThemes.svelte'
@@ -147,7 +148,7 @@
       }
     } catch (err) {
       console.error('Failed to initialize composer:', err)
-      error = String(err)
+      error = composeMode?.draftId ? $_(draftErrorKey(err)) : String(err)
     } finally {
       loading = false
     }

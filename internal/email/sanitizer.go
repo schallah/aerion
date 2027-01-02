@@ -2,6 +2,7 @@
 package email
 
 import (
+	stdhtml "html"
 	"regexp"
 	"strings"
 
@@ -16,6 +17,13 @@ type Sanitizer struct {
 
 // remoteBackgroundAttrRe is the only shape the background= attribute may take.
 var remoteBackgroundAttrRe = regexp.MustCompile(`^https?://[^\s"'<>]+$`)
+
+// remoteImageTag matches img tags with http/https sources, remoteImageSrc their
+// source.
+var (
+	remoteImageTag = regexp.MustCompile(`(?i)<img([^>]*)\ssrc=["'](https?://[^"']+)["']([^>]*)>`)
+	remoteImageSrc = regexp.MustCompile(`(?i)\ssrc=["'](https?://[^"']+)["']`)
+)
 
 // NewSanitizer creates a new HTML sanitizer configured for email content
 func NewSanitizer() *Sanitizer {
@@ -257,21 +265,26 @@ func removeStyleTags(html string) string {
 // BlockRemoteImages replaces remote image sources with a placeholder SVG,
 // storing the original URL in a data-original-src attribute for later restoration.
 func BlockRemoteImages(html string) string {
-	// Match img tags with http/https sources
-	re := regexp.MustCompile(`(?i)<img([^>]*)\ssrc=["'](https?://[^"']+)["']([^>]*)>`)
+	return BlockRemoteImagesExcept(html, nil)
+}
 
-	result := re.ReplaceAllStringFunc(html, func(match string) string {
-		// Extract the original src
-		srcRe := regexp.MustCompile(`(?i)src=["'](https?://[^"']+)["']`)
-		srcMatch := srcRe.FindStringSubmatch(match)
-		if len(srcMatch) < 2 {
-			return match
+// BlockRemoteImagesExcept is BlockRemoteImages for all images but those with a
+// URL in keep.
+func BlockRemoteImagesExcept(html string, keep map[string]bool) string {
+	result := remoteImageTag.ReplaceAllStringFunc(html, func(tag string) string {
+		src := remoteImageSrc.FindStringSubmatch(tag)
+		if len(src) < 2 {
+			return tag
+		}
+		// The attribute is already escaped, a second time would break URLs with "&"
+		url := stdhtml.UnescapeString(src[1])
+		if keep[url] {
+			return tag
 		}
 
-		originalSrc := srcMatch[1]
-
 		// Replace with a placeholder, storing original URL in data attribute
-		return srcRe.ReplaceAllString(match, `src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect fill='%23ddd' width='100' height='100'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23666' font-size='12'%3EImage blocked%3C/text%3E%3C/svg%3E" data-original-src="`+escapeHTML(originalSrc)+`"`)
+		blocked := ` src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect fill='%23ddd' width='100' height='100'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23666' font-size='12'%3EImage blocked%3C/text%3E%3C/svg%3E" data-original-src="` + escapeHTML(url) + `"`
+		return strings.Replace(tag, src[0], blocked, 1)
 	})
 
 	// Block remote URLs in CSS url() / image-set() references. Handles all
@@ -289,6 +302,17 @@ func BlockRemoteImages(html string) string {
 	result = bgAttrRe.ReplaceAllString(result, `background=""`)
 
 	return result
+}
+
+// RemoteImages returns the URLs of the remote images in html.
+func RemoteImages(html string) map[string]bool {
+	urls := map[string]bool{}
+	for _, tag := range remoteImageTag.FindAllString(html, -1) {
+		if src := remoteImageSrc.FindStringSubmatch(tag); len(src) > 1 {
+			urls[stdhtml.UnescapeString(src[1])] = true
+		}
+	}
+	return urls
 }
 
 // escapeHTML escapes HTML special characters for use in attributes

@@ -94,6 +94,10 @@ type ComposeMessage struct {
 	// Set on a prepared reply or forward when the original is encrypted and
 	// could not be decrypted, so its text and attachments are missing.
 	OriginalNotDecrypted bool `json:"original_not_decrypted,omitempty"`
+
+	// Remote images are blocked in a prepared message. Set when the user
+	// allowed them, for everyone or for the sender of the original.
+	RemoteImagesAllowed bool `json:"remote_images_allowed,omitempty"`
 }
 
 // AllRecipients returns all recipients (To + Cc + Bcc)

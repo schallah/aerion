@@ -207,6 +207,7 @@
     "senderCertUnavailable": "Impossibile firmare o cifrare: nessun certificato o chiave valida per il mittente selezionato",
     "noRecipients": "Per favore aggiungi almeno un destinatario",
     "failedToLoadDraft": "Impossibile caricare la bozza",
+    "draftNotDecrypted": "Questa bozza è crittografata e non è stato possibile decifrarla perché manca la chiave corrispondente. Non è stato modificato nulla.",
     "certImported": "Certificato importato per {email}",
     "pgpKeyImported": "Chiave PGP importata per {email}",
     "close": "Chiudi",

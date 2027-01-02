@@ -207,6 +207,7 @@
     "senderCertUnavailable": "Não é possível assinar ou criptografar: nenhum certificado ou chave válida para o remetente selecionado",
     "noRecipients": "Adicione pelo menos um destinatário",
     "failedToLoadDraft": "Falha ao carregar o rascunho",
+    "draftNotDecrypted": "Este rascunho está criptografado e não pôde ser descriptografado porque falta a chave correspondente. Nada foi alterado.",
     "certImported": "Certificado importado para {email}",
     "pgpKeyImported": "Chave PGP importada para {email}",
     "close": "Fechar",

@@ -207,6 +207,7 @@
     "senderCertUnavailable": "无法签署或加密：所选发件人没有有效的证书或密钥",
     "noRecipients": "请至少添加一位收件人",
     "failedToLoadDraft": "加载草稿失败",
+    "draftNotDecrypted": "此草稿已加密，由于缺少匹配的密钥而无法解密。未作任何更改。",
     "certImported": "已导入 {email} 的证书",
     "pgpKeyImported": "已导入 {email} 的 PGP 密钥",
     "close": "关闭",

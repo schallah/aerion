@@ -207,6 +207,7 @@
     "senderCertUnavailable": "Không thể ký hoặc mã hóa: không có chứng chỉ hay khóa hợp lệ cho người gửi đã chọn",
     "noRecipients": "Vui lòng thêm ít nhất một người nhận",
     "failedToLoadDraft": "Không thể tải bản nháp",
+    "draftNotDecrypted": "Bản nháp này đã được mã hóa và không thể giải mã vì thiếu khóa tương ứng. Không có gì bị thay đổi.",
     "certImported": "Đã nhập chứng chỉ cho {email}",
     "pgpKeyImported": "Đã nhập khóa PGP cho {email}",
     "close": "Đóng",

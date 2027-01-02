@@ -500,7 +500,7 @@ export function NotifyStartupComplete():Promise<void>;
 
 export function OpenAttachment(arg1:string,arg2:boolean):Promise<void>;
 
-export function OpenComposerWindow(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<void>;
+export function OpenComposerWindow(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:boolean):Promise<void>;
 
 export function OpenEncryptedAttachment(arg1:string,arg2:string,arg3:number,arg4:boolean):Promise<void>;
 

@@ -207,6 +207,7 @@
     "senderCertUnavailable": "Cannot sign or encrypt: no valid certificate or key for the selected sender",
     "noRecipients": "Please add at least one recipient",
     "failedToLoadDraft": "Failed to load draft",
+    "draftNotDecrypted": "This draft is encrypted and could not be decrypted because the matching key is missing. Nothing was changed.",
     "certImported": "Certificate imported for {email}",
     "pgpKeyImported": "PGP key imported for {email}",
     "close": "Close",

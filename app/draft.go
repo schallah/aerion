@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -507,63 +508,24 @@ func (ops *draftOps) syncToIMAP(ctx context.Context, localDraft *draft.Draft, ms
 	return draftsFolder
 }
 
+// errDraftNotDecrypted is returned for an encrypted draft the account has no
+// fitting key for. The frontend knows it by this text (lib/draftError.ts).
+var errDraftNotDecrypted = errors.New("draft cannot be decrypted")
+
 // toComposeMessage converts a draft to a ComposeMessage, decrypting the body
-// (S/MIME or PGP) if the draft is encrypted.
-func (ops *draftOps) toComposeMessage(d *draft.Draft) *smtp.ComposeMessage {
-	bodyHTML := d.BodyHTML
-	bodyText := d.BodyText
-	encryptMessage := false
-	pgpEncryptMessage := false
-	var attachments []smtp.Attachment
-
-	// Determine the identity email for decryption
-	identityEmail := ops.getIdentityEmail(d)
-
-	// S/MIME encrypted draft
-	if d.Encrypted && len(d.EncryptedBody) > 0 {
-		decrypted, decErr := ops.smimeDecryptor.DecryptBytes(d.AccountID, identityEmail, d.EncryptedBody)
-		if decErr != nil {
+// if it is encrypted. It returns errDraftNotDecrypted if that fails: the draft
+// must not be edited or uploaded without its content then.
+func (ops *draftOps) toComposeMessage(d *draft.Draft) (*smtp.ComposeMessage, error) {
+	payload := draftBodyPayload{BodyHTML: d.BodyHTML, BodyText: d.BodyText}
+	if d.Encrypted || d.PGPEncrypted {
+		var err error
+		if payload, err = ops.decryptDraftBody(d); err != nil {
 			log := logging.WithComponent("draft")
-			log.Error().Err(decErr).Str("draftID", d.ID).Msg("Failed to decrypt S/MIME draft body")
-		}
-		if decErr == nil {
-			var payload draftBodyPayload
-			unmarshalErr := json.Unmarshal(decrypted, &payload)
-			if unmarshalErr != nil {
-				log := logging.WithComponent("draft")
-				log.Error().Err(unmarshalErr).Str("draftID", d.ID).Msg("Failed to unmarshal decrypted S/MIME draft body")
-			}
-			if unmarshalErr == nil {
-				bodyHTML = payload.BodyHTML
-				bodyText = payload.BodyText
-				attachments = payload.Attachments
-				encryptMessage = true
-			}
+			log.Error().Err(err).Str("draftID", d.ID).Msg("Failed to decrypt draft body")
+			return nil, errDraftNotDecrypted
 		}
 	}
-
-	// PGP encrypted draft (mutually exclusive with S/MIME)
-	if !d.Encrypted && d.PGPEncrypted && len(d.PGPEncryptedBody) > 0 {
-		decrypted, decErr := ops.pgpDecryptor.DecryptBytes(d.AccountID, identityEmail, d.PGPEncryptedBody)
-		if decErr != nil {
-			log := logging.WithComponent("draft")
-			log.Error().Err(decErr).Str("draftID", d.ID).Msg("Failed to decrypt PGP draft body")
-		}
-		if decErr == nil {
-			var payload draftBodyPayload
-			unmarshalErr := json.Unmarshal(decrypted, &payload)
-			if unmarshalErr != nil {
-				log := logging.WithComponent("draft")
-				log.Error().Err(unmarshalErr).Str("draftID", d.ID).Msg("Failed to unmarshal decrypted PGP draft body")
-			}
-			if unmarshalErr == nil {
-				bodyHTML = payload.BodyHTML
-				bodyText = payload.BodyText
-				attachments = payload.Attachments
-				pgpEncryptMessage = true
-			}
-		}
-	}
+	attachments := payload.Attachments
 
 	// For non-encrypted drafts, restore attachments from separate column
 	if !d.Encrypted && !d.PGPEncrypted && len(d.AttachmentsData) > 0 {
@@ -579,15 +541,30 @@ func (ops *draftOps) toComposeMessage(d *draft.Draft) *smtp.ComposeMessage {
 		Bcc:               parseAddressList(d.BccList),
 		ReplyTo:           parseReplyTo(d.ReplyTo),
 		Subject:           d.Subject,
-		HTMLBody:          bodyHTML,
-		TextBody:          bodyText,
+		HTMLBody:          payload.BodyHTML,
+		TextBody:          payload.BodyText,
 		Attachments:       attachments,
 		InReplyTo:         d.InReplyToID,
 		SignMessage:       d.SignMessage,
-		EncryptMessage:    encryptMessage,
+		EncryptMessage:    d.Encrypted,
 		PGPSignMessage:    d.PGPSignMessage,
-		PGPEncryptMessage: pgpEncryptMessage,
+		PGPEncryptMessage: !d.Encrypted && d.PGPEncrypted,
+	}, nil
+}
+
+// decryptDraftBody returns the content of an encrypted draft.
+func (ops *draftOps) decryptDraftBody(d *draft.Draft) (payload draftBodyPayload, err error) {
+	identityEmail := ops.getIdentityEmail(d)
+	var decrypted []byte
+	if d.Encrypted {
+		decrypted, err = ops.smimeDecryptor.DecryptBytes(d.AccountID, identityEmail, d.EncryptedBody)
+	} else {
+		decrypted, err = ops.pgpDecryptor.DecryptBytes(d.AccountID, identityEmail, d.PGPEncryptedBody)
 	}
+	if err != nil {
+		return payload, err
+	}
+	return payload, json.Unmarshal(decrypted, &payload)
 }
 
 // getIdentityEmail returns the email address for the draft's identity.
@@ -744,7 +721,12 @@ func (a *App) SyncPendingDrafts(accountID string) error {
 	log.Info().Int("count", len(pending)).Str("accountID", accountID).Msg("Syncing pending drafts")
 
 	for _, d := range pending {
-		msg := a.draftToComposeMessage(d)
+		msg, msgErr := a.draftOps.toComposeMessage(d)
+		if msgErr != nil {
+			// The server may still have an older copy, leave that alone
+			_ = a.draftStore.UpdateSyncStatus(d.ID, draft.SyncStatusFailed, d.IMAPUID, d.FolderID, msgErr.Error())
+			continue
+		}
 		a.syncDraftToIMAP(a.ctx, d, *msg)
 	}
 
@@ -770,12 +752,6 @@ func (a *App) syncAllPendingDrafts() {
 			log.Warn().Err(err).Str("accountID", acc.ID).Msg("Failed to sync pending drafts")
 		}
 	}
-}
-
-// draftToComposeMessage converts a draft to a ComposeMessage.
-// If the draft is encrypted (S/MIME or PGP), decrypts the body first.
-func (a *App) draftToComposeMessage(d *draft.Draft) *smtp.ComposeMessage {
-	return a.draftOps.toComposeMessage(d)
 }
 
 // DeleteDraft deletes a draft from local DB and IMAP
@@ -840,7 +816,12 @@ func (a *App) GetDraft(id string) (*DraftLoadResult, error) {
 	}
 	if d != nil {
 		log.Debug().Str("id", id).Str("draftID", d.ID).Msg("Resolved draft for editing")
-		return &DraftLoadResult{DraftID: d.ID, Message: a.draftToComposeMessage(d)}, nil
+		compose, composeErr := a.draftOps.toComposeMessage(d)
+		if composeErr != nil {
+			return nil, composeErr
+		}
+		a.composeOps.blockDraftImages(d.AccountID, compose)
+		return &DraftLoadResult{DraftID: d.ID, Message: compose}, nil
 	}
 
 	// Not a draft row and not a Drafts-folder message: fall back to the

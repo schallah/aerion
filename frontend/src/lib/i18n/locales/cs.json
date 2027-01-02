@@ -207,6 +207,7 @@
     "senderCertUnavailable": "Nelze podepsat ani zašifrovat: pro vybraného odesílatele není k dispozici platný certifikát ani klíč",
     "noRecipients": "Přidejte prosím alespoň jednoho příjemce",
     "failedToLoadDraft": "Nepodařilo se načíst koncept",
+    "draftNotDecrypted": "Tento koncept je zašifrovaný a nepodařilo se jej dešifrovat, protože chybí odpovídající klíč. Nic se nezměnilo.",
     "certImported": "Certifikát importován pro {email}",
     "pgpKeyImported": "PGP klíč importován pro {email}",
     "close": "Zavřít",

@@ -120,7 +120,7 @@ Details: [docs/AI_AGENTS.md](docs/AI_AGENTS.md)
 |---|---|---|
 | Undo could delete the last copy of a mail when deleting or moving it had failed halfway, for example because the connection dropped | [`fix/undo-move-loss`](https://github.com/schallah/aerion/compare/feat/open-drafts...fix/undo-move-loss), on top of `feat/open-drafts` | |
 | Mails over 50 MB, or cut off by a dropped connection, were shortened without notice when saving attachments or moving them to another account | [`fix/incomplete-download`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/incomplete-download) | |
-| One malformed event on a CalDAV server crashed Aerion at every start | [`fix/calendar-parser-panic`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/calendar-parser-panic) | |
+| One malformed event on a CalDAV server could crash Aerion again and again | [`fix/calendar-parser-panic`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/calendar-parser-panic) | |
 | The detached composer replied to the sender instead of the Reply-To address | [`fix/detached-reply-to`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/detached-reply-to) | |
 | Attachments were lost for good when the database was busy during a sync | [`fix/attachment-loss`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/attachment-loss) | [#578](https://github.com/hkdb/aerion/issues/578) |
 | Attachments with the same file name all got the content of the first one | [`fix/same-name-attachments`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/same-name-attachments) | [#580](https://github.com/hkdb/aerion/issues/580) |

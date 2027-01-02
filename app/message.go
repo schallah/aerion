@@ -203,7 +203,7 @@ func (a *App) ProcessSMIMEMessage(messageID string) (*SMIMEViewResult, error) {
 	}
 
 	// Determine the recipient identity email for targeted decryption
-	recipientEmail := a.findRecipientIdentityEmail(msg)
+	recipientEmail := a.composeOps.findRecipientIdentityEmail(msg)
 
 	// Load raw S/MIME body
 	rawBody, err := a.messageStore.GetSMIMERawBody(messageID)
@@ -329,7 +329,7 @@ func (a *App) ProcessPGPMessage(messageID string) (*PGPViewResult, error) {
 	}
 
 	// Determine the recipient identity email for targeted decryption
-	recipientEmail := a.findRecipientIdentityEmail(msg)
+	recipientEmail := a.composeOps.findRecipientIdentityEmail(msg)
 
 	// Load raw PGP body
 	rawBody, err := a.messageStore.GetPGPRawBody(messageID)
@@ -462,8 +462,8 @@ func (a *App) applyProtectedSubject(msg *message.Message, subject string) {
 
 // findRecipientIdentityEmail returns the identity email that was a recipient of the message.
 // Used for targeted decryption — matches the message's To/Cc against the account's identities.
-func (a *App) findRecipientIdentityEmail(msg *message.Message) string {
-	identities, err := a.accountStore.GetIdentities(msg.AccountID)
+func (ops *composeOps) findRecipientIdentityEmail(msg *message.Message) string {
+	identities, err := ops.accountStore.GetIdentities(msg.AccountID)
 	if err != nil || len(identities) == 0 {
 		return ""
 	}
@@ -485,7 +485,7 @@ func (a *App) findRecipientIdentityEmail(msg *message.Message) string {
 	}
 
 	// Fall back to account email
-	acc, err := a.accountStore.Get(msg.AccountID)
+	acc, err := ops.accountStore.Get(msg.AccountID)
 	if err == nil && acc != nil {
 		return acc.Email
 	}

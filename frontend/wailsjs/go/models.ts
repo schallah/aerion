@@ -2758,6 +2758,7 @@ export namespace smtp {
 	    pgp_encrypt_message: boolean;
 	    attachments_incomplete?: boolean;
 	    missing_attachments?: string[];
+	    original_not_decrypted?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ComposeMessage(source);
@@ -2783,6 +2784,7 @@ export namespace smtp {
 	        this.pgp_encrypt_message = source["pgp_encrypt_message"];
 	        this.attachments_incomplete = source["attachments_incomplete"];
 	        this.missing_attachments = source["missing_attachments"];
+	        this.original_not_decrypted = source["original_not_decrypted"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

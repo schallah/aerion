@@ -216,6 +216,12 @@ func (c *ComposerApp) Startup(ctx context.Context) {
 
 	// Initialize shared compose operations
 	attachmentStore := message.NewAttachmentStore(db)
+	smimeVerifier := smime.NewVerifier(c.smimeStore, log)
+	pgpVerifier := pgp.NewVerifier(c.pgpStore, log)
+	// Only fetches messages here, the main window does the syncing
+	syncEngine := sync.NewEngine(c.imapPool, c.accountStore, c.folderStore, c.messageStore, attachmentStore)
+	syncEngine.SetSMIMEVerifier(smimeVerifier)
+	syncEngine.SetPGPVerifier(pgpVerifier)
 	c.composeOps = composeOps{
 		accountStore:   c.accountStore,
 		folderStore:    c.folderStore,
@@ -231,9 +237,13 @@ func (c *ComposerApp) Startup(ctx context.Context) {
 		pgpEncryptor:   c.pgpEncryptor,
 		draftOps:       &c.draftOps,
 
+		messageStore:    c.messageStore,
 		attachmentStore: attachmentStore,
-		// Only fetches messages here, the main window does the syncing
-		syncEngine: sync.NewEngine(c.imapPool, c.accountStore, c.folderStore, c.messageStore, attachmentStore),
+		syncEngine:      syncEngine,
+		smimeDecryptor:  c.smimeDecryptor,
+		smimeVerifier:   smimeVerifier,
+		pgpDecryptor:    c.pgpDecryptor,
+		pgpVerifier:     pgpVerifier,
 	}
 
 	// Connect to main window's IPC server
@@ -678,8 +688,13 @@ func (c *ComposerApp) PrepareReply() (*smtp.ComposeMessage, error) {
 	}
 
 	c.originalMessage = msg
-	c.composeMessage = c.buildReplyMessage(msg, c.config.Mode)
-	c.composeOps.addOriginalAttachments(c.ctx, c.composeMessage, msg, c.config.Mode)
+	original := c.composeOps.openOriginal(c.ctx, msg)
+	if original.decrypted != nil {
+		// A remote image could tell its server what was encrypted
+		original.BodyHTML = sharedSanitizer.SanitizeWithRemoteImageBlocking(original.BodyHTML)
+	}
+	c.composeMessage = c.buildReplyMessage(original.Message, c.config.Mode)
+	c.composeOps.addOriginalContent(c.ctx, c.composeMessage, original, c.config.Mode)
 	return c.composeMessage, nil
 }
 
@@ -988,12 +1003,12 @@ func (c *ComposerApp) buildReplyMessage(msg *message.Message, mode string) *smtp
 	var htmlBody, textBody string
 	if mode == "forward" {
 		htmlBody = fmt.Sprintf("<br><br>---------- Forwarded message ----------<br>From: %s<br>Subject: %s<br>Date: %s<br>To: %s<br><br>%s",
-			escapeHTML(sender), escapeHTML(msg.Subject), escapeHTML(dateStr), escapeHTML(msg.ToList), msg.BodyHTML)
+			escapeHTML(sender), escapeHTML(msg.Subject), escapeHTML(dateStr), escapeHTML(msg.ToList), messageHTML(msg))
 		textBody = fmt.Sprintf("\n\n---------- Forwarded message ----------\nFrom: %s\nSubject: %s\nDate: %s\nTo: %s\n\n%s",
 			sender, msg.Subject, dateStr, msg.ToList, quotedText)
 	} else {
 		citation := fmt.Sprintf("On %s, %s wrote:", dateStr, sender)
-		htmlBody = fmt.Sprintf("<br><br>%s<br><blockquote type=\"cite\">%s</blockquote>", escapeHTML(citation), msg.BodyHTML)
+		htmlBody = fmt.Sprintf("<br><br>%s<br><blockquote type=\"cite\">%s</blockquote>", escapeHTML(citation), messageHTML(msg))
 		textBody = fmt.Sprintf("\n\n%s\n%s", citation, quoteText(quotedText))
 	}
 

@@ -137,6 +137,9 @@
   let attachments = $state<ComposerAttachment[]>([])
   let attachmentsIncomplete = $state(false)
   let missingAttachments = $state<string[]>([])
+
+  // The answered message is encrypted and could not be decrypted
+  let originalNotDecrypted = $state(false)
   let isDraggingOver = $state(false)
 
   // Inline images (embedded in HTML body)
@@ -191,6 +194,14 @@
   // Identity-aware cert/key info (for display in security bars)
   let smimeCertFingerprint = $state<string>('')  // First 8 hex chars of fingerprint
   let pgpKeyId = $state<string>('')  // Last 8 hex chars of fingerprint (short key ID)
+
+  // A reply to an encrypted message, or an encrypted draft. Changing the sender
+  // must not silently turn its encryption off.
+  const startedEncrypted = $derived(!!(initialMessage?.encrypt_message || initialMessage?.pgp_encrypt_message))
+  let loadingSecurity = $state(false)  // Looking up what the new sender can use
+  // Encryption is on, but the sender has no valid certificate or key for it
+  let encryptionUnavailable = $derived(!loadingSecurity &&
+    ((encryptMessage && !showEncryptOption) || (pgpEncryptMessage && !showPGPEncryptOption)))
 
   // Security mode for keyboard shortcuts (Alt+P / Alt+S activate, then s/e toggle sign/encrypt)
   let securityMode = $state<'pgp' | 'smime' | null>(null)
@@ -625,7 +636,8 @@
   function getContentHash(): string {
     const bodyContent = isPlainTextMode ? plainTextContent : (editor?.getHTML() || '')
     const attachmentNames = attachments.map(a => a.filename).join(',')
-    return `${toRecipients.length}|${ccRecipients.length}|${bccRecipients.length}|${replyToRecipients[0]?.address || ''}|${subject}|${bodyContent}|${attachmentNames}|${isPlainTextMode}`
+    const security = [signMessage, encryptMessage, pgpSignMessage, pgpEncryptMessage].join(',')
+    return `${security}|${toRecipients.length}|${ccRecipients.length}|${bccRecipients.length}|${replyToRecipients[0]?.address || ''}|${subject}|${bodyContent}|${attachmentNames}|${isPlainTextMode}`
   }
 
   // Schedule a draft save (debounced)
@@ -981,13 +993,27 @@
     editor.commands.setContent(newContent)
   }
 
+  // Keeps a message encrypted that has to stay so. Uses the given method, or the
+  // other one if the sender can only use that. If there is none, encryption
+  // stays on: sending fails then, and a draft is stored encrypted or not at all.
+  function keepEncrypted(method: 'smime' | 'pgp') {
+    const smime = method === 'smime' ? showEncryptOption || !showPGPEncryptOption : showEncryptOption && !showPGPEncryptOption
+    encryptMessage = smime
+    pgpEncryptMessage = !smime
+    // Sign with the same method, recipients often cannot read a mix of both
+    if (signMessage || pgpSignMessage) {
+      signMessage = smime && showSignOption
+      pgpSignMessage = !smime && showPGPSignOption
+    }
+  }
+
   // Update security bar visibility based on the selected identity's email
-  async function loadSMIMEForEmail(email: string) {
+  async function loadSMIMEForEmail(email: string, keep: boolean) {
     const acctId = activeAccountId
     const cert = await api.getSMIMECertificateForEmail(acctId, email)
     if (!cert || cert.isExpired) {
       signMessage = false
-      encryptMessage = false
+      if (!keep) encryptMessage = false
       return
     }
 
@@ -1000,15 +1026,15 @@
       api.getSMIMEEncryptPolicy(acctId),
     ])
     signMessage = signPolicy === 'always'
-    encryptMessage = encryptPolicy === 'always'
+    if (!keep) encryptMessage = encryptPolicy === 'always'
   }
 
-  async function loadPGPForEmail(email: string) {
+  async function loadPGPForEmail(email: string, keep: boolean) {
     const acctId = activeAccountId
     const key = await api.getPGPKeyForEmail(acctId, email)
     if (!key || key.isExpired) {
       pgpSignMessage = false
-      pgpEncryptMessage = false
+      if (!keep) pgpEncryptMessage = false
       return
     }
 
@@ -1022,31 +1048,42 @@
     ])
     // Only enable PGP defaults if S/MIME is not already active (mutual exclusivity)
     pgpSignMessage = !signMessage && pgpSignPolicy === 'always'
-    pgpEncryptMessage = !encryptMessage && pgpEncryptPolicy === 'always'
+    if (!keep) pgpEncryptMessage = !encryptMessage && pgpEncryptPolicy === 'always'
   }
 
   async function updateSecurityForIdentity(email: string) {
+    // Not even while loading may encryption be off, a draft save could run then
+    const method = encryptMessage ? 'smime' : 'pgp'
+    const keep = startedEncrypted && (encryptMessage || pgpEncryptMessage)
+
     // Reset all security state
     showSignOption = false
     showEncryptOption = false
     showPGPSignOption = false
     showPGPEncryptOption = false
     signMessage = false
-    encryptMessage = false
     pgpSignMessage = false
-    pgpEncryptMessage = false
+    if (!keep) {
+      encryptMessage = false
+      pgpEncryptMessage = false
+    }
     smimeCertFingerprint = ''
     pgpKeyId = ''
 
     if (!email) return
 
-    try { await loadSMIMEForEmail(email) } catch (err) {
+    loadingSecurity = true
+    try { await loadSMIMEForEmail(email, keep) } catch (err) {
       console.error('Failed to load S/MIME settings:', err)
     }
 
-    try { await loadPGPForEmail(email) } catch (err) {
+    try { await loadPGPForEmail(email, keep) } catch (err) {
       console.error('Failed to load PGP settings:', err)
     }
+
+    // Unless the user turned encryption off in the meantime
+    if (keep && (encryptMessage || pgpEncryptMessage)) keepEncrypted(method)
+    loadingSecurity = false
   }
 
   // Handle identity change from the From dropdown
@@ -1143,6 +1180,7 @@
 
     attachmentsIncomplete = initialMessage.attachments_incomplete || false
     missingAttachments = initialMessage.missing_attachments || []
+    originalNotDecrypted = initialMessage.original_not_decrypted || false
 
     // Restore attachments and inline images from draft/reply/forward
     // Go []byte is serialized as base64 string via JSON, but TS type says number[]
@@ -1223,20 +1261,16 @@
       }
     }
 
-    // Restore S/MIME toggles from draft
+    // Restore S/MIME and PGP toggles from draft, or turn encryption on for a
+    // reply to an encrypted message
     if (initialMessage.sign_message) {
       signMessage = true
     }
-    if (initialMessage.encrypt_message) {
-      encryptMessage = true
-    }
-
-    // Restore PGP toggles from draft
-    if ((initialMessage as any).pgp_sign_message) {
+    if (initialMessage.pgp_sign_message) {
       pgpSignMessage = true
     }
-    if ((initialMessage as any).pgp_encrypt_message) {
-      pgpEncryptMessage = true
+    if (startedEncrypted) {
+      keepEncrypted(initialMessage.encrypt_message ? 'smime' : 'pgp')
     }
   }
 
@@ -1418,6 +1452,13 @@
     } catch (err) {
       console.error('Failed to save draft:', err)
       // Still close even if save fails
+    }
+    if (saveStatus === 'error' && encryptionUnavailable) {
+      // Nothing is stored without encryption: stay open for the user to decide
+      showCloseConfirm = false
+      closeLoading = null
+      onCloseHandled?.()
+      return
     }
     showCloseConfirm = false
     closeLoading = null
@@ -2243,6 +2284,24 @@
         <Icon icon="mdi:alert" class="w-3.5 h-3.5 flex-shrink-0" />
         <span class="flex-1 min-w-0 break-words">{[$_('composer.attachmentsIncomplete'), missingAttachments.join(', ')].filter(Boolean).join(': ')}</span>
         <button onclick={() => attachmentsIncomplete = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.close')}</button>
+      </div>
+    {/if}
+
+    <!-- The answered message could not be decrypted -->
+    {#if originalNotDecrypted}
+      <div role="alert" class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
+        <Icon icon="mdi:lock-alert" class="w-3.5 h-3.5 flex-shrink-0" />
+        <span class="flex-1 min-w-0 break-words">{$_('composer.originalNotDecrypted')}</span>
+        <button onclick={() => originalNotDecrypted = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.close')}</button>
+      </div>
+    {/if}
+
+    <!-- Encrypted content, but the sender cannot encrypt: sending fails until the user decides -->
+    {#if encryptionUnavailable}
+      <div role="alert" class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
+        <Icon icon="mdi:lock-alert" class="w-3.5 h-3.5 flex-shrink-0" />
+        <span class="flex-1 min-w-0 break-words">{$_('composer.encryptionUnavailable')}</span>
+        <button onclick={() => { encryptMessage = false; pgpEncryptMessage = false }} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('composer.turnOffEncryption')}</button>
       </div>
     {/if}
 

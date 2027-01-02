@@ -90,6 +90,10 @@ type ComposeMessage struct {
 	// loaded. MissingAttachments has the filenames that are known.
 	AttachmentsIncomplete bool     `json:"attachments_incomplete,omitempty"`
 	MissingAttachments    []string `json:"missing_attachments,omitempty"`
+
+	// Set on a prepared reply or forward when the original is encrypted and
+	// could not be decrypted, so its text and attachments are missing.
+	OriginalNotDecrypted bool `json:"original_not_decrypted,omitempty"`
 }
 
 // AllRecipients returns all recipients (To + Cc + Bcc)

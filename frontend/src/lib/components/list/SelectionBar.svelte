@@ -37,7 +37,7 @@
   }: Props = $props()
 
   // Below this width the labels no longer fit, the icons keep their tooltips
-  const LABEL_MIN_WIDTH = 360
+  const LABEL_MIN_WIDTH = 380
   let width = $state(0)
   const showLabels = $derived(width >= LABEL_MIN_WIDTH)
 
@@ -49,16 +49,16 @@
 {#snippet action(icon: string, label: string, title: string, onclick: () => void, danger: boolean = false)}
   <button
     type="button"
-    class="flex min-w-0 flex-col items-center gap-0.5 rounded-md px-2 py-1 transition-colors {danger
+    class="flex flex-shrink-0 flex-col items-center gap-0.5 rounded-md px-1.5 py-1 transition-colors {danger
       ? 'text-destructive hover:bg-destructive/10'
       : 'text-foreground hover:bg-muted'}"
     {title}
     aria-label={title}
     {onclick}
   >
-    <Icon {icon} class="h-5 w-5 flex-shrink-0" />
+    <Icon {icon} class="h-5 w-5" />
     {#if showLabels}
-      <span class="max-w-full truncate text-[11px] leading-tight">{label}</span>
+      <span class="max-w-20 truncate text-[11px] leading-tight">{label}</span>
     {/if}
   </button>
 {/snippet}
@@ -81,7 +81,8 @@
   >
     <Icon icon="mdi:close" class="h-5 w-5" />
   </button>
-  <span class="mr-auto whitespace-nowrap text-sm font-medium" aria-live="polite">
+  <!-- Gives way first when space is tight, the number stays readable -->
+  <span class="mr-auto min-w-0 truncate text-sm font-medium" aria-live="polite">
     {showLabels ? $_('messageList.selectedCount', { values: { count } }) : count}
   </span>
 

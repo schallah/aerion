@@ -73,6 +73,9 @@ func describeDraft(id, accountID string, msg *smtp.ComposeMessage) *coreapi.Draf
 		Cc:        fromSMTPAddresses(msg.Cc),
 		Bcc:       fromSMTPAddresses(msg.Bcc),
 		Subject:   msg.Subject,
+
+		AttachmentsIncomplete: msg.AttachmentsIncomplete,
+		MissingAttachments:    msg.MissingAttachments,
 	}
 	for _, att := range msg.Attachments {
 		if !att.Inline {
@@ -292,7 +295,7 @@ func (d draftsCoreImpl) CreateReply(ctx context.Context, req coreapi.ReplyReques
 	if original == nil {
 		return nil, errUnknownMessage
 	}
-	// PrepareReply would quote nothing, and the draft would be unencrypted.
+	// PrepareReply would quote the decrypted text, which agents do not get to see.
 	if original.SMIMEEncrypted || original.PGPEncrypted {
 		return nil, errors.New("the message is encrypted; the user has to answer it in Aerion")
 	}

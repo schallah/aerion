@@ -276,4 +276,10 @@ func TestPrepareReply_ForwardOffline(t *testing.T) {
 			t.Errorf("incomplete = %v, missing = %v, want plain.pdf", m.AttachmentsIncomplete, m.MissingAttachments)
 		}
 	}
+
+	// An agent that forwards the message is told as well
+	d := describeDraft("d1", "acct", msg)
+	if !d.AttachmentsIncomplete || !slices.Equal(d.MissingAttachments, []string{"plain.pdf"}) || !slices.Equal(d.Attachments, []string{"outlook.pdf"}) {
+		t.Errorf("draft for agents = %+v", d)
+	}
 }

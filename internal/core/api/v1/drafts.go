@@ -22,6 +22,11 @@ type Draft struct {
 	Subject     string    `json:"subject"`
 	Attachments []string  `json:"attachments,omitempty"` // filenames
 	OnServer    bool      `json:"onServer"`              // uploaded; otherwise Aerion keeps trying
+
+	// Set by CreateReply when attachments of a forwarded message could not be
+	// loaded and are not in the draft. MissingAttachments has the known filenames.
+	AttachmentsIncomplete bool     `json:"attachmentsIncomplete,omitempty"`
+	MissingAttachments    []string `json:"missingAttachments,omitempty"`
 }
 
 // DraftRequest is the input to Drafts.CreateDraft.

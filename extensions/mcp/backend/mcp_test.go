@@ -605,6 +605,34 @@ func TestSender(t *testing.T) {
 	}
 }
 
+func TestDraftResultNotes(t *testing.T) {
+	const missing, pending = "attachments of the original", "not on the mail server yet"
+	for _, c := range []struct {
+		name  string
+		draft coreapi.Draft
+		want  []string
+	}{
+		{"complete", coreapi.Draft{OnServer: true}, nil},
+		{"not uploaded", coreapi.Draft{}, []string{pending}},
+		{"attachment missing", coreapi.Draft{OnServer: true, AttachmentsIncomplete: true, MissingAttachments: []string{"a.pdf"}}, []string{missing}},
+		{"offline", coreapi.Draft{AttachmentsIncomplete: true}, []string{missing, pending}},
+	} {
+		result, err := toDraftResult(&c.draft, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := result.(draftResult)
+		if !slices.Equal(out.Missing, c.draft.MissingAttachments) {
+			t.Errorf("%s: missing = %v", c.name, out.Missing)
+		}
+		for _, text := range []string{missing, pending} {
+			if strings.Contains(out.Note, text) != slices.Contains(c.want, text) {
+				t.Errorf("%s: note = %q", c.name, out.Note)
+			}
+		}
+	}
+}
+
 func TestToolDefinitions(t *testing.T) {
 	seen := map[string]bool{}
 	for _, tool := range allTools() {

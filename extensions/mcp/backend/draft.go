@@ -45,6 +45,7 @@ type draftResult struct {
 	Bcc         []string `json:"bcc,omitempty"`
 	Subject     string   `json:"subject"`
 	Attachments []string `json:"attachments,omitempty"`
+	Missing     []string `json:"missing_attachments,omitempty"`
 	OnServer    bool     `json:"on_server"`
 	Note        string   `json:"note,omitempty"`
 }
@@ -61,11 +62,17 @@ func toDraftResult(d *coreapi.Draft, err error) (any, error) {
 		Bcc:         formatAddresses(d.Bcc),
 		Subject:     d.Subject,
 		Attachments: d.Attachments,
+		Missing:     d.MissingAttachments,
 		OnServer:    d.OnServer,
 	}
-	if !d.OnServer {
-		out.Note = "The draft is saved in Aerion but not on the mail server yet. Aerion keeps trying; do not create it again."
+	var notes []string
+	if d.AttachmentsIncomplete {
+		notes = append(notes, "Not all attachments of the original message could be loaded, so the draft lacks them. Tell the user: Aerion does not show this when the draft is opened.")
 	}
+	if !d.OnServer {
+		notes = append(notes, "The draft is saved in Aerion but not on the mail server yet. Aerion keeps trying; do not create it again.")
+	}
+	out.Note = strings.Join(notes, " ")
 	return out, nil
 }
 

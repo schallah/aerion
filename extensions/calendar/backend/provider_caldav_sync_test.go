@@ -37,6 +37,12 @@ func TestCalDAVProvider_SyncCalendar_SkipsBadResponses(t *testing.T) {
     <D:propstat><D:prop><D:getetag>"bad"</D:getetag><C:calendar-data>BEGIN:VCALENDAR
 GARBAGE</C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>
   </D:response>
+  <D:response>
+    <D:href>/cal/panic.ics</D:href>
+    <D:propstat><D:prop><D:getetag>"panic"</D:getetag><C:calendar-data>BEGIN:VCALENDAR
+X-A;B=c
+END:VCALENDAR</C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>
+  </D:response>
 </D:multistatus>`
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

@@ -353,8 +353,7 @@ func applyRecurrenceLine(ev *ical.Event, line string) {
 // VCALENDAR blob (built by event_crud.go's serializeVEVENT) and produces
 // the Google JSON shape suitable for POST/PATCH /events.
 func translateICSToGoogleJSON(icsBlob string) (googleEvent, error) {
-	dec := ical.NewDecoder(strings.NewReader(icsBlob))
-	cal, err := dec.Decode()
+	cal, err := decodeICS(icsBlob)
 	if err != nil {
 		return googleEvent{}, fmt.Errorf("ical decode: %w", err)
 	}

@@ -18,6 +18,22 @@ type ParsedObject struct {
 	Overrides []EventOverride
 }
 
+// recoverAsError is a deferred helper that turns a panic into the error of the
+// function. What calendar servers send can trip the libraries that read it, and
+// a panic in a background goroutine ends the whole application.
+func recoverAsError(operation string, err *error) {
+	if r := recover(); r != nil {
+		*err = fmt.Errorf("%s: %v", operation, r)
+	}
+}
+
+// decodeICS decodes an ICS blob. Every blob has to go through here: go-ical
+// panics on some malformed lines, such as "X-A;B=c" without a colon.
+func decodeICS(blob string) (cal *ical.Calendar, err error) {
+	defer recoverAsError("malformed calendar data", &err)
+	return ical.NewDecoder(strings.NewReader(blob)).Decode()
+}
+
 // ParseCalendarObject parses an ICS blob (one CalendarObject's full data,
 // usually a VCALENDAR wrapping one or more VEVENTs that share a UID).
 // Returns the master event with all fields except ID, CalendarID, ETag,
@@ -38,13 +54,15 @@ type ParsedObject struct {
 //     locale at parse time; if the user's tz changes later, floating
 //     events would display at a different absolute time. Documented as
 //     a known limitation.
-func ParseCalendarObject(rawICS string) (*ParsedObject, error) {
+//
+// An object the parser can't cope with is an error, never a panic.
+func ParseCalendarObject(rawICS string) (parsed *ParsedObject, err error) {
+	defer recoverAsError("parse calendar object", &err)
 	if rawICS == "" {
 		return nil, fmt.Errorf("ical: empty ICS data")
 	}
 
-	dec := ical.NewDecoder(strings.NewReader(rawICS))
-	cal, err := dec.Decode()
+	cal, err := decodeICS(rawICS)
 	if err != nil {
 		return nil, fmt.Errorf("ical decode: %w", err)
 	}

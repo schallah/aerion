@@ -174,7 +174,7 @@ func attendeesFromInput(in EventInput) ([]Attendee, *Organizer) {
 // is in self, across the master and its overrides, and drops their RSVP
 // request. It reports false when blob can't be decoded or has no such line.
 func setAttendeePartStat(blob string, self map[string]struct{}, partStat string) (string, bool) {
-	cal, err := ical.NewDecoder(strings.NewReader(blob)).Decode()
+	cal, err := decodeICS(blob)
 	if err != nil {
 		return "", false
 	}

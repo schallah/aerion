@@ -84,7 +84,7 @@ func sameReminder(existing *int, in *ReminderSpec) bool {
 func mergeVEVENT(master Event, in EventInput) (blob string, keepExceptions bool, err error) {
 	rrule := rruleText(in.Recurrence, in.IsAllDay)
 	fresh := newVEVENT(master.UID, in, rrule)
-	cal, derr := ical.NewDecoder(strings.NewReader(master.ICSBlob)).Decode()
+	cal, derr := decodeICS(master.ICSBlob)
 	masterIdx := -1
 	if derr == nil {
 		masterIdx, _ = classifyVEvents(cal)

@@ -12,6 +12,24 @@ Aerion itself is made by [@hkdb](https://github.com/hkdb) and its contributors. 
 
 **AI disclosure:** most of my changes and this text were written with an AI assistant (Claude Code).
 
+## Try it
+
+There is a test build with all changes as a Flatpak for 64-bit PCs (x86_64): **[download from Releases](https://github.com/schallah/aerion/releases)**. It is an unofficial build, not made or supported by the Aerion project.
+
+```bash
+flatpak install --user --reinstall ./Aerion-eigenbau-*-x86_64.flatpak
+flatpak run io.github.schallah.Aerion
+```
+
+- **Separate from the official version:** it is called "Aerion (Eigenbau)" in the menu and has its own profile. Both can be installed side by side. Nothing is taken over from the official version, so you add your account again.
+- **Please start with a test account.** The app works on your real mailbox: what you delete or move there is deleted or moved on the server.
+- **Gmail:** mail works with an app password. Google Calendar and Google Contacts need your own OAuth client ID, because this build does not contain the official ones.
+- **Outlook / Microsoft 365:** needs your own OAuth client ID as well.
+- **No automatic updates:** install a newer file with the same command.
+- **Remove it, including its local data:** `flatpak uninstall --user --delete-data io.github.schallah.Aerion`
+
+Found a problem in this build? Please [report it here](https://github.com/schallah/aerion/issues), not in the original project, unless it also happens in the official version.
+
 ## What is different
 
 [Mail](#mail) · [Spellcheck](#spellcheck) · [Calendar](#calendar) · [Contacts](#contacts) · [AI agents](#ai-agents) · [Fixes](#fixes)

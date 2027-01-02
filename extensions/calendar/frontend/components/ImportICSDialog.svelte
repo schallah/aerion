@@ -184,7 +184,8 @@
 </script>
 
 <Dialog.Root bind:open={() => open, handleOpenChange}>
-  <Dialog.Content class="max-w-md">
+  <!-- min-w-0: a long file name must not push the content out of the dialog -->
+  <Dialog.Content class="max-w-md [&>*]:min-w-0">
     <Dialog.Header>
       <Dialog.Title>{$_('calendar.icsImport.title')}</Dialog.Title>
       <Dialog.Description>{$_('calendar.icsImport.description')}</Dialog.Description>

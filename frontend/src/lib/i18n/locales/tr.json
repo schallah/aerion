@@ -1015,6 +1015,7 @@
     "removeAttachment": "Eki kaldır",
     "saving": "Kaydediliyor...",
     "saveAll": "Tümünü Kaydet ({count} dosya)",
+    "saveWithoutInline": "Satır içi olanlar hariç kaydet ({count} dosya)",
     "inline": "(satır içi)",
     "dangerousTitle": "Program çalıştırabilen bir dosya açılsın mı?",
     "dangerousDescription": "\"{filename}\", bilgisayarınızda kod çalıştırabilen bir dosya türüdür. Yalnızca göndericiye güveniyorsanız açın.",

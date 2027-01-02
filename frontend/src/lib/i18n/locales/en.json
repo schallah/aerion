@@ -1018,6 +1018,7 @@
     "removeAttachment": "Remove attachment",
     "saving": "Saving...",
     "saveAll": "Save All ({count} files)",
+    "saveWithoutInline": "Save Without Inline ({count} files)",
     "inline": "(inline)",
     "dangerousTitle": "Open a file that can run programs?",
     "dangerousDescription": "\"{filename}\" is a type of file that can run code on your computer. Only open it if you trust the sender.",

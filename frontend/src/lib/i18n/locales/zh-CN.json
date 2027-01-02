@@ -1015,6 +1015,7 @@
     "removeAttachment": "移除附件",
     "saving": "保存中...",
     "saveAll": "全部保存（{count} 个文件）",
+    "saveWithoutInline": "保存（不含内嵌，{count} 个文件）",
     "inline": "（内嵌）",
     "dangerousTitle": "打开可运行程序的文件？",
     "dangerousDescription": "“{filename}”是一种可在您的电脑上运行代码的文件。仅在信任发件人时才打开它。",

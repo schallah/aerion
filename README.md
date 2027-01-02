@@ -50,6 +50,7 @@ Found a problem in this build? Please [report it here](https://github.com/schall
 | Number of drafts in the sidebar | [`feat/drafts-count`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/drafts-count) | [#579](https://github.com/hkdb/aerion/issues/579) |
 | Button that opens the command launcher | [`feat/search-button`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/search-button) | [#574](https://github.com/hkdb/aerion/issues/574) |
 | Open an attachment by clicking anywhere on its row | [`feat/attachment-click`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/attachment-click) | [#223](https://github.com/hkdb/aerion/issues/223) |
+| Save all attachments except the ones embedded in the text, such as signature logos | [`feat/save-without-inline`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/save-without-inline) | |
 
 | Sender could not be verified | Sender verified |
 |---|---|

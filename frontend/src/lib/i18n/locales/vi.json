@@ -1015,6 +1015,7 @@
     "removeAttachment": "Gỡ tệp đính kèm",
     "saving": "Đang lưu...",
     "saveAll": "Lưu tất cả ({count} tệp)",
+    "saveWithoutInline": "Lưu, trừ tệp nội tuyến ({count} tệp)",
     "inline": "(nội tuyến)",
     "dangerousTitle": "Mở tệp có thể chạy chương trình?",
     "dangerousDescription": "\"{filename}\" là loại tệp có thể chạy mã trên máy tính của bạn. Chỉ mở nếu bạn tin cậy người gửi.",

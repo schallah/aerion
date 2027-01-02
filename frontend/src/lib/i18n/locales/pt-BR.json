@@ -1015,6 +1015,7 @@
     "removeAttachment": "Remover anexo",
     "saving": "Salvando...",
     "saveAll": "Salvar todos ({count} arquivos)",
+    "saveWithoutInline": "Salvar sem os incorporados ({count} arquivos)",
     "inline": "(incorporado)",
     "dangerousTitle": "Abrir um arquivo que pode executar programas?",
     "dangerousDescription": "\"{filename}\" é um tipo de arquivo que pode executar código no seu computador. Abra-o apenas se confiar no remetente.",

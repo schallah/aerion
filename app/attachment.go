@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/hkdb/aerion/internal/email"
@@ -22,9 +23,48 @@ import (
 // Attachment API - Exposed to frontend via Wails bindings
 // ============================================================================
 
-// GetAttachments returns all attachments for a message
+// GetAttachments returns all attachments for a message. IsInline is set only
+// for files the message text actually shows, see unmarkUnreferencedInline.
 func (a *App) GetAttachments(messageID string) ([]*message.Attachment, error) {
-	return a.attachmentStore.GetByMessage(messageID)
+	attachments, err := a.attachmentStore.GetByMessage(messageID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(attachments, func(att *message.Attachment) bool { return att.IsInline }) {
+		return attachments, nil
+	}
+	msg, err := a.messageStore.Get(messageID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get message: %w", err)
+	}
+	if msg == nil {
+		return nil, fmt.Errorf("message not found: %s", messageID)
+	}
+	unmarkUnreferencedInline(attachments, msg.BodyHTML)
+	return attachments, nil
+}
+
+// unmarkUnreferencedInline clears IsInline on attachments the HTML body never
+// references. Parsing marks every part with a Content-ID as inline, but some
+// mailers put one on ordinary documents too. Those must not be left out when
+// the user saves everything except embedded files.
+func unmarkUnreferencedInline(attachments []*message.Attachment, html string) {
+	for _, att := range attachments {
+		if att.IsInline && (att.ContentID == "" || !quotedHTMLReferencesCID(html, att.ContentID)) {
+			att.IsInline = false
+		}
+	}
+}
+
+// withoutInline returns the attachments that are not embedded in the text.
+func withoutInline(attachments []*message.Attachment) []*message.Attachment {
+	var regular []*message.Attachment
+	for _, att := range attachments {
+		if !att.IsInline {
+			regular = append(regular, att)
+		}
+	}
+	return regular
 }
 
 // GetAttachment returns a single attachment by ID
@@ -346,15 +386,19 @@ func (a *App) OpenFolder(path string) error {
 	return startDetached(cmd)
 }
 
-// SaveAllAttachments shows a folder picker and saves all attachments from a message to that folder
+// SaveAllAttachments shows a folder picker and saves all attachments from a message to that folder.
+// skipInline leaves out files embedded in the message text, such as signature logos.
 // Returns the folder path where files were saved, or empty string if cancelled
-func (a *App) SaveAllAttachments(messageID string) (string, error) {
+func (a *App) SaveAllAttachments(messageID string, skipInline bool) (string, error) {
 	log := logging.WithComponent("app")
 
 	// Get all attachments for the message
-	attachments, err := a.attachmentStore.GetByMessage(messageID)
+	attachments, err := a.GetAttachments(messageID)
 	if err != nil {
 		return "", fmt.Errorf("failed to get attachments: %w", err)
+	}
+	if skipInline {
+		attachments = withoutInline(attachments)
 	}
 	if len(attachments) == 0 {
 		return "", fmt.Errorf("no attachments found for message")

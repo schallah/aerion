@@ -1015,6 +1015,7 @@
     "removeAttachment": "添付ファイルを削除",
     "saving": "保存中...",
     "saveAll": "すべて保存（{count} ファイル）",
+    "saveWithoutInline": "インラインを除いて保存（{count} ファイル）",
     "inline": "（インライン）",
     "dangerousTitle": "プログラムを実行できるファイルを開きますか？",
     "dangerousDescription": "「{filename}」はコンピューター上でコードを実行できる種類のファイルです。送信者を信頼できる場合にのみ開いてください。",

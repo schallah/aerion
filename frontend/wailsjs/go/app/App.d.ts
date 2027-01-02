@@ -601,7 +601,7 @@ export function RemoveTrustedCertificate(arg1:string):Promise<void>;
 
 export function ReorderAccounts(arg1:Array<string>):Promise<void>;
 
-export function SaveAllAttachments(arg1:string):Promise<string>;
+export function SaveAllAttachments(arg1:string,arg2:boolean):Promise<string>;
 
 export function SaveAllEncryptedAttachments(arg1:string):Promise<string>;
 

@@ -27,10 +27,15 @@
   let attachments = $state<messageModels.Attachment[]>([])
   let loading = $state(false)
   let downloadingIds = $state<Set<string>>(new Set())
-  let savingAll = $state(false)
+  let saving = $state<'all' | 'regular' | null>(null)
 
   // Determine if we're in encrypted mode
   let isEncrypted = $derived(encryptedAttachments != null && encryptedAttachments.length > 0)
+
+  // Files not embedded in the text. Saving just these is only offered when it
+  // differs from saving all and there is more than one of them.
+  let regularCount = $derived(attachments.filter((att) => !att.isInline).length)
+  let canSkipInline = $derived(regularCount > 1 && regularCount < attachments.length)
 
   // Unicode direction-override characters can make "invoice\u202Efdp.exe"
   // read as "invoiceexe.pdf"; never show a name with them in it.
@@ -172,8 +177,8 @@
     }
   }
 
-  async function handleSaveAll() {
-    savingAll = true
+  async function handleSaveAll(skipInline = false) {
+    saving = skipInline ? 'regular' : 'all'
     try {
       if (isEncrypted) {
         const folder = await SaveAllEncryptedAttachments(messageId)
@@ -186,9 +191,9 @@
           ])
         }
       } else {
-        const folder = await SaveAllAttachments(messageId)
+        const folder = await SaveAllAttachments(messageId, skipInline)
         if (folder) {
-          toasts.success($_('toast.attachmentsSaved', { values: { count: attachments.length } }), [
+          toasts.success($_('toast.attachmentsSaved', { values: { count: skipInline ? regularCount : attachments.length } }), [
             {
               label: $_('attachment.openFolder'),
               onClick: () => OpenFolder(folder)
@@ -200,7 +205,7 @@
       console.error('Failed to save all attachments:', err)
       toasts.error($_('toast.failedToSaveAttachments'))
     } finally {
-      savingAll = false
+      saving = null
     }
   }
 
@@ -271,6 +276,22 @@
   </div>
 {/snippet}
 
+{#snippet saveButton(kind: 'all' | 'regular', label: string)}
+  <button
+    class="flex flex-1 items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors w-full min-w-fit justify-center border border-dashed border-border"
+    onclick={() => handleSaveAll(kind === 'regular')}
+    disabled={saving !== null}
+  >
+    {#if saving === kind}
+      <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
+      {$_('attachment.saving')}
+    {:else}
+      <Icon icon={kind === 'all' ? 'mdi:download-multiple' : 'mdi:download'} class="w-4 h-4" />
+      {label}
+    {/if}
+  </button>
+{/snippet}
+
 {#if loading && !isEncrypted}
   <div class="flex items-center gap-2 text-sm text-muted-foreground">
     <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
@@ -284,19 +305,7 @@
     {/each}
 
     {#if encryptedAttachments.length > 1}
-      <button
-        class="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors w-full justify-center border border-dashed border-border"
-        onclick={handleSaveAll}
-        disabled={savingAll}
-      >
-        {#if savingAll}
-          <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
-          {$_('attachment.saving')}
-        {:else}
-          <Icon icon="mdi:download-multiple" class="w-4 h-4" />
-          {$_('attachment.saveAll', { values: { count: encryptedAttachments.length } })}
-        {/if}
-      </button>
+      {@render saveButton('all', $_('attachment.saveAll', { values: { count: encryptedAttachments.length } }))}
     {/if}
   </div>
 {:else if attachments.length > 0}
@@ -307,19 +316,12 @@
     {/each}
 
     {#if attachments.length > 1}
-      <button
-        class="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors w-full justify-center border border-dashed border-border"
-        onclick={handleSaveAll}
-        disabled={savingAll}
-      >
-        {#if savingAll}
-          <Icon icon="mdi:loading" class="w-4 h-4 animate-spin" />
-          {$_('attachment.saving')}
-        {:else}
-          <Icon icon="mdi:download-multiple" class="w-4 h-4" />
-          {$_('attachment.saveAll', { values: { count: attachments.length } })}
+      <div class="flex flex-wrap gap-2">
+        {#if canSkipInline}
+          {@render saveButton('regular', $_('attachment.saveWithoutInline', { values: { count: regularCount } }))}
         {/if}
-      </button>
+        {@render saveButton('all', $_('attachment.saveAll', { values: { count: attachments.length } }))}
+      </div>
     {/if}
   </div>
 {/if}

@@ -928,8 +928,9 @@ func (ops *composeOps) originalInlineImages(original *originalMessage) (map[stri
 // drop. Content that is not stored comes from the server. Failures are not
 // fatal, but compose tells the composer that attachments are missing.
 func (ops *composeOps) addForwardAttachments(ctx context.Context, log zerolog.Logger, compose *smtp.ComposeMessage, msg *originalMessage) {
-	// Attachments are only known once the body was fetched
-	compose.AttachmentsIncomplete = !msg.BodyFetched
+	// Attachments are only known once the body was fetched, and not all of them
+	// in a very large message
+	compose.AttachmentsIncomplete = !msg.BodyFetched || sync.PartsMayBeMissing(msg.Size)
 
 	rows, err := ops.originalAttachments(msg)
 	if err != nil {

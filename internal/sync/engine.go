@@ -48,6 +48,12 @@ const (
 	maxInlineContentSize = 5 * 1024 * 1024   // 5MB max for inline image content (stored in DB)
 )
 
+// PartsMayBeMissing reports whether a message of this size was only parsed up
+// to the size limit, so that its last attachments are unknown.
+func PartsMayBeMissing(size int) bool {
+	return size > maxMessageSize
+}
+
 // ParsedBody holds the result of parsing a message body, including attachments
 type ParsedBody struct {
 	BodyText       string

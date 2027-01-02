@@ -1,10 +1,12 @@
 package app
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
 	"github.com/hkdb/aerion/internal/account"
+	"github.com/hkdb/aerion/internal/imap"
 	"github.com/hkdb/aerion/internal/message"
 	"github.com/hkdb/aerion/internal/smtp"
 )
@@ -38,6 +40,36 @@ func TestReplyRecipients(t *testing.T) {
 			}
 			if got := addressesOf(cc); !slices.Equal(got, tc.wantCc) {
 				t.Errorf("Cc = %v, want %v", got, tc.wantCc)
+			}
+		})
+	}
+}
+
+// TestPrepareReply_SameInBothWindows checks that both windows answer the
+// Reply-To address, and report a forward that may lack attachments.
+func TestPrepareReply_SameInBothWindows(t *testing.T) {
+	raw := []byte("From: form@y.test\r\nMessage-ID: <m1@x.test>\r\nSubject: Hello\r\nContent-Type: text/html\r\n\r\n<p>Text</p>\r\n")
+	a := newForwardApp(t, raw, func(string) (*imap.ClientConfig, error) { return nil, errors.New("offline") })
+	if _, err := a.db.Exec(`UPDATE messages SET reply_to = 'customer@z.test', size = ? WHERE id = 'm1'`, 51*1024*1024); err != nil {
+		t.Fatal(err)
+	}
+	prepare := map[string]func(mode string) *smtp.ComposeMessage{
+		"main window": func(mode string) *smtp.ComposeMessage {
+			msg, err := a.PrepareReply("m1", mode)
+			if err != nil {
+				t.Fatalf("PrepareReply: %v", err)
+			}
+			return msg
+		},
+		"detached": func(mode string) *smtp.ComposeMessage { return prepareDetached(t, a, mode) },
+	}
+	for name, prepareReply := range prepare {
+		t.Run(name, func(t *testing.T) {
+			if got := addressesOf(prepareReply("reply").To); !slices.Equal(got, []string{"customer@z.test"}) {
+				t.Errorf("To = %v, want the Reply-To address", got)
+			}
+			if !prepareReply("forward").AttachmentsIncomplete {
+				t.Error("a forward of a message over the parse limit is not reported as incomplete")
 			}
 		})
 	}

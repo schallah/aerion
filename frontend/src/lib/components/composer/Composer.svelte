@@ -136,6 +136,8 @@
 
   // Attachments
   let attachments = $state<ComposerAttachment[]>([])
+  let attachmentsIncomplete = $state(false)
+  let missingAttachments = $state<string[]>([])
   let isDraggingOver = $state(false)
 
   // Inline images (embedded in HTML body)
@@ -1143,6 +1145,9 @@
     // Set threading headers
     inReplyTo = initialMessage.in_reply_to
     references = initialMessage.references || []
+
+    attachmentsIncomplete = initialMessage.attachments_incomplete || false
+    missingAttachments = initialMessage.missing_attachments || []
 
     // Restore attachments and inline images from draft/reply/forward
     // Go []byte is serialized as base64 string via JSON, but TS type says number[]
@@ -2237,6 +2242,15 @@
 
     <!-- Attachments List -->
     <ComposerAttachmentList {attachments} onRemove={removeAttachment} />
+
+    <!-- Attachments of the forwarded message that could not be loaded -->
+    {#if attachmentsIncomplete}
+      <div role="alert" class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
+        <Icon icon="mdi:alert" class="w-3.5 h-3.5 flex-shrink-0" />
+        <span class="flex-1 min-w-0 break-words">{[$_('composer.attachmentsIncomplete'), missingAttachments.join(', ')].filter(Boolean).join(': ')}</span>
+        <button onclick={() => attachmentsIncomplete = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.close')}</button>
+      </div>
+    {/if}
 
     <!-- Missing S/MIME cert warning -->
     {#if encryptMessage && missingCertRecipients.length > 0}

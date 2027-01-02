@@ -784,6 +784,9 @@ func (a *App) Startup(ctx context.Context) {
 		pgpSigner:      a.pgpSigner,
 		pgpEncryptor:   a.pgpEncryptor,
 		draftOps:       &a.draftOps,
+
+		attachmentStore: a.attachmentStore,
+		syncEngine:      a.syncEngine,
 	}
 
 	// Initialize Google Contacts client for OAuth account contact search

@@ -228,6 +228,7 @@
     "opening": "Ouverture...",
     "attachFiles": "Joindre des fichiers",
     "filesAttached": "{count} fichier(s) joint(s)",
+    "attachmentsIncomplete": "Certaines pièces jointes du message d'origine n'ont pas pu être chargées",
     "ctrlEnterToSend": "Ctrl+Entrée pour envoyer",
     "dropToAttach": "Déposez des fichiers pour les insérer ou les joindre",
     "flatpakDndTitle": "Glisser-déposer non disponible",

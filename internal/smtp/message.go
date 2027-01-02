@@ -85,6 +85,11 @@ type ComposeMessage struct {
 	EncryptMessage     bool `json:"encrypt_message"`     // S/MIME encrypt this message
 	PGPSignMessage     bool `json:"pgp_sign_message"`    // PGP sign this message
 	PGPEncryptMessage  bool `json:"pgp_encrypt_message"` // PGP encrypt this message
+
+	// Set on a prepared forward when attachments of the original could not be
+	// loaded. MissingAttachments has the filenames that are known.
+	AttachmentsIncomplete bool     `json:"attachments_incomplete,omitempty"`
+	MissingAttachments    []string `json:"missing_attachments,omitempty"`
 }
 
 // AllRecipients returns all recipients (To + Cc + Bcc)

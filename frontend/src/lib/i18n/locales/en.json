@@ -231,6 +231,7 @@
     "opening": "Opening...",
     "attachFiles": "Attach files",
     "filesAttached": "{count} file(s) attached",
+    "attachmentsIncomplete": "Not all attachments of the original message could be loaded",
     "ctrlEnterToSend": "Ctrl+Enter to send",
     "dropToAttach": "Drop files to insert or attach",
     "flatpakDndTitle": "Drag and Drop Not Available",

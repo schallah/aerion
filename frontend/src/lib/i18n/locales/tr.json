@@ -228,6 +228,7 @@
     "opening": "Açılıyor...",
     "attachFiles": "Dosya ekle",
     "filesAttached": "{count} dosya eklendi",
+    "attachmentsIncomplete": "Özgün iletinin bazı ekleri yüklenemedi",
     "ctrlEnterToSend": "Göndermek için Ctrl+Enter",
     "dropToAttach": "Dosyaları yerleştirmek veya eklemek için bırakın",
     "flatpakDndTitle": "Sürükle ve Bırak Kullanılamıyor",

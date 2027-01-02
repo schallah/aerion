@@ -228,6 +228,7 @@
     "opening": "Abrindo...",
     "attachFiles": "Anexar arquivos",
     "filesAttached": "{count} arquivo(s) anexado(s)",
+    "attachmentsIncomplete": "Não foi possível carregar todos os anexos da mensagem original",
     "ctrlEnterToSend": "Ctrl+Enter para enviar",
     "dropToAttach": "Solte os arquivos para inserir ou anexar",
     "flatpakDndTitle": "Arrastar e soltar indisponível",

@@ -228,6 +228,7 @@
     "opening": "Apertura...",
     "attachFiles": "Allega file",
     "filesAttached": "{count} file allegati",
+    "attachmentsIncomplete": "Non è stato possibile caricare tutti gli allegati del messaggio originale",
     "ctrlEnterToSend": "Ctrl+Enter per inviare",
     "dropToAttach": "Trascina i file per inserirli o allegarli",
     "flatpakDndTitle": "Trascinamento e rilascio non disponibili",

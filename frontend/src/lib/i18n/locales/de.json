@@ -231,6 +231,7 @@
     "opening": "Wird geöffnet...",
     "attachFiles": "Dateien anhängen",
     "filesAttached": "{count} Datei(en) angehängt",
+    "attachmentsIncomplete": "Nicht alle Anhänge der ursprünglichen Nachricht konnten geladen werden",
     "ctrlEnterToSend": "Strg+Eingabe zum Senden",
     "dropToAttach": "Dateien hier ablegen zum Einfügen oder Anhängen",
     "flatpakDndTitle": "Drag & Drop nicht verfügbar",

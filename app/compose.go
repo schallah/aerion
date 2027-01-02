@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	goSync "sync"
 	"time"
 
 	goImap "github.com/emersion/go-imap/v2"
@@ -25,6 +26,7 @@ import (
 	"github.com/hkdb/aerion/internal/pgp"
 	"github.com/hkdb/aerion/internal/smime"
 	"github.com/hkdb/aerion/internal/smtp"
+	"github.com/hkdb/aerion/internal/sync"
 	"github.com/rs/zerolog"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -53,6 +55,10 @@ type composeOps struct {
 	pgpSigner      *pgp.Signer
 	pgpEncryptor   *pgp.Encryptor
 	draftOps       *draftOps // for draft cleanup on send
+
+	// For the attachments of the message being answered
+	attachmentStore *message.AttachmentStore
+	syncEngine      *sync.Engine
 }
 
 // getValidOAuthToken returns a valid OAuth token, refreshing if needed.
@@ -733,31 +739,66 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 		refs = append(refs, ensureAngleBrackets(msg.MessageID))
 	}
 
-	// Fetch inline attachments so cid: references in quoted HTML render correctly
-	var attachments []smtp.Attachment
-	inlineMap, inlineErr := a.attachmentStore.GetInlineByMessage(messageID)
+	compose := &smtp.ComposeMessage{
+		From:       from,
+		To:         to,
+		Cc:         cc,
+		Subject:    subject,
+		HTMLBody:   htmlBody,
+		TextBody:   textBody,
+		InReplyTo:  ensureAngleBrackets(msg.MessageID),
+		References: refs,
+	}
+	a.composeOps.addOriginalAttachments(a.ctx, compose, msg, mode)
+	return compose, nil
+}
+
+// addOriginalAttachments adds what a reply or forward takes along from the
+// original message: a reply the images it quotes, a forward all attachments.
+func (ops *composeOps) addOriginalAttachments(ctx context.Context, compose *smtp.ComposeMessage, msg *message.Message, mode string) {
+	log := logging.WithComponent("composeOps")
+	if mode != "forward" {
+		compose.Attachments = ops.quotedInlineAttachments(log, msg.ID, compose.HTMLBody)
+		return
+	}
+	ops.addForwardAttachments(ctx, log, compose, msg)
+}
+
+// quotedHTMLReferencesCID reports whether the quoted HTML actually references
+// the given (bracket-stripped) Content-ID. Guards against re-attaching
+// misclassified "inline" documents that the reply body never embeds (#381).
+// Plain substring match errs toward keeping an attachment when the cid
+// appears anywhere in the body, regardless of quote style.
+func quotedHTMLReferencesCID(html, cid string) bool {
+	return strings.Contains(html, "cid:"+cid)
+}
+
+// quotedInlineAttachments returns the inline attachments a reply needs so that
+// cid: references in the quoted HTML render correctly.
+func (ops *composeOps) quotedInlineAttachments(log zerolog.Logger, messageID, quotedHTML string) []smtp.Attachment {
+	inlineMap, inlineErr := ops.attachmentStore.GetInlineByMessage(messageID)
 	if inlineErr != nil {
-		log.Warn().Err(inlineErr).Msg("Failed to get inline attachments for reply/forward")
+		log.Warn().Err(inlineErr).Msg("Failed to get inline attachments for reply")
 	}
 	// Map cid -> the stored row's real filename. Re-attached parts used to
 	// carry the raw Content-ID as filename, and Outlook-style ids
 	// (…@…prod.outlook.com) look like forbidden ".com" files to receiving
 	// servers, bouncing the whole reply (#370).
 	inlineNames := map[string]string{}
-	if rows, rowsErr := a.attachmentStore.GetByMessage(messageID); rowsErr == nil {
+	if rows, rowsErr := ops.attachmentStore.GetByMessage(messageID); rowsErr == nil {
 		for _, row := range rows {
 			if row.ContentID != "" && row.Filename != "" {
 				inlineNames[row.ContentID] = row.Filename
 			}
 		}
 	}
+	var attachments []smtp.Attachment
 	for cid, dataURL := range inlineMap {
-		// Replies include an "inline" attachment only when the quoted HTML
-		// actually embeds it — mailers stamp Content-IDs on ordinary document
+		// Include an "inline" attachment only when the quoted HTML actually
+		// embeds it — mailers stamp Content-IDs on ordinary document
 		// attachments, and re-attaching those sends phantom copies with the
-		// cid as filename (#381). Forwards keep every part (the forwarder
-		// wants the documents).
-		if mode != "forward" && !quotedHTMLReferencesCID(quotedHTML, cid) {
+		// cid as filename (#381).
+		if !quotedHTMLReferencesCID(quotedHTML, cid) {
 			continue
 		}
 		ct, b64 := parseDataURL(dataURL)
@@ -776,75 +817,68 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 			Filename:      sanitizeAttachmentFilename(filename),
 		})
 	}
-
-	// For forwards, also include regular (non-inline) attachments
-	if mode == "forward" {
-		a.fetchForwardAttachments(log, msg, &attachments)
-	}
-
-	return &smtp.ComposeMessage{
-		From:        from,
-		To:          to,
-		Cc:          cc,
-		Subject:     subject,
-		HTMLBody:    htmlBody,
-		TextBody:    textBody,
-		InReplyTo:   ensureAngleBrackets(msg.MessageID),
-		References:  refs,
-		Attachments: attachments,
-	}, nil
+	return attachments
 }
 
-// quotedHTMLReferencesCID reports whether the quoted HTML actually references
-// the given (bracket-stripped) Content-ID. Guards against re-attaching
-// misclassified "inline" documents that the reply body never embeds (#381).
-// Plain substring match errs toward keeping an attachment when the cid
-// appears anywhere in the body, regardless of quote style.
-func quotedHTMLReferencesCID(html, cid string) bool {
-	return strings.Contains(html, "cid:"+cid)
-}
+// addForwardAttachments adds every attachment of msg exactly once. Only parts
+// the HTML embeds stay inline: is_inline also covers ordinary documents with a
+// Content-ID, which the composer would not list and a plain-text forward would
+// drop. Content that is not stored comes from the server. Failures are not
+// fatal, but compose tells the composer that attachments are missing.
+func (ops *composeOps) addForwardAttachments(ctx context.Context, log zerolog.Logger, compose *smtp.ComposeMessage, msg *message.Message) {
+	// Attachments are only known once the body was fetched
+	compose.AttachmentsIncomplete = !msg.BodyFetched
 
-// fetchForwardAttachments fetches regular (non-inline) attachment content from IMAP
-// and appends them to the attachments slice. Failures are logged but not fatal.
-func (a *App) fetchForwardAttachments(log zerolog.Logger, msg *message.Message, attachments *[]smtp.Attachment) {
-	allAtts, err := a.attachmentStore.GetByMessage(msg.ID)
+	rows, err := ops.attachmentStore.GetByMessage(msg.ID)
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to get attachments for forward")
+		compose.AttachmentsIncomplete = true
 		return
 	}
 
-	// Filter to non-inline attachments only
-	var regularAtts []*message.Attachment
-	for _, att := range allAtts {
-		if !att.IsInline {
-			regularAtts = append(regularAtts, att)
-		}
-	}
-	if len(regularAtts) == 0 {
-		return
-	}
-
-	// Fetch raw message from IMAP once for all attachments
-	raw, fetchErr := a.syncEngine.FetchRawMessage(a.ctx, msg.AccountID, msg.FolderID, msg.UID)
-	if fetchErr != nil {
-		log.Warn().Err(fetchErr).Msg("Failed to fetch raw message for forward attachments (offline?)")
-		return
-	}
-
-	downloader := email.NewAttachmentDownloader(a.paths.AttachmentsPath())
-	for _, att := range regularAtts {
-		content, extractErr := downloader.ExtractAttachmentContent(raw, att)
-		if extractErr != nil {
-			log.Warn().Err(extractErr).Str("filename", att.Filename).Msg("Failed to extract attachment for forward")
+	// Fetch the raw message only once, and only if it is needed
+	fetchRaw := goSync.OnceValues(func() ([]byte, error) {
+		return ops.syncEngine.FetchRawMessage(ctx, msg.AccountID, msg.FolderID, msg.UID)
+	})
+	embedded := map[string]bool{}
+	for _, row := range rows {
+		content, contentErr := ops.attachmentContent(row, fetchRaw)
+		if contentErr != nil {
+			log.Warn().Err(contentErr).Str("filename", row.Filename).Msg("Failed to get attachment for forward (offline?)")
+			compose.AttachmentsIncomplete = true
+			compose.MissingAttachments = append(compose.MissingAttachments, row.Filename)
 			continue
 		}
-		*attachments = append(*attachments, smtp.Attachment{
+
+		att := smtp.Attachment{
 			Content:     content,
-			ContentType: att.ContentType,
-			Filename:    att.Filename,
-			Inline:      false,
-		})
+			ContentType: row.ContentType,
+			Filename:    row.Filename,
+		}
+		// A Content-ID can only stand for one part; others with the same one
+		// go along as files.
+		if row.ContentID != "" && !embedded[row.ContentID] && quotedHTMLReferencesCID(compose.HTMLBody, row.ContentID) {
+			embedded[row.ContentID] = true
+			att.ContentID = row.ContentID
+			att.Inline = true
+			att.Filename = sanitizeAttachmentFilename(row.Filename)
+		}
+		compose.Attachments = append(compose.Attachments, att)
 	}
+}
+
+// attachmentContent returns the stored content of an attachment, or else
+// extracts it from the raw message.
+func (ops *composeOps) attachmentContent(att *message.Attachment, fetchRaw func() ([]byte, error)) ([]byte, error) {
+	content, err := ops.attachmentStore.GetContent(att.ID)
+	if err == nil && len(content) > 0 {
+		return content, nil
+	}
+	raw, err := fetchRaw()
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch raw message: %w", err)
+	}
+	return email.NewAttachmentDownloader("").ExtractAttachmentContent(raw, att)
 }
 
 // parseDataURL extracts the content type and base64 data from a data URL.

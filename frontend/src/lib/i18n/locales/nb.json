@@ -228,6 +228,7 @@
     "opening": "Åpner…",
     "attachFiles": "Legg ved filer",
     "filesAttached": "{count} filer attached",
+    "attachmentsIncomplete": "Ikke alle vedlegg i den opprinnelige meldingen kunne lastes inn",
     "ctrlEnterToSend": "Ctrl+Enter for å sende",
     "dropToAttach": "Slipp filer for å sette inn eller legge ved",
     "flatpakDndTitle": "Dra og Slipp ikke tilgjengelig",

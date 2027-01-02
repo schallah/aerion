@@ -881,13 +881,8 @@ func (s *Store) GetHighestUID(folderID string) (uint32, error) {
 }
 
 // UpdateBody updates the body content of a message and marks it as fetched
-func (s *Store) UpdateBody(messageID, bodyHTML, bodyText, snippet string, hasAttachments bool) error {
-	query := `
-		UPDATE messages
-		SET body_html = ?, body_text = ?, snippet = ?, body_fetched = 1, has_attachments = ?
-		WHERE id = ?
-	`
-	_, err := s.db.Exec(query, nullString(bodyHTML), nullString(bodyText), nullString(snippet), hasAttachments, messageID)
+func (s *Store) UpdateBody(u BodyUpdate) error {
+	_, err := s.db.Exec(updateBodyQuery, u.updateBodyArgs()...)
 	if err != nil {
 		return fmt.Errorf("failed to update body: %w", err)
 	}
@@ -1149,6 +1144,35 @@ type BodyUpdate struct {
 	PGPEncrypted       bool
 }
 
+const updateBodyQuery = `
+	UPDATE messages
+	SET body_html = ?, body_text = ?, snippet = ?, body_fetched = 1,
+	    has_attachments = ?,
+	    smime_status = ?, smime_signer_email = ?, smime_signer_subject = ?,
+	    smime_raw_body = ?, smime_encrypted = ?,
+	    pgp_raw_body = ?, pgp_encrypted = ?
+	WHERE id = ?
+`
+
+// updateBodyArgs returns the values for updateBodyQuery.
+func (u *BodyUpdate) updateBodyArgs() []interface{} {
+	var smimeRawBody, pgpRawBody interface{}
+	if len(u.SMIMERawBody) > 0 {
+		smimeRawBody = u.SMIMERawBody
+	}
+	if len(u.PGPRawBody) > 0 {
+		pgpRawBody = u.PGPRawBody
+	}
+	return []interface{}{
+		nullString(u.BodyHTML), nullString(u.BodyText), nullString(u.Snippet),
+		u.HasAttachments,
+		nullString(u.SMIMEStatus), nullString(u.SMIMESignerEmail), nullString(u.SMIMESignerSubject),
+		smimeRawBody, u.SMIMEEncrypted,
+		pgpRawBody, u.PGPEncrypted,
+		u.MessageID,
+	}
+}
+
 // UpdateBodiesBatch updates body content for multiple messages in a single transaction
 func (s *Store) UpdateBodiesBatch(updates []BodyUpdate) error {
 	if len(updates) == 0 {
@@ -1161,37 +1185,14 @@ func (s *Store) UpdateBodiesBatch(updates []BodyUpdate) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	stmt, err := tx.Prepare(`
-		UPDATE messages
-		SET body_html = ?, body_text = ?, snippet = ?, body_fetched = 1,
-		    has_attachments = ?,
-		    smime_status = ?, smime_signer_email = ?, smime_signer_subject = ?,
-		    smime_raw_body = ?, smime_encrypted = ?,
-		    pgp_raw_body = ?, pgp_encrypted = ?
-		WHERE id = ?
-	`)
+	stmt, err := tx.Prepare(updateBodyQuery)
 	if err != nil {
 		return fmt.Errorf("failed to prepare statement: %w", err)
 	}
 	defer stmt.Close()
 
 	for _, u := range updates {
-		var smimeRawBody interface{}
-		if len(u.SMIMERawBody) > 0 {
-			smimeRawBody = u.SMIMERawBody
-		}
-		var pgpRawBody interface{}
-		if len(u.PGPRawBody) > 0 {
-			pgpRawBody = u.PGPRawBody
-		}
-		_, err := stmt.Exec(
-			nullString(u.BodyHTML), nullString(u.BodyText), nullString(u.Snippet),
-			u.HasAttachments,
-			nullString(u.SMIMEStatus), nullString(u.SMIMESignerEmail), nullString(u.SMIMESignerSubject),
-			smimeRawBody, u.SMIMEEncrypted,
-			pgpRawBody, u.PGPEncrypted,
-			u.MessageID,
-		)
+		_, err := stmt.Exec(u.updateBodyArgs()...)
 		if err != nil {
 			s.log.Warn().Err(err).Str("messageID", u.MessageID).Msg("Failed to update body in batch")
 			// Continue with other updates

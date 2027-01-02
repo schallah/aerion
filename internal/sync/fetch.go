@@ -40,6 +40,22 @@ type ProcessedBody struct {
 	ReceivedBytes int64
 }
 
+// bodyUpdate returns what is stored of the body. S/MIME and PGP verification
+// status is not cached, it is computed fresh on each view.
+func (pb *ProcessedBody) bodyUpdate() message.BodyUpdate {
+	return message.BodyUpdate{
+		MessageID:      pb.MessageID,
+		BodyHTML:       pb.BodyHTML,
+		BodyText:       pb.BodyText,
+		Snippet:        pb.Snippet,
+		HasAttachments: pb.HasAttachments,
+		SMIMERawBody:   pb.SMIMERawBody,
+		SMIMEEncrypted: pb.SMIMEEncrypted,
+		PGPRawBody:     pb.PGPRawBody,
+		PGPEncrypted:   pb.PGPEncrypted,
+	}
+}
+
 // FetchMessageBody fetches the body for a single message on-demand.
 // Uses streaming fetch internally to avoid blocking on .Collect().
 func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID string) (*message.Message, error) {
@@ -91,8 +107,9 @@ func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID stri
 		return nil, fmt.Errorf("message not found on server")
 	}
 
-	// Update message in store
-	if err := e.messageStore.UpdateBody(messageID, result.BodyHTML, result.BodyText, result.Snippet, result.HasAttachments); err != nil {
+	// Update message in store. An encrypted message has no text here, only the
+	// raw body to decrypt when it is viewed or answered.
+	if err := e.messageStore.UpdateBody(result.bodyUpdate()); err != nil {
 		return nil, fmt.Errorf("failed to update message body: %w", err)
 	}
 
@@ -806,20 +823,7 @@ func (e *Engine) FetchBodiesInBackground(ctx context.Context, accountID, folderI
 			sizes := make(map[string]fetchedSize, len(currentBodies))
 
 			for _, pb := range currentBodies {
-				// Build body update
-				bu := message.BodyUpdate{
-					MessageID:      pb.MessageID,
-					BodyHTML:       pb.BodyHTML,
-					BodyText:       pb.BodyText,
-					Snippet:        pb.Snippet,
-					HasAttachments: pb.HasAttachments,
-					SMIMERawBody:   pb.SMIMERawBody,
-					SMIMEEncrypted: pb.SMIMEEncrypted,
-					PGPRawBody:     pb.PGPRawBody,
-					PGPEncrypted:   pb.PGPEncrypted,
-				}
-				// Don't cache S/MIME or PGP verification status — computed fresh on each view
-				bodyUpdates = append(bodyUpdates, bu)
+				bodyUpdates = append(bodyUpdates, pb.bodyUpdate())
 
 				sizes[pb.MessageID] = fetchedSize{received: pb.ReceivedBytes, reported: pb.ReportedSize}
 

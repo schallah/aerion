@@ -927,8 +927,24 @@ func (e *Engine) FetchBodiesInBackground(ctx context.Context, accountID, folderI
 	return nil
 }
 
+// readLiteral reads up to limit bytes of a literal. A dropped connection can
+// end a literal early without an error, so the length is compared with the
+// declared one.
+func readLiteral(literal imap.LiteralReader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(literal, limit))
+	if err != nil {
+		return data, err
+	}
+	if want := min(literal.Size(), limit); int64(len(data)) < want {
+		return data, fmt.Errorf("read %d of %d bytes: %w", len(data), want, io.ErrUnexpectedEOF)
+	}
+	return data, nil
+}
+
 // FetchRawMessage fetches the raw RFC822 content of a message from the IMAP server.
-// Uses streaming fetch to avoid blocking on .Collect().
+// Uses streaming fetch to avoid blocking on .Collect(). It returns the whole
+// message or an error: callers save attachments from it, or copy it to another
+// account and delete the original.
 func (e *Engine) FetchRawMessage(ctx context.Context, accountID, folderID string, uid uint32) ([]byte, error) {
 	rawBytes, err := e.fetchSection(ctx, accountID, folderID, uid, &imap.FetchItemBodySection{
 		Specifier: imap.PartSpecifierNone,
@@ -973,7 +989,8 @@ func (e *Engine) fetchSection(ctx context.Context, accountID, folderID string, u
 	if err != nil {
 		return nil, fmt.Errorf("failed to get connection: %w", err)
 	}
-	defer e.pool.Release(conn)
+	giveBack := e.pool.Release
+	defer func() { giveBack(conn) }()
 
 	// Select the mailbox
 	_, err = conn.Client().SelectMailbox(ctx, f.Path)
@@ -996,7 +1013,9 @@ func (e *Engine) fetchSection(ctx context.Context, accountID, folderID string, u
 
 	msg := fetchCmd.Next()
 	if msg == nil {
-		fetchCmd.Close()
+		if err := fetchCmd.Close(); err != nil {
+			return nil, fmt.Errorf("failed to fetch message: %w", err)
+		}
 		return nil, fmt.Errorf("message not found: UID %d", uid)
 	}
 
@@ -1009,10 +1028,16 @@ func (e *Engine) fetchSection(ctx context.Context, accountID, folderID string, u
 
 		if data, ok := item.(imapclient.FetchItemDataBodySection); ok {
 			if data.Literal != nil {
-				lr := io.LimitReader(data.Literal, maxMessageSize)
-				rawBytes, err = io.ReadAll(lr)
+				if size := data.Literal.Size(); size > maxRawMessageSize {
+					// The rest of the message is still on its way. Closing the
+					// connection waits until somebody has read up to its end.
+					giveBack = e.pool.Discard
+					go func() { _ = fetchCmd.Close() }()
+					return nil, fmt.Errorf("message is too large: %d MB, at most %d MB are supported", size>>20, maxRawMessageSize>>20)
+				}
+				rawBytes, err = readLiteral(data.Literal, maxRawMessageSize)
 				if err != nil {
-					fetchCmd.Close()
+					giveBack = e.pool.Discard
 					return nil, fmt.Errorf("failed to read message body: %w", err)
 				}
 				break
@@ -1020,7 +1045,9 @@ func (e *Engine) fetchSection(ctx context.Context, accountID, folderID string, u
 		}
 	}
 
-	fetchCmd.Close()
+	if err := fetchCmd.Close(); err != nil {
+		e.log.Warn().Err(err).Uint32("uid", uid).Msg("Fetch close error after the whole message was read")
+	}
 
 	return rawBytes, nil
 }

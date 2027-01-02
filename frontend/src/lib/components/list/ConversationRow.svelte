@@ -256,6 +256,8 @@
     }
   }
 
+  let checkboxColumnRef = $state<HTMLDivElement | null>(null)
+
   function handleCheckboxClick(e: MouseEvent) {
     e.stopPropagation()
     onCheck(!checked, e)
@@ -452,6 +454,13 @@
       swipeConsumedClick = false
       return
     }
+    // The box is small: the whole strip around it, from the row's left edge to
+    // the avatar, counts as the box. While the box is hidden there is no strip.
+    const box = checkboxColumnRef?.getBoundingClientRect()
+    if (box && box.width > 0 && e.clientX <= box.right) {
+      handleCheckboxClick(e)
+      return
+    }
     onSelect(e)
   }
 </script>
@@ -519,6 +528,7 @@
          toggled by swipe on narrow/touch. Setting ON: legacy always-reserved column with opacity
          fade (invisible until hover on desktop, faint on narrow). -->
     <div
+      bind:this={checkboxColumnRef}
       class="flex-shrink-0 flex items-center justify-center self-center {getAlwaysShowMessageCheckbox()
         ? `${densityClasses.checkbox[density]} transition-opacity duration-200 ${selectionMode ? 'opacity-100' : densityClasses.checkboxAlways}`
         : `overflow-hidden transition-all duration-200 ${selectionMode ? densityClasses.checkbox[density] : densityClasses.checkboxHidden[density]}`}"

@@ -11,6 +11,8 @@ import {draft} from '../models';
 import {contact} from '../models';
 import {context} from '../models';
 
+export function AddSpellcheckCustomWord(arg1:string):Promise<void>;
+
 export function CheckRecipientCerts(arg1:Array<string>):Promise<Record<string, boolean>>;
 
 export function CheckRecipientPGPKeys(arg1:Array<string>):Promise<Record<string, boolean>>;
@@ -35,6 +37,8 @@ export function GetIdentities(arg1:string):Promise<Array<account.Identity>>;
 
 export function GetKeybindings():Promise<app.KeybindingsFile>;
 
+export function GetLanguage():Promise<string>;
+
 export function GetNativeTitleBar():Promise<boolean>;
 
 export function GetOriginalMessage():Promise<message.Message>;
@@ -52,6 +56,12 @@ export function GetSMIMEEncryptPolicy(arg1:string):Promise<string>;
 export function GetSMIMESignPolicy(arg1:string):Promise<string>;
 
 export function GetShowTitleBar():Promise<boolean>;
+
+export function GetSpellcheckCustomWords():Promise<Array<string>>;
+
+export function GetSpellcheckEnabled():Promise<boolean>;
+
+export function GetSpellcheckLanguages():Promise<Array<string>>;
 
 export function GetSystemTheme():Promise<string>;
 

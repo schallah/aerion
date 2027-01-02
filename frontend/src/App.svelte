@@ -10,6 +10,7 @@
   import Composer from './lib/components/composer/Composer.svelte'
   import ToastContainer from './lib/components/ui/toast/ToastContainer.svelte'
   import SpellSuggestionMenu from './lib/spellcheck/SpellSuggestionMenu.svelte'
+  import { learnCustomWord } from './lib/spellcheck/settings'
   import TermsDialog from './lib/components/TermsDialog.svelte'
   import OAuthMissingDialog from './lib/components/OAuthMissingDialog.svelte'
   import WhatsNewDialog from './lib/components/WhatsNewDialog.svelte'
@@ -424,6 +425,9 @@
         message: $_('composer.messageSent'),
       })
     })
+
+    // A detached composer added a word to the dictionary (and saved it)
+    EventsOn('spellcheck:word-added', learnCustomWord)
 
     // Listen for escape-iframe-focus event (from EmailBody when navigating away from iframe)
     const handleEscapeIframeFocus = () => {

@@ -28,12 +28,26 @@ export function syncSpellcheckLanguages(): void {
   for (const w of getSpellcheckCustomWords()) spellcheck.addWord(w)
 }
 
-// "Add to dictionary": persist the word, seed the worker, and update the store.
-export function addCustomWord(word: string): void {
+// How a new word is saved. The detached composer window has no App bindings and
+// passes in its own.
+let saveCustomWord: (word: string) => Promise<void> = AddSpellcheckCustomWord
+
+export function setCustomWordSaver(save: (word: string) => Promise<void>): void {
+  saveCustomWord = save
+}
+
+// Takes a word into this window's worker and store. Returns false when the
+// word was known already.
+export function learnCustomWord(word: string): boolean {
   spellcheck.addWord(word)
-  if (getSpellcheckCustomWords().includes(word)) return
+  if (getSpellcheckCustomWords().includes(word)) return false
   setSpellcheckCustomWords([...getSpellcheckCustomWords(), word])
-  AddSpellcheckCustomWord(word).catch(() => {})
+  return true
+}
+
+// "Add to dictionary": learn the word and persist it.
+export function addCustomWord(word: string): void {
+  if (learnCustomWord(word)) saveCustomWord(word).catch(() => {})
 }
 
 // Remove a word from the user dictionary: drop it from the store + backend and

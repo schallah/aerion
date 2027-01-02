@@ -7,13 +7,14 @@
   import Composer from './lib/components/composer/Composer.svelte'
   import ToastContainer from './lib/components/ui/toast/ToastContainer.svelte'
   import SpellSuggestionMenu from './lib/spellcheck/SpellSuggestionMenu.svelte'
+  import { setCustomWordSaver } from './lib/spellcheck/settings'
   import { _ } from '$lib/i18n'
   import { createComposerWindowApi } from '$lib/composerApi'
-  import { getShowTitleBar, getNativeTitleBar, setShowTitleBar, setNativeTitleBar, setDarkComposerBody } from '$lib/stores/settings.svelte'
+  import { getShowTitleBar, getNativeTitleBar, setShowTitleBar, setNativeTitleBar, setDarkComposerBody, setLanguage, setSpellcheckEnabled, setSpellcheckLanguages, setSpellcheckCustomWords } from '$lib/stores/settings.svelte'
   import { initTheme, handleThemeChanged, handleSystemThemeEvent, handleMediaQueryChange, type ThemeMode } from '$lib/stores/theme.svelte'
   import { initCustomThemes } from '$lib/stores/customThemes.svelte'
   // @ts-ignore - wailsjs imports
-  import { GetComposeMode, PrepareReply, GetDraft, CloseWindow, GetThemeMode, GetSystemTheme, ListCustomThemes, GetShowTitleBar, GetNativeTitleBar, GetDarkComposerBody, RefreshWindowConstraints, NotifyStartupComplete } from '../wailsjs/go/app/ComposerApp.js'
+  import { GetComposeMode, PrepareReply, GetDraft, CloseWindow, GetThemeMode, GetSystemTheme, ListCustomThemes, GetShowTitleBar, GetNativeTitleBar, GetDarkComposerBody, GetLanguage, GetSpellcheckEnabled, GetSpellcheckLanguages, GetSpellcheckCustomWords, AddSpellcheckCustomWord, RefreshWindowConstraints, NotifyStartupComplete } from '../wailsjs/go/app/ComposerApp.js'
   // @ts-ignore - wailsjs imports
   import { smtp, app } from '../wailsjs/go/models'
   // @ts-ignore - wailsjs runtime
@@ -74,6 +75,19 @@
       setDarkComposerBody(dcb ?? false)
     } catch (err) {
       console.error('Failed to load title bar settings:', err)
+    }
+
+    // Language and spellcheck settings, before the composer mounts and starts
+    // the spellcheck worker with them
+    setCustomWordSaver(AddSpellcheckCustomWord)
+    try {
+      const [lang, enabled, dictionaries, words] = await Promise.all([GetLanguage(), GetSpellcheckEnabled(), GetSpellcheckLanguages(), GetSpellcheckCustomWords()])
+      if (lang) await setLanguage(lang)
+      setSpellcheckEnabled(enabled ?? true)
+      setSpellcheckLanguages(dictionaries ?? [])
+      setSpellcheckCustomWords(words ?? [])
+    } catch (err) {
+      console.error('Failed to load language and spellcheck settings:', err)
     }
 
     // User theme files first, so a selected custom theme renders on first paint

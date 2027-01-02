@@ -86,6 +86,16 @@ func (a *App) handleIPCMessage(clientID string, msg ipc.Message) {
 		}
 		a.handleComposerDraftDeleted(payload)
 
+	case ipc.TypeSpellcheckWordAdded:
+		var payload ipc.SpellcheckWordAddedPayload
+		if err := msg.ParsePayload(&payload); err != nil {
+			log.Error().Err(err).Msg("Failed to parse spellcheck_word_added payload")
+			return
+		}
+		// The composer has already saved the word. The frontend keeps its own
+		// copy of the user dictionary and has to learn it too.
+		wailsRuntime.EventsEmit(a.ctx, "spellcheck:word-added", payload.Word)
+
 	case ipc.TypeComposerReady:
 		log.Info().Str("clientID", clientID).Msg("Composer window ready")
 

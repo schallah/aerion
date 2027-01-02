@@ -95,11 +95,12 @@ export async function initI18n(savedLocale?: string): Promise<void> {
 }
 
 /**
- * Change the active locale at runtime.
+ * Change the active locale at runtime. Resolves once the locale is active; its
+ * messages may have to be loaded first.
  */
-export function setLocale(code: string) {
-  locale.set(code)
+export async function setLocale(code: string): Promise<void> {
   void loadDateFnsLocale(code)
+  await locale.set(code)
 }
 
 export { _, locale }

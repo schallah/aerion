@@ -3,7 +3,6 @@ package sync
 import (
 	"context"
 	"fmt"
-	"io"
 	"sort"
 	"time"
 
@@ -382,10 +381,10 @@ func (e *Engine) FetchServerMessage(ctx context.Context, accountID, folderID str
 			rfc822Size = data.Size
 		case imapclient.FetchItemDataBodySection:
 			if data.Literal != nil {
-				lr := io.LimitReader(data.Literal, maxMessageSize)
-				rawBytes, err = io.ReadAll(lr)
+				rawBytes, err = readLiteral(data.Literal, maxMessageSize)
 				if err != nil {
-					e.log.Warn().Err(err).Uint32("uid", uint32(fetchedUID)).Msg("Failed to read body literal")
+					e.log.Warn().Err(err).Uint32("uid", uint32(fetchedUID)).Msg("Failed to read body literal, fetching it later")
+					rawBytes = nil
 				}
 			}
 		}
@@ -407,7 +406,7 @@ func (e *Engine) FetchServerMessage(ctx context.Context, accountID, folderID str
 
 	// Build and save message
 	m := e.buildMessageFromStreamedData(accountID, folderID, fetchedUID, envelope, flags, rfc822Size, rawBytes)
-	m.BodyFetched = true
+	m.BodyFetched = len(rawBytes) > 0
 
 	if err := e.messageStore.Create(m); err != nil {
 		return nil, fmt.Errorf("failed to save message: %w", err)

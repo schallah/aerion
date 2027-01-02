@@ -42,9 +42,10 @@ const (
 
 // Size limits for reading to prevent memory exhaustion
 const (
-	maxPartSize          = 10 * 1024 * 1024 // 10MB max for a single MIME part
-	maxMessageSize       = 50 * 1024 * 1024 // 50MB max for entire raw message
-	maxInlineContentSize = 5 * 1024 * 1024  // 5MB max for inline image content (stored in DB)
+	maxPartSize          = 10 * 1024 * 1024  // 10MB max for a single MIME part
+	maxMessageSize       = 50 * 1024 * 1024  // 50MB max for entire raw message
+	maxRawMessageSize    = 200 * 1024 * 1024 // 200MB max for a message fetched whole (attachments, copies, source)
+	maxInlineContentSize = 5 * 1024 * 1024   // 5MB max for inline image content (stored in DB)
 )
 
 // ParsedBody holds the result of parsing a message body, including attachments

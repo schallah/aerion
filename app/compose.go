@@ -617,56 +617,7 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 		}
 	}
 
-	// Build the To and Cc lists based on mode
-	var to, cc []smtp.Address
-	selfEmails := make(map[string]bool)
-	for _, id := range identities {
-		selfEmails[strings.ToLower(strings.TrimSpace(id.Email))] = true
-	}
-
-	// Prefer Reply-To over From per RFC 5322
-	originalFrom := []smtp.Address{{Name: msg.FromName, Address: strings.TrimSpace(msg.FromEmail)}}
-	if msg.ReplyTo != "" {
-		originalFrom = []smtp.Address{{Address: strings.TrimSpace(msg.ReplyTo)}}
-	}
-
-	switch mode {
-	case "reply":
-		// Reply to sender only
-		to = filterSelfAddresses(originalFrom, selfEmails)
-
-		// Defensive fix: if reply resulted in no recipients (replying to self),
-		// include the original sender anyway
-		if len(to) == 0 && len(originalFrom) > 0 {
-			to = originalFrom
-		}
-	case "reply-all":
-		// Reply to sender
-		to = filterSelfAddresses(originalFrom, selfEmails)
-		// Include original To recipients (excluding self)
-		originalTo := parseAddressList(msg.ToList)
-		to = append(to, filterSelfAddresses(originalTo, selfEmails)...)
-		// Include original Cc recipients (excluding self and duplicates from To)
-		originalCc := parseAddressList(msg.CcList)
-		toSet := make(map[string]bool)
-		for _, addr := range to {
-			toSet[strings.ToLower(strings.TrimSpace(addr.Address))] = true
-		}
-		for _, addr := range filterSelfAddresses(originalCc, selfEmails) {
-			if !toSet[strings.ToLower(strings.TrimSpace(addr.Address))] {
-				cc = append(cc, addr)
-			}
-		}
-
-		// Defensive fix: if reply-all resulted in no recipients at all,
-		// include the original sender even if it matches a self email
-		// (this can happen when replying to your own sent messages)
-		if len(to) == 0 && len(cc) == 0 && len(originalFrom) > 0 {
-			to = originalFrom
-		}
-	case "forward":
-		// Leave To empty for user to fill in
-	}
+	to, cc := replyRecipients(identities, msg, mode)
 
 	// If body hasn't been fetched yet, fetch it on-demand
 	if !msg.BodyFetched {
@@ -920,6 +871,47 @@ func (a *App) ReadFileAsAttachment(filePath string) (*ComposerAttachment, error)
 // ============================================================================
 // Helper Functions
 // ============================================================================
+
+// replyRecipients returns the To and Cc lists of a reply to msg. Both are empty
+// for a forward, which the user addresses.
+func replyRecipients(identities []*account.Identity, msg *message.Message, mode string) (to, cc []smtp.Address) {
+	if mode != "reply" && mode != "reply-all" {
+		return nil, nil
+	}
+	selfEmails := make(map[string]bool)
+	for _, id := range identities {
+		selfEmails[strings.ToLower(strings.TrimSpace(id.Email))] = true
+	}
+
+	// Prefer Reply-To over From per RFC 5322
+	originalFrom := []smtp.Address{{Name: msg.FromName, Address: strings.TrimSpace(msg.FromEmail)}}
+	if msg.ReplyTo != "" {
+		originalFrom = []smtp.Address{{Address: strings.TrimSpace(msg.ReplyTo)}}
+	}
+	to = filterSelfAddresses(originalFrom, selfEmails)
+
+	if mode == "reply-all" {
+		// Include original To recipients (excluding self)
+		to = append(to, filterSelfAddresses(parseAddressList(msg.ToList), selfEmails)...)
+		// Include original Cc recipients (excluding self and duplicates from To)
+		toSet := make(map[string]bool)
+		for _, addr := range to {
+			toSet[strings.ToLower(strings.TrimSpace(addr.Address))] = true
+		}
+		for _, addr := range filterSelfAddresses(parseAddressList(msg.CcList), selfEmails) {
+			if !toSet[strings.ToLower(strings.TrimSpace(addr.Address))] {
+				cc = append(cc, addr)
+			}
+		}
+	}
+
+	// Without any recipient, include the original sender even if it matches a
+	// self email (this happens when replying to your own sent messages)
+	if len(to) == 0 && len(cc) == 0 {
+		to = originalFrom
+	}
+	return to, cc
+}
 
 // selectReplyFromIdentity picks the From identity for a reply/forward: prefer the
 // identity the original message was addressed to (To/Cc/Bcc) so the reply goes out

@@ -931,37 +931,7 @@ func (c *ComposerApp) buildReplyMessage(msg *message.Message, mode string) *smtp
 		}
 	}
 
-	// Build recipients
-	var to, cc []smtp.Address
-	selfEmails := make(map[string]bool)
-	for _, id := range identities {
-		selfEmails[strings.ToLower(id.Email)] = true
-	}
-
-	originalFrom := []smtp.Address{{Name: msg.FromName, Address: msg.FromEmail}}
-
-	switch mode {
-	case "reply":
-		to = filterSelfAddresses(originalFrom, selfEmails)
-	case "reply-all":
-		to = filterSelfAddresses(originalFrom, selfEmails)
-		// Add original To (excluding self)
-		originalTo := parseAddressList(msg.ToList)
-		to = append(to, filterSelfAddresses(originalTo, selfEmails)...)
-		// Add original Cc (excluding self and duplicates)
-		originalCc := parseAddressList(msg.CcList)
-		toSet := make(map[string]bool)
-		for _, addr := range to {
-			toSet[strings.ToLower(addr.Address)] = true
-		}
-		for _, addr := range filterSelfAddresses(originalCc, selfEmails) {
-			if !toSet[strings.ToLower(addr.Address)] {
-				cc = append(cc, addr)
-			}
-		}
-	case "forward":
-		// Leave empty for user to fill
-	}
+	to, cc := replyRecipients(identities, msg, mode)
 
 	// Build quoted body
 	dateStr := msg.Date.Format("Mon, Jan 2 2006 at 3:04:05 PM MST")

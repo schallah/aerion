@@ -1,5 +1,5 @@
 // TipTap/ProseMirror spellcheck extension: underlines misspelled words in the
-// compose body. Words + positions are collected from the doc, unique words are
+// compose body and the subject. Words + positions are collected from the doc, unique words are
 // checked by the worker (off-thread, debounced), and misspelled ranges are
 // decorated. Positions are recomputed against the current doc at dispatch time,
 // so an edit landing during the async check can never produce a stale range.
@@ -16,8 +16,8 @@ import { toProseMirror } from '$lib/keyboard/chord'
 
 const spellcheckKey = new PluginKey<DecorationSet>('spellcheck')
 
-// "Ignore" is per-composer and NOT persisted: it lives in a set keyed by the
-// editor view, so a new composer (new view) starts with a clean slate. Unlike
+// "Ignore" is per editor and NOT persisted: it lives in a set keyed by the
+// editor view, so a new composer (new views) starts with a clean slate. Unlike
 // "Add to dictionary" it never touches the worker dictionary or the backend.
 const ignoredWords = new WeakMap<EditorView, Set<string>>()
 function ignoredFor(view: EditorView): Set<string> {
@@ -37,6 +37,10 @@ function ignoredFor(view: EditorView): Set<string> {
 // instead of underlining everything. Revisit if a non-Latin dictionary ships.
 const WORD_RE = /[\p{Script=Latin}][\p{Script=Latin}\p{M}'’]*/gu
 
+// Reply and forward prefixes at the start of a subject ("Re:", "AW: WG:",
+// "Re[2]:") are abbreviations, not misspellings.
+const SUBJECT_PREFIX_RE = /^(?:\s*(?:re|res|rv|rif|fwd?|enc|tr|aw|wg|antw|doorst|sv|vs|odp|pd|ynt|ilt)\s*(?:\[\d+\])?\s*:)+/i
+
 type WordHit = { word: string; from: number; to: number }
 
 function collectWords(doc: PMNode): WordHit[] {
@@ -44,7 +48,8 @@ function collectWords(doc: PMNode): WordHit[] {
   doc.descendants((node, pos) => {
     if (!node.isText || !node.text) return
     const text = node.text
-    WORD_RE.lastIndex = 0
+    // Position 1 is the first text of the document.
+    WORD_RE.lastIndex = pos === 1 ? (SUBJECT_PREFIX_RE.exec(text)?.[0].length ?? 0) : 0
     let m: RegExpExecArray | null
     while ((m = WORD_RE.exec(text)) !== null) {
       const word = m[0]
@@ -129,7 +134,7 @@ function openSpellMenu(view: EditorView, range: Range, anchor: { x: number; y: n
       onAdd: () => {
         addCustomWord(word)
         restoreCursor(view, returnPos)
-        runCheck(view)
+        spellcheck.recheck()
       },
       onIgnore: () => {
         ignoredFor(view).add(word)

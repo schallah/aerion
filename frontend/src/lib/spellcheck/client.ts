@@ -78,6 +78,12 @@ class SpellcheckClient {
     return () => this.readyCbs.delete(cb)
   }
 
+  // Makes every open editor check its text again, after the dictionary changed.
+  recheck(): void {
+    if (!this.ready) return
+    for (const cb of [...this.readyCbs]) cb()
+  }
+
   async check(words: string[]): Promise<Set<string>> {
     if (!this.worker || words.length === 0) return new Set()
     const id = ++this.seq

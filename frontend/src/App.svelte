@@ -1207,6 +1207,9 @@
         return
       }
       case 'global.back':
+        // A menu that this Escape just closed is already gone from the page here,
+        // but it marked the event. It must not also end the selection behind it.
+        if (e.defaultPrevented) return
         // Progressive: focus mode, then responsive overlays, then checkboxes,
         // then the open conversation.
         if (focusMode !== 'off') {

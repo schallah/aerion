@@ -133,6 +133,17 @@ func (s *AttachmentStore) Get(id string) (*Attachment, error) {
 	return nil, nil
 }
 
+// GetContent returns the stored content of an attachment. It is empty for file
+// attachments and large inline parts, which are only on the server.
+func (s *AttachmentStore) GetContent(id string) ([]byte, error) {
+	var content []byte
+	err := s.db.QueryRow("SELECT content FROM attachments WHERE id = ?", id).Scan(&content)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get attachment content: %w", err)
+	}
+	return content, nil
+}
+
 // UpdateLocalPath updates the local path for a downloaded attachment
 func (s *AttachmentStore) UpdateLocalPath(id, localPath string) error {
 	query := `UPDATE attachments SET local_path = ? WHERE id = ?`

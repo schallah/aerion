@@ -3,7 +3,7 @@
 This is a fork of [hkdb/aerion](https://github.com/hkdb/aerion), a lightweight e-mail client. It adds features and fixes that I use every day. **The goal is to get these changes into the original**, so that this fork is no longer needed.
 
 - **Based on:** Aerion 0.3.8
-- **Everything together:** branch [`eigenbau`](https://github.com/schallah/aerion/tree/eigenbau) (German for "home-built"), [all differences](https://github.com/hkdb/aerion/compare/main...schallah:aerion:eigenbau)
+- **Everything together:** branch [`custom-build`](https://github.com/schallah/aerion/tree/custom-build), [all differences](https://github.com/hkdb/aerion/compare/main...schallah:aerion:custom-build)
 - **One by one:** every change has its own branch, so it can be reviewed and taken over separately. The links in the tables show only that change.
 - **Status:** the original [does not accept general pull requests yet](https://github.com/hkdb/aerion/blob/main/CONTRIBUTING.md#general-pull-requests). Until then, most issues there link to the matching branch.
 - **Tested on:** Linux (Kubuntu, Flatpak). Not tried on Windows or macOS.
@@ -17,11 +17,11 @@ Aerion itself is made by [@hkdb](https://github.com/hkdb) and its contributors. 
 There is a test build with all changes as a Flatpak for 64-bit PCs (x86_64): **[download from Releases](https://github.com/schallah/aerion/releases)**. It is an unofficial build, not made or supported by the Aerion project.
 
 ```bash
-flatpak install --user --reinstall ./Aerion-eigenbau-*-x86_64.flatpak
+flatpak install --user --reinstall ./Aerion-custom-build-*-x86_64.flatpak
 flatpak run io.github.schallah.Aerion
 ```
 
-- **Separate from the official version:** it is called "Aerion (Eigenbau)" in the menu and has its own profile. Both can be installed side by side. Nothing is taken over from the official version, so you add your account again.
+- **Separate from the official version:** it is called "Aerion (Custom Build)" in the menu and has its own profile. Both can be installed side by side. Nothing is taken over from the official version, so you add your account again.
 - **Please start with a test account.** The app works on your real mailbox: what you delete or move there is deleted or moved on the server.
 - **Gmail:** mail works with an app password. Google Calendar and Google Contacts need your own OAuth client ID, because this build does not contain the official ones.
 - **Outlook / Microsoft 365:** needs your own OAuth client ID as well.

@@ -990,6 +990,7 @@
     "saving": "Salvando...",
     "saveAll": "Salvar todos ({count} arquivos)",
     "inline": "(incorporado)",
+    "passwordProtected": "Protegido por senha",
     "dangerousTitle": "Abrir um arquivo que pode executar programas?",
     "dangerousDescription": "\"{filename}\" é um tipo de arquivo que pode executar código no seu computador. Abra-o apenas se confiar no remetente.",
     "openAnyway": "Abrir mesmo assim",

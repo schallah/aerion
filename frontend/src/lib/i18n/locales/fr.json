@@ -949,6 +949,7 @@
     "saving": "Enregistrement...",
     "saveAll": "Tout enregistrer ({count} fichiers)",
     "inline": "(intégré)",
+    "passwordProtected": "Protégé par mot de passe",
     "dangerousTitle": "Ouvrir un fichier pouvant exécuter des programmes ?",
     "dangerousDescription": "« {filename} » est un type de fichier qui peut exécuter du code sur votre ordinateur. Ne l'ouvrez que si vous faites confiance à l'expéditeur.",
     "openAnyway": "Ouvrir quand même",

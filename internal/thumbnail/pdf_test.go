@@ -139,17 +139,23 @@ func TestCreatePDFStandardFont(t *testing.T) {
 }
 
 func TestCreatePDFPassword(t *testing.T) {
-	for name, wantPreview := range map[string]bool{
-		"password.pdf":   false, // needs a password to open
-		"no-copying.pdf": true,  // opens without, only forbids copying and so on
-	} {
+	read := func(name string) []byte {
 		raw, err := os.ReadFile("testdata/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := Create(raw); (err == nil) != wantPreview {
-			t.Errorf("%s: err = %v, want preview: %v", name, err, wantPreview)
-		}
+		return raw
+	}
+	if _, err := Create(read("password.pdf")); !errors.Is(err, ErrPassword) {
+		t.Errorf("needs a password: err = %v, want ErrPassword", err)
+	}
+	// Opens without a password, only forbids copying and so on
+	thumb, err := Create(read("no-copying.pdf"))
+	if err != nil {
+		t.Fatalf("only restricted: %v", err)
+	}
+	if img, _ := decodeThumb(t, thumb); !isColor(img.At(80, 80), red) {
+		t.Error("only restricted: content is not decrypted")
 	}
 }
 
@@ -161,8 +167,8 @@ func TestCreatePDFBroken(t *testing.T) {
 	} {
 		if _, err := Create(raw); err == nil {
 			t.Errorf("%s: no error", name)
-		} else if errors.Is(err, ErrWorker) {
-			t.Errorf("%s: %v, want the blame on the file", name, err)
+		} else if errors.Is(err, ErrWorker) || errors.Is(err, ErrPassword) {
+			t.Errorf("%s: %v, want a broken file", name, err)
 		}
 	}
 	if _, err := Create(append(twoPagePDF(), make([]byte, MaxInputBytes)...)); !errors.Is(err, ErrTooLarge) {
@@ -191,7 +197,7 @@ func TestPDFWorkerIsContained(t *testing.T) {
 			if err == nil {
 				t.Fatal("no error")
 			}
-			if errors.Is(err, errTimeout) != (behavior == "hang") || errors.Is(err, ErrWorker) {
+			if errors.Is(err, errTimeout) != (behavior == "hang") || errors.Is(err, ErrWorker) || errors.Is(err, ErrPassword) {
 				t.Errorf("err = %v", err)
 			}
 			if took := time.Since(start); took > 5*time.Second {

@@ -23,11 +23,16 @@ const (
 	maxThumbnailFetchSize = 20 * 1024 * 1024
 
 	thumbnailFetchTimeout = time.Minute
+
+	// thumbnailLocked stands in place of a preview, in the database and for
+	// the UI, when a file needs a password to open.
+	thumbnailLocked = "locked"
 )
 
 // GetAttachmentThumbnails returns small previews (data URLs) of a message's
 // image and PDF attachments by attachment ID. Attachments without a preview are
-// missing from the result; the UI keeps their file icon.
+// missing from the result; the UI keeps their file icon. For a PDF that needs
+// a password to open, the value is "locked".
 //
 // Previews are made from what is stored locally where possible. Otherwise the
 // message is fetched once from the mail server, if it is not too large, and
@@ -51,7 +56,7 @@ func (a *App) GetAttachmentThumbnails(messageID string) (map[string]string, erro
 
 // GetEncryptedAttachmentThumbnails returns previews for the attachments of an
 // encrypted or signed message, in the order of the attachment list; entries
-// without a preview are empty. The message is decrypted in memory from the
+// without a preview are empty, or "locked" as above. The message is decrypted in memory from the
 // stored raw body. Nothing is fetched, and nothing decrypted is written to
 // disk, the previews included.
 func (a *App) GetEncryptedAttachmentThumbnails(messageID string) ([]string, error) {
@@ -120,7 +125,7 @@ func (t *attachmentThumbnailer) forMessage(messageID string) (map[string]string,
 	result := make(map[string]string)
 	for _, att := range candidates {
 		if thumb := known[att.ID]; len(thumb) > 0 {
-			result[att.ID] = thumbnailDataURL(thumb)
+			result[att.ID] = thumbnailValue(thumb)
 		}
 	}
 	return result, nil
@@ -211,7 +216,7 @@ func (t *attachmentThumbnailer) fetchMissing(messageID string, all, candidates [
 func (t *attachmentThumbnailer) create(att *message.Attachment, content []byte) []byte {
 	log := logging.WithComponent("app")
 
-	thumb, err := thumbnail.Create(content)
+	thumb, err := createThumbnail(content)
 	if err != nil {
 		log.Debug().Err(err).Str("attachmentID", att.ID).Msg("No preview for attachment")
 		if errors.Is(err, thumbnail.ErrWorker) {
@@ -252,17 +257,31 @@ func thumbnailsFromRaw(raw []byte, attachments []*message.Attachment) []string {
 		if !thumbnail.IsCandidate(att.Filename, att.ContentType) {
 			continue
 		}
-		thumb, err := thumbnail.Create(attachmentContent(raw, att, attachments))
+		thumb, err := createThumbnail(attachmentContent(raw, att, attachments))
 		if err != nil {
 			continue
 		}
-		result[i] = thumbnailDataURL(thumb)
+		result[i] = thumbnailValue(thumb)
 	}
 	return result
 }
 
-// thumbnailDataURL builds a data URL. The bytes come from our own encoder, so
-// the type is always image/png or image/jpeg.
-func thumbnailDataURL(thumb []byte) string {
+// createThumbnail is thumbnail.Create, with thumbnailLocked as the outcome for
+// a file that needs a password.
+func createThumbnail(content []byte) ([]byte, error) {
+	thumb, err := thumbnail.Create(content)
+	if errors.Is(err, thumbnail.ErrPassword) {
+		return []byte(thumbnailLocked), nil
+	}
+	return thumb, err
+}
+
+// thumbnailValue is what the UI gets for a preview: a data URL, or
+// thumbnailLocked. The bytes come from our own encoder, so the type is always
+// image/png or image/jpeg.
+func thumbnailValue(thumb []byte) string {
+	if string(thumb) == thumbnailLocked {
+		return thumbnailLocked
+	}
 	return "data:" + http.DetectContentType(thumb) + ";base64," + base64.StdEncoding.EncodeToString(thumb)
 }

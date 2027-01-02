@@ -268,6 +268,52 @@ func TestThumbnailsSameName(t *testing.T) {
 	}
 }
 
+// TestThumbnailsPasswordPDF: only a PDF that needs a password to open is
+// reported as locked, and it stays so without fetching it again.
+func TestThumbnailsPasswordPDF(t *testing.T) {
+	read := func(name string) []byte {
+		raw, err := os.ReadFile("../internal/thumbnail/testdata/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	parts := []mailPart{
+		{"password.pdf", "application/pdf", read("password.pdf")},
+		{"no-copying.pdf", "application/pdf", read("no-copying.pdf")},
+		{"broken.pdf", "application/pdf", []byte("%PDF-1.7")},
+	}
+	check := func(locked, restricted, broken string) {
+		t.Helper()
+		if locked != thumbnailLocked {
+			t.Errorf("password.pdf: %.40q, want locked", locked)
+		}
+		if !strings.HasPrefix(restricted, "data:image/") {
+			t.Errorf("no-copying.pdf: %.40q, want a preview", restricted)
+		}
+		if broken != "" {
+			t.Errorf("broken.pdf: %.40q, want nothing", broken)
+		}
+	}
+
+	f := newThumbnailFixture(t, parts...)
+	for range 2 {
+		thumbs := f.get(t)
+		check(thumbs["att-0"], thumbs["att-1"], thumbs["att-2"])
+	}
+	if f.fetches != 1 {
+		t.Errorf("%d fetches, want 1", f.fetches)
+	}
+
+	// The same inside an encrypted message
+	var listed []*message.Attachment
+	for i, p := range parts {
+		listed = append(listed, &message.Attachment{ID: fmt.Sprint(i), Filename: p.name, ContentType: p.contentType, Size: len(p.content)})
+	}
+	got := thumbnailsFromRaw(rawMail(parts...), listed)
+	check(got[0], got[1], got[2])
+}
+
 // TestThumbnailsFromRaw covers decrypted messages: previews follow the order
 // of the attachment list.
 func TestThumbnailsFromRaw(t *testing.T) {

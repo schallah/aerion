@@ -990,6 +990,7 @@
     "saving": "Wird gespeichert...",
     "saveAll": "Alle speichern ({count} Dateien)",
     "inline": "(eingebettet)",
+    "passwordProtected": "Passwortgeschützt",
     "dangerousTitle": "Eine Datei öffnen, die Programme ausführen kann?",
     "dangerousDescription": "\"{filename}\" ist ein Dateityp, der Code auf deinem Computer ausführen kann. Öffne die Datei nur, wenn du dem Absender vertraust.",
     "openAnyway": "Trotzdem öffnen",

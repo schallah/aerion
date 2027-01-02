@@ -29,6 +29,9 @@ const (
 	maxWorkerMemory = 256 * 1024 * 1024
 
 	maxWorkerOutput = 1024 * 1024
+
+	// exitPassword is the child's exit code for ErrPassword.
+	exitPassword = 10
 )
 
 // workerTimeout is how long rendering may take; ordinary pages need a few
@@ -41,6 +44,10 @@ var executable = os.Executable
 // ErrWorker is returned when the child process could not be started. It says
 // nothing about the PDF, so trying again later makes sense.
 var ErrWorker = errors.New("thumbnail: cannot start PDF renderer")
+
+// ErrPassword is returned for a PDF that needs a password to open. Files that
+// only restrict printing or copying open without one and get a preview.
+var ErrPassword = errors.New("thumbnail: PDF needs a password")
 
 // RunWorker renders a PDF and exits if this process was started for that, and
 // returns otherwise. main calls it before anything else, so the child never
@@ -58,6 +65,9 @@ func worker(in io.Reader, out io.Writer, render func([]byte) ([]byte, error)) in
 		return 1
 	}
 	thumb, err := render(raw)
+	if errors.Is(err, ErrPassword) {
+		return exitPassword
+	}
 	if err != nil {
 		return 1
 	}
@@ -94,6 +104,9 @@ func limitWorker() {
 // renderFirstPage draws the first page, directly at preview size.
 func renderFirstPage(raw []byte) ([]byte, error) {
 	doc, err := pdf.Load(raw, "")
+	if errors.Is(err, pdf.ErrPassword) {
+		return nil, ErrPassword
+	}
 	if err != nil {
 		return nil, fmt.Errorf("thumbnail: open PDF: %w", err)
 	}
@@ -145,6 +158,9 @@ func createFromPDF(raw []byte) ([]byte, error) {
 	err = cmd.Wait()
 	if ctx.Err() != nil {
 		return nil, errTimeout
+	}
+	if cmd.ProcessState.ExitCode() == exitPassword {
+		return nil, ErrPassword
 	}
 	if err != nil {
 		return nil, fmt.Errorf("thumbnail: PDF renderer: %w", err)

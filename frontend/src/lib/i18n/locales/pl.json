@@ -990,6 +990,7 @@
     "saving": "Zapisywanie...",
     "saveAll": "Zapisz wszystkie ({count})",
     "inline": "(osadzony)",
+    "passwordProtected": "Chroniony hasłem",
     "dangerousTitle": "Otworzyć plik, który może uruchamiać programy?",
     "dangerousDescription": "„{filename}” to typ pliku, który może uruchamiać kod na Twoim komputerze. Otwórz go tylko wtedy, gdy ufasz nadawcy.",
     "openAnyway": "Otwórz mimo to",

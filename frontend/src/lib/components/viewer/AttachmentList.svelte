@@ -29,7 +29,8 @@
   let downloadingIds = $state<Set<string>>(new Set())
   let savingAll = $state(false)
   // Previews (data URLs) of image and PDF attachments, by attachment ID, or by list
-  // position for encrypted messages
+  // position for encrypted messages. LOCKED for a PDF that needs a password.
+  const LOCKED = 'locked'
   let thumbnails = $state<Record<string, string>>({})
 
   // Determine if we're in encrypted mode
@@ -269,8 +270,13 @@
 </script>
 
 {#snippet preview(att: { filename: string; contentType: string }, thumbnail: string | undefined)}
-  <div class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center overflow-hidden">
-    {#if thumbnail}
+  <div class="relative flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center overflow-hidden">
+    {#if thumbnail === LOCKED}
+      <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
+      <span class="absolute inset-0 flex items-end justify-end p-0.5" role="img" title={$_('attachment.passwordProtected')} aria-label={$_('attachment.passwordProtected')}>
+        <Icon icon="mdi:lock" class="w-3.5 h-3.5 text-foreground" />
+      </span>
+    {:else if thumbnail}
       <!-- The head of a page says more about it than its middle -->
       <img src={thumbnail} alt="" class="w-full h-full object-cover {isPDF(att) ? 'object-top' : ''}" draggable="false" />
     {:else}

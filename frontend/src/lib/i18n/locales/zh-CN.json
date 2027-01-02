@@ -990,6 +990,7 @@
     "saving": "保存中...",
     "saveAll": "全部保存（{count} 个文件）",
     "inline": "（内嵌）",
+    "passwordProtected": "受密码保护",
     "dangerousTitle": "打开可运行程序的文件？",
     "dangerousDescription": "“{filename}”是一种可在您的电脑上运行代码的文件。仅在信任发件人时才打开它。",
     "openAnyway": "仍然打开",

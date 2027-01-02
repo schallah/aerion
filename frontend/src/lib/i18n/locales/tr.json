@@ -990,6 +990,7 @@
     "saving": "Kaydediliyor...",
     "saveAll": "Tümünü Kaydet ({count} dosya)",
     "inline": "(satır içi)",
+    "passwordProtected": "Parola korumalı",
     "dangerousTitle": "Program çalıştırabilen bir dosya açılsın mı?",
     "dangerousDescription": "\"{filename}\", bilgisayarınızda kod çalıştırabilen bir dosya türüdür. Yalnızca göndericiye güveniyorsanız açın.",
     "openAnyway": "Yine de Aç",

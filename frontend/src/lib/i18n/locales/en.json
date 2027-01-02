@@ -990,6 +990,7 @@
     "saving": "Saving...",
     "saveAll": "Save All ({count} files)",
     "inline": "(inline)",
+    "passwordProtected": "Password-protected",
     "dangerousTitle": "Open a file that can run programs?",
     "dangerousDescription": "\"{filename}\" is a type of file that can run code on your computer. Only open it if you trust the sender.",
     "openAnyway": "Open Anyway",

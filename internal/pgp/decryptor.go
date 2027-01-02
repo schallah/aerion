@@ -152,7 +152,9 @@ func (d *Decryptor) DecryptMessage(accountID, recipientEmail string, raw []byte)
 	return decrypted, true, nil
 }
 
-// buildKeyringForEmail builds a keyring preferring the key matching recipientEmail, falling back to all keys.
+// buildKeyringForEmail builds a keyring of all keys, the one matching
+// recipientEmail first. The message can still be for another one, like a draft
+// that was encrypted for an alias.
 func (d *Decryptor) buildKeyringForEmail(accountID, recipientEmail string) (openpgp.EntityList, error) {
 	if recipientEmail != "" {
 		key, _, err := d.store.GetKeyByEmail(accountID, recipientEmail)
@@ -161,7 +163,11 @@ func (d *Decryptor) buildKeyringForEmail(accountID, recipientEmail string) (open
 			if keyErr == nil {
 				entities, parseErr := ParseArmoredKey(string(armoredPrivate))
 				if parseErr == nil && len(entities) > 0 {
-					return entities, nil
+					others, othersErr := d.buildPrivateKeyring(accountID)
+					if othersErr != nil {
+						return entities, nil
+					}
+					return append(entities, others...), nil
 				}
 			}
 		}

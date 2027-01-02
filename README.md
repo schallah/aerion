@@ -1,3 +1,115 @@
+# Aerion with additions (fork by schallah)
+
+This is a fork of [hkdb/aerion](https://github.com/hkdb/aerion), a lightweight e-mail client. It adds features and fixes that I use every day. **The goal is to get these changes into the original**, so that this fork is no longer needed.
+
+- **Based on:** Aerion 0.3.8
+- **Everything together:** branch [`eigenbau`](https://github.com/schallah/aerion/tree/eigenbau) (German for "home-built"), [all differences](https://github.com/hkdb/aerion/compare/main...schallah:aerion:eigenbau)
+- **One by one:** every change has its own branch, so it can be reviewed and taken over separately. The links in the tables show only that change.
+- **Status:** the original [does not accept general pull requests yet](https://github.com/hkdb/aerion/blob/main/CONTRIBUTING.md#general-pull-requests). Until then, most issues there link to the matching branch.
+- **Tested on:** Linux (Kubuntu, Flatpak). Not tried on Windows or macOS.
+
+Aerion itself is made by [@hkdb](https://github.com/hkdb) and its contributors. For the official version, go to [hkdb/aerion](https://github.com/hkdb/aerion).
+
+**AI disclosure:** most of my changes and this text were written with an AI assistant (Claude Code).
+
+## What is different
+
+[Mail](#mail) · [Spellcheck](#spellcheck) · [Calendar](#calendar) · [Contacts](#contacts) · [AI agents](#ai-agents) · [Fixes](#fixes)
+
+<img src="docs/fork/calendar-panel.png" alt="Calendar panel with a small month and the agenda next to an open mail">
+
+*The calendar panel next to the mail. All pictures show made-up test data.*
+
+### Mail
+
+| Change | Branch | Issue |
+|---|---|---|
+| **Sender check:** shows whether the mail provider could verify the sender's domain (SPF, DKIM, DMARC) | [`feat/sender-authentication`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/sender-authentication) | [#552](https://github.com/hkdb/aerion/issues/552) |
+| **Notifications per folder** and an optional unread badge on the taskbar icon | [`feat/folder-notifications`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/folder-notifications) | [#553](https://github.com/hkdb/aerion/issues/553) |
+| **Starred view** with all starred mail from all folders and accounts | [`feat/starred-view`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/starred-view) | [#585](https://github.com/hkdb/aerion/issues/585) |
+| **Drafts:** unsent replies are marked in the list and continued from the conversation; drafts opened from the server keep attachments and images; undo works right after deleting or moving | [`feat/open-drafts`](https://github.com/schallah/aerion/compare/fix/stability...feat/open-drafts), on top of `fix/stability` | [#582](https://github.com/hkdb/aerion/issues/582), [#583](https://github.com/hkdb/aerion/issues/583), [#584](https://github.com/hkdb/aerion/issues/584) |
+| Number of drafts in the sidebar | [`feat/drafts-count`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/drafts-count) | [#579](https://github.com/hkdb/aerion/issues/579) |
+| Button that opens the command launcher | [`feat/search-button`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/search-button) | [#574](https://github.com/hkdb/aerion/issues/574) |
+| Open an attachment by clicking anywhere on its row | [`feat/attachment-click`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/attachment-click) | [#223](https://github.com/hkdb/aerion/issues/223) |
+
+| Sender could not be verified | Sender verified |
+|---|---|
+| <img src="docs/fork/sender-check-failed.png" alt="Warning that the sender domain could not be verified"> | <img src="docs/fork/sender-check-passed.png" alt="Details of a verified sender domain"> |
+
+<img src="docs/fork/folder-notification.png" alt="Notification for new mail in the folder Lists and a badge on the taskbar icon">
+
+*Notification for a folder other than the inbox, and the unread badge on the taskbar icon.*
+
+<img src="docs/fork/folder-bells.png" alt="Account settings with a bell for every folder" width="420">
+
+*The bell switches notifications on for a folder.*
+
+### Spellcheck
+
+| Change | Branch | Issue |
+|---|---|---|
+| Hunspell instead of nspell: German and Dutch compound words are no longer underlined as misspelled | [`feat/hunspell-spellcheck`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/hunspell-spellcheck) | – |
+| The subject is checked too | [`feat/subject-spellcheck`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/subject-spellcheck) | – |
+| The detached composer uses the chosen language, dictionaries and own words | [`fix/detached-composer-spellcheck`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/detached-composer-spellcheck) | – |
+
+### Calendar
+
+| Change | Branch | Issue |
+|---|---|---|
+| **Calendar panel** next to the mail: small month and agenda | [`feat/calendar-side-panel`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/calendar-side-panel) | [#577](https://github.com/hkdb/aerion/issues/577) |
+| **ICS subscriptions** (read-only) | [`feat/ics-subscriptions`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/ics-subscriptions) | [#290](https://github.com/hkdb/aerion/issues/290) |
+| **Import of .ics files**, with undo | [`feat/ics-import`](https://github.com/schallah/aerion/compare/feat/ics-subscriptions...feat/ics-import), on top of `feat/ics-subscriptions` | – |
+| First day of the week can be chosen | [`feat/calendar-week-start`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/calendar-week-start) | [#444](https://github.com/hkdb/aerion/issues/444) |
+| ISO week numbers; switches for them and for the panel | [`feat/calendar-week-numbers`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/calendar-week-numbers), includes the panel and the week start | [#577](https://github.com/hkdb/aerion/issues/577) |
+| Reminders are listed in the event details | [`feat/calendar-reminder-list`](https://github.com/schallah/aerion/compare/fix/stability...feat/calendar-reminder-list), on top of `fix/stability` | – |
+| Reminders also come for events more than 7 days away | [`fix/calendar-reminders`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/calendar-reminders) | – |
+| Calendar settings as a tab in Settings | [`feat/calendar-settings-tab`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/calendar-settings-tab) | – |
+
+<img src="docs/fork/calendar-subscriptions.png" alt="Month view with two subscribed holiday calendars">
+
+*Two subscribed holiday calendars.*
+
+### Contacts
+
+| Change | Branch | Issue |
+|---|---|---|
+| **CardDAV address books and contact groups** in the sidebar, mail to a whole group; categories are no longer merged into one when saving | [`feat/contact-addressbooks`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/contact-addressbooks) | [#571](https://github.com/hkdb/aerion/issues/571), [#572](https://github.com/hkdb/aerion/issues/572) |
+| Save new recipients in a CardDAV address book (off by default) | [`feat/collect-recipients`](https://github.com/schallah/aerion/compare/feat/contact-addressbooks...feat/collect-recipients), on top of `feat/contact-addressbooks` | [#573](https://github.com/hkdb/aerion/issues/573) |
+
+<img src="docs/fork/contact-groups.png" alt="Contact groups of a CardDAV address book in the sidebar, with buttons to write to the whole group">
+
+*Contact groups of an address book, with mail to the whole group.*
+
+### AI agents
+
+| Change | Branch | Issue |
+|---|---|---|
+| **MCP server:** an AI agent can read mail and prepare drafts. It cannot send mail or delete it permanently | [`feat/mcp-server`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/mcp-server) | [#428](https://github.com/hkdb/aerion/issues/428) |
+| The same as an extension, off by default, with a choice of accounts | [`feat/mcp-extension`](https://github.com/schallah/aerion/compare/feat/mcp-server...feat/mcp-extension), on top of `feat/mcp-server` | [#428](https://github.com/hkdb/aerion/issues/428) |
+| Read access to chosen calendars; contacts only where allowed | [`feat/mcp-calendar`](https://github.com/schallah/aerion/compare/feat/mcp-extension...feat/mcp-calendar), on top of `feat/mcp-extension` | – |
+
+Details: [docs/AI_AGENTS.md](docs/AI_AGENTS.md)
+
+### Fixes
+
+| Change | Branch | Issue |
+|---|---|---|
+| Attachments were lost for good when the database was busy during a sync | [`fix/attachment-loss`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/attachment-loss) | [#578](https://github.com/hkdb/aerion/issues/578) |
+| Attachments with the same file name all got the content of the first one | [`fix/same-name-attachments`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/same-name-attachments) | [#580](https://github.com/hkdb/aerion/issues/580) |
+| Wrong mail was selected after opening a launcher result, so Delete hit the wrong one | [`fix/launcher-selection`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/launcher-selection) | [#575](https://github.com/hkdb/aerion/issues/575) |
+| Launcher results did not open in narrow windows | [`fix/launcher-narrow`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/launcher-narrow) | [#576](https://github.com/hkdb/aerion/issues/576) |
+| "Save All" always failed on KDE in the Flatpak | [`fix/flatpak-save-all`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/flatpak-save-all) | [#581](https://github.com/hkdb/aerion/issues/581) |
+| Misleading message for folders that were never synced | [`fix/never-synced-message`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/never-synced-message) | [#570](https://github.com/hkdb/aerion/issues/570) |
+| **Stability:** recurring events, double sending, drafts, IMAP connections, partly loaded mail, contact sync | [`fix/stability`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/stability) | – |
+
+Most of the commits in `fix/stability` come from two other forks: Casey Labs ([clabs-public-forks/aerion](https://github.com/clabs-public-forks/aerion)) and Satya Kommula ([satyakommula96/aerion](https://github.com/satyakommula96/aerion)). Their authorship is kept in the commits. Thank you!
+
+---
+
+The README of the original project follows.
+
+---
+
 ![Logo](frontend/src/assets/images/logo-universal.png)
 
 # Aerion - An Open Source Lightweight E-Mail Client

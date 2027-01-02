@@ -123,6 +123,7 @@
     "detail": {
       "noTitle": "(kein Titel)",
       "whenLabel": "Wann",
+      "remindersLabel": "Erinnerungen",
       "whereLabel": "Wo",
       "repeatsLabel": "Wiederholung",
       "aboutLabel": "Beschreibung",

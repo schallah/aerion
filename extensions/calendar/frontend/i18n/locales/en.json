@@ -123,6 +123,7 @@
     "detail": {
       "noTitle": "(no title)",
       "whenLabel": "When",
+      "remindersLabel": "Reminders",
       "whereLabel": "Where",
       "repeatsLabel": "Repeats",
       "aboutLabel": "About",

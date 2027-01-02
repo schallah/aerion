@@ -123,6 +123,7 @@
     "detail": {
       "noTitle": "（無標題）",
       "whenLabel": "時間",
+      "remindersLabel": "提醒",
       "whereLabel": "地點",
       "repeatsLabel": "重複",
       "aboutLabel": "說明",

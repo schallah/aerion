@@ -123,6 +123,7 @@
     "detail": {
       "noTitle": "(ingen tittel)",
       "whenLabel": "Når",
+      "remindersLabel": "Påminnelser",
       "whereLabel": "Hvor",
       "repeatsLabel": "Gjentas",
       "aboutLabel": "Om",

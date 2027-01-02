@@ -123,6 +123,7 @@
     "detail": {
       "noTitle": "(başlık yok)",
       "whenLabel": "Ne zaman",
+      "remindersLabel": "Hatırlatıcılar",
       "whereLabel": "Nerede",
       "repeatsLabel": "Yinelenir",
       "aboutLabel": "Hakkında",

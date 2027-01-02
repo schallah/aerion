@@ -123,6 +123,7 @@
     "detail": {
       "noTitle": "(bez názvu)",
       "whenLabel": "Kdy",
+      "remindersLabel": "Připomenutí",
       "whereLabel": "Kde",
       "repeatsLabel": "Opakování",
       "aboutLabel": "Popis",

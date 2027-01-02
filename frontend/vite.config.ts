@@ -52,7 +52,9 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: ['@iconify-json/mdi', '@iconify-json/lucide', '@iconify-json/heroicons', '@iconify-json/logos', '@iconify-json/simple-icons', 'nspell', 'fflate'],
+    include: ['@iconify-json/mdi', '@iconify-json/lucide', '@iconify-json/heroicons', '@iconify-json/logos', '@iconify-json/simple-icons', 'fflate'],
+    // Finds its .wasm file next to its own module, which pre-bundling would break.
+    exclude: ['hunspell-wasm'],
   },
   // Spellcheck runs in a module worker (src/lib/spellcheck/worker.ts) so its
   // ESM imports work under the Vite dev server; build it as an ES worker too.

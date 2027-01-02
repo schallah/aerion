@@ -1,15 +1,15 @@
 /// <reference lib="webworker" />
-// Spellcheck worker: runs nspell + hunspell dictionaries off the main thread.
+// Spellcheck worker: runs Hunspell (WebAssembly) off the main thread. It has to
+// be the real Hunspell: German, Dutch and Norwegian dictionaries build compound
+// words ("Öffnungszeiten") from rules that JS reimplementations don't support.
 // Dictionaries are fetched lazily as static assets (/spellcheck/<locale>.{aff,dic})
 // only when a language is enabled. A word is considered correct if it is valid
 // in ANY enabled dictionary (multi-language model), so mixing languages in one
 // message doesn't produce false positives.
-import nspell from 'nspell'
+import { createHunspellFromStrings, type Hunspell } from 'hunspell-wasm'
 import { gunzipSync } from 'fflate'
 
-type Spell = ReturnType<typeof nspell>
-
-const spells = new Map<string, Spell>()
+const spells = new Map<string, Hunspell>()
 const loading = new Map<string, Promise<void>>()
 const customWords = new Set<string>()
 let enabled: string[] = []
@@ -37,13 +37,19 @@ async function load(locale: string): Promise<void> {
         fetchDictText(`/spellcheck/${locale}.aff.gz`),
         fetchDictText(`/spellcheck/${locale}.dic.gz`),
       ])
-      const spell = nspell(aff, dic)
-      for (const w of customWords) spell.add(w)
+      const spell = await createHunspellFromStrings(aff, dic)
+      for (const w of customWords) spell.addWord(w)
       spells.set(locale, spell)
     })()
     loading.set(locale, p)
   }
   await p
+}
+
+// Most dictionaries map the typographic apostrophe to the plain one themselves;
+// the Italian one doesn't and would reject every "dell’ufficio".
+function isCorrect(spell: Hunspell, word: string): boolean {
+  return spell.testSpelling(word) || (word.includes('’') && spell.testSpelling(word.replaceAll('’', "'")))
 }
 
 function isMisspelled(word: string): boolean {
@@ -52,61 +58,49 @@ function isMisspelled(word: string): boolean {
     const spell = spells.get(locale)
     if (!spell) continue
     anyLoaded = true
-    if (spell.correct(word)) return false
+    if (isCorrect(spell, word)) return false
   }
   // Don't flag anything until at least one enabled dictionary has loaded.
   return anyLoaded
 }
 
-function correctInAny(word: string): boolean {
-  for (const locale of enabled) {
-    const spell = spells.get(locale)
-    if (spell && spell.correct(word)) return true
-  }
-  return false
+const MAX_SUGGESTIONS = 8
+
+function suggestIn(spell: Hunspell, word: string): string[] {
+  // A leading hyphen marks a word ending ("-standart"), not a correction.
+  const suggestions = spell.getSpellingSuggestions(word).filter((s) => s !== word && !s.startsWith('-'))
+  // Hunspell doesn't offer the capitalized form of a compound word, yet a
+  // lowercase noun ("öffnungszeiten") is a common mistake in German.
+  const capitalized = word[0].toUpperCase() + word.slice(1)
+  return capitalized !== word && isCorrect(spell, capitalized) ? [capitalized, ...suggestions] : suggestions
 }
 
-// a-z plus the accented letters used by the shipped European dictionaries, so
-// substitution/insertion candidates can reach accented corrections.
-const SUGGEST_ALPHABET = 'abcdefghijklmnopqrstuvwxyzàáâäãåæçèéêëìíîïñòóôöõøœùúûüýÿąćęłńśźż'
-
-// All edit-distance-1 variants of a word, ordered by how common the typo is:
-// adjacent transposition, substitution, insertion, then deletion.
-function editCandidates(w: string): string[] {
-  const out: string[] = []
-  for (let i = 0; i < w.length - 1; i++) {
-    out.push(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2))
-  }
-  for (const c of SUGGEST_ALPHABET) {
-    for (let i = 0; i < w.length; i++) out.push(w.slice(0, i) + c + w.slice(i + 1))
-  }
-  for (const c of SUGGEST_ALPHABET) {
-    for (let i = 0; i <= w.length; i++) out.push(w.slice(0, i) + c + w.slice(i))
-  }
-  for (let i = 0; i < w.length; i++) out.push(w.slice(0, i) + w.slice(i + 1))
-  return out
-}
-
-// Suggestions: our edit-distance-1 corrections first (nspell's own suggester
-// misses obvious transpositions like teh→the), then nspell's suggestions.
+// Suggestions of all enabled dictionaries, best first. They are interleaved so
+// that the first language can't crowd out the others.
 function suggestFor(word: string): string[] {
-  const seen = new Set<string>([word])
-  const result: string[] = []
-  for (const cand of editCandidates(word)) {
-    if (seen.has(cand) || !correctInAny(cand)) continue
-    seen.add(cand)
-    result.push(cand)
-  }
-  for (const locale of enabled) {
+  const lists = enabled.map((locale) => {
     const spell = spells.get(locale)
-    if (!spell) continue
-    for (const sug of spell.suggest(word)) {
-      if (seen.has(sug)) continue
-      seen.add(sug)
-      result.push(sug)
+    return spell ? suggestIn(spell, word) : []
+  })
+  const result = new Set<string>()
+  for (let rank = 0; lists.some((list) => rank < list.length); rank++) {
+    for (const list of lists) {
+      if (rank < list.length) result.add(list[rank])
     }
   }
-  return result.slice(0, 8)
+  return [...result].slice(0, MAX_SUGGESTIONS)
+}
+
+// Loads the enabled dictionaries and reports the result to the main thread.
+async function activate(): Promise<void> {
+  try {
+    await Promise.all(enabled.map(load))
+  } catch (err) {
+    post({ type: 'error', message: `dict load failed: ${(err as Error)?.message ?? err}` })
+    return
+  }
+  // selfTest: with a dictionary loaded, "teh" must read as misspelled.
+  post({ type: 'ready', locales: enabled, loaded: [...spells.keys()], selfTest: isMisspelled('teh') })
 }
 
 function post(message: unknown): void {
@@ -118,14 +112,7 @@ self.onmessage = async (e: MessageEvent) => {
   switch (msg.type) {
     case 'setLanguages': {
       enabled = msg.locales as string[]
-      try {
-        await Promise.all(enabled.map(load))
-      } catch (err) {
-        post({ type: 'error', message: `dict load failed: ${(err as Error)?.message ?? err}` })
-        return
-      }
-      // selfTest: with a dictionary loaded, "teh" must read as misspelled.
-      post({ type: 'ready', locales: enabled, loaded: [...spells.keys()], selfTest: isMisspelled('teh') })
+      await activate()
       return
     }
     case 'check': {
@@ -139,12 +126,17 @@ self.onmessage = async (e: MessageEvent) => {
     }
     case 'addWord': {
       customWords.add(msg.word)
-      for (const spell of spells.values()) spell.add(msg.word)
+      for (const spell of spells.values()) spell.addWord(msg.word)
       return
     }
     case 'removeWord': {
       customWords.delete(msg.word)
-      for (const spell of spells.values()) spell.remove(msg.word)
+      // Hunspell's own remove marks the word as forbidden, even one that the
+      // dictionary accepts by itself. Load the dictionaries afresh instead.
+      for (const spell of spells.values()) spell.dispose()
+      spells.clear()
+      loading.clear()
+      await activate()
       return
     }
   }

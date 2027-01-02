@@ -48,7 +48,7 @@
     "dictionary-pt": "^4.0.0",
     "dictionary-tr": "^2.0.0",
     "fflate": "^0.8.3",
-    "nspell": "^2.1.5",
+    "hunspell-wasm": "^0.3.0",
     "svelte-i18n": "^4.0.1",
     "tailwind-merge": "^2.6.0",
     "tailwind-variants": "^0.3.0",

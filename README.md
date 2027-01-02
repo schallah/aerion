@@ -84,8 +84,7 @@ Aerion itself is made by [@hkdb](https://github.com/hkdb) and its contributors. 
 
 | Change | Branch | Issue |
 |---|---|---|
-| **MCP server:** an AI agent can read mail and prepare drafts. It cannot send mail or delete it permanently | [`feat/mcp-server`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/mcp-server) | [#428](https://github.com/hkdb/aerion/issues/428) |
-| The same as an extension, off by default, with a choice of accounts | [`feat/mcp-extension`](https://github.com/schallah/aerion/compare/feat/mcp-server...feat/mcp-extension), on top of `feat/mcp-server` | [#428](https://github.com/hkdb/aerion/issues/428) |
+| **MCP server as an extension:** an AI agent can read mail and prepare drafts in the accounts you choose. It cannot send mail or delete it permanently. Off by default | [`feat/mcp-extension`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/mcp-extension) | [#428](https://github.com/hkdb/aerion/issues/428) |
 | Read access to chosen calendars; contacts only where allowed | [`feat/mcp-calendar`](https://github.com/schallah/aerion/compare/feat/mcp-extension...feat/mcp-calendar), on top of `feat/mcp-extension` | – |
 
 Details: [docs/AI_AGENTS.md](docs/AI_AGENTS.md)

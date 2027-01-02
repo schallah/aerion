@@ -56,9 +56,14 @@ type composeOps struct {
 	pgpEncryptor   *pgp.Encryptor
 	draftOps       *draftOps // for draft cleanup on send
 
-	// For the attachments of the message being answered
+	// For the text and attachments of the message being answered
+	messageStore    *message.Store
 	attachmentStore *message.AttachmentStore
 	syncEngine      *sync.Engine
+	smimeDecryptor  *smime.Decryptor
+	smimeVerifier   *smime.Verifier
+	pgpDecryptor    *pgp.Decryptor
+	pgpVerifier     *pgp.Verifier
 }
 
 // getValidOAuthToken returns a valid OAuth token, refreshing if needed.
@@ -276,6 +281,15 @@ func cryptoRequested(policy string, policyErr error, perMessageOverride bool) bo
 	return policyErr == nil && policy == "always"
 }
 
+// encryptionSteps decides how a message is encrypted. What the message asks for
+// wins over an "always" policy for the other method, which would encrypt it a
+// second time: a reply to PGP mail stays PGP in an account that uses S/MIME.
+func encryptionSteps(msg *smtp.ComposeMessage, smimeAlways, pgpAlways bool) (smimeEncrypt, pgpEncrypt bool) {
+	smimeEncrypt = msg.EncryptMessage || (smimeAlways && !msg.PGPEncryptMessage)
+	pgpEncrypt = !msg.EncryptMessage && (msg.PGPEncryptMessage || pgpAlways)
+	return smimeEncrypt, pgpEncrypt
+}
+
 // sendMessage performs the full send flow: build RFC822, sign, encrypt, SMTP send,
 // save to Sent folder, add recipients to contacts, and optionally delete a draft.
 // When d is non-nil, the draft is fully cleaned up (IMAP + message row + DB) after
@@ -329,7 +343,10 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 
 	// S/MIME encryption (if configured) — sign-then-encrypt per RFC 5751
 	smimeEncPolicy, smimeEncErr := ops.smimeStore.GetEncryptPolicy(accountID)
-	if cryptoRequested(smimeEncPolicy, smimeEncErr, msg.EncryptMessage) {
+	pgpEncPolicy, pgpEncErr := ops.pgpStore.GetEncryptPolicy(accountID)
+	smimeEncrypt, pgpEncrypt := encryptionSteps(&msg,
+		cryptoRequested(smimeEncPolicy, smimeEncErr, false), cryptoRequested(pgpEncPolicy, pgpEncErr, false))
+	if smimeEncrypt {
 		encryptedMsg, encErr := ops.smimeEncryptor.EncryptMessage(accountID, fromEmail, msg.AllRecipients(), rawMsg)
 		if encErr != nil {
 			return nil, fmt.Errorf("failed to encrypt message: %w", encErr)
@@ -338,13 +355,10 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 		log.Info().Str("accountID", accountID).Msg("Message encrypted with S/MIME")
 	}
 
-	// PGP encryption decision is needed before signing: the signer tags a
-	// signed-only payload with RFC 9788 hp="clear", which must not appear
-	// inside an encrypted envelope.
-	pgpEncPolicy, pgpEncErr := ops.pgpStore.GetEncryptPolicy(accountID)
-	pgpEncrypt := !msg.EncryptMessage && cryptoRequested(pgpEncPolicy, pgpEncErr, msg.PGPEncryptMessage)
-
-	// PGP signing (mutually exclusive with S/MIME — only if S/MIME sign was not applied)
+	// PGP signing (mutually exclusive with S/MIME — only if S/MIME sign was not applied).
+	// The signer has to know whether encryption follows: it tags a signed-only
+	// payload with RFC 9788 hp="clear", which must not appear inside an
+	// encrypted envelope.
 	pgpSignPolicy, pgpSignErr := ops.pgpStore.GetSignPolicy(accountID)
 	if !msg.SignMessage && cryptoRequested(pgpSignPolicy, pgpSignErr, msg.PGPSignMessage) {
 		signedMsg, signErr := ops.pgpSigner.SignMessage(accountID, fromEmail, rawMsg, pgpEncrypt)
@@ -674,16 +688,8 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 		// Leave To empty for user to fill in
 	}
 
-	// If body hasn't been fetched yet, fetch it on-demand
-	if !msg.BodyFetched {
-		log.Debug().Str("messageID", messageID).Msg("Body not yet fetched, fetching on-demand for reply")
-		updatedMsg, fetchErr := a.syncEngine.FetchMessageBody(a.ctx, msg.AccountID, messageID)
-		if fetchErr != nil {
-			log.Warn().Err(fetchErr).Msg("Failed to fetch body on-demand, reply will have empty quote")
-		} else if updatedMsg != nil {
-			msg = updatedMsg
-		}
-	}
+	original := a.composeOps.openOriginal(a.ctx, msg)
+	msg = original.Message
 
 	// Build the quoted body
 	dateStr := msg.Date.Format("Mon, Jan 2 2006 at 3:04:05 PM MST")
@@ -692,19 +698,13 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 		sender = msg.FromName + " <" + msg.FromEmail + ">"
 	}
 
-	// For plain-text-only emails, convert text to HTML for quoting
-	quotedHTML := msg.BodyHTML
-	if quotedHTML == "" && msg.BodyText != "" {
-		quotedHTML = "<p>" + strings.ReplaceAll(escapeHTML(msg.BodyText), "\n", "<br>") + "</p>"
-	}
-
 	// Re-sanitise and block remote images in quoted content. The stored body
 	// was sanitised at ingest, but possibly under an older policy; the
 	// composer has no CSP, so the current inline-style allowlist must apply
 	// before the quote reaches TipTap (security report item 15). Original
 	// <img> URLs are preserved in data-original-src for restoration on send;
 	// the frontend can unblock them if the sender is in the image allowlist.
-	quotedHTML = sharedSanitizer.SanitizeWithRemoteImageBlocking(quotedHTML)
+	quotedHTML := sharedSanitizer.SanitizeWithRemoteImageBlocking(messageHTML(msg))
 
 	// Plaintext quote source: prefer the original's text part, but fall back to
 	// deriving it from HTML so HTML-only originals still produce a real quote
@@ -749,19 +749,86 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 		InReplyTo:  ensureAngleBrackets(msg.MessageID),
 		References: refs,
 	}
-	a.composeOps.addOriginalAttachments(a.ctx, compose, msg, mode)
+	a.composeOps.addOriginalContent(a.ctx, compose, original, mode)
 	return compose, nil
 }
 
-// addOriginalAttachments adds what a reply or forward takes along from the
-// original message: a reply the images it quotes, a forward all attachments.
-func (ops *composeOps) addOriginalAttachments(ctx context.Context, compose *smtp.ComposeMessage, msg *message.Message, mode string) {
+// originalMessage is the message a reply or forward is made from.
+type originalMessage struct {
+	*message.Message // with the decrypted text if it is encrypted
+
+	// Only for an encrypted message. Nothing of this is stored.
+	decrypted    []byte // the message inside the encryption
+	attachments  []*message.Attachment
+	notDecrypted bool
+}
+
+// openOriginal makes the text of msg available: fetches it if that has not
+// happened yet, and decrypts it. Failures are not fatal, the text is empty then.
+func (ops *composeOps) openOriginal(ctx context.Context, msg *message.Message) *originalMessage {
 	log := logging.WithComponent("composeOps")
-	if mode != "forward" {
-		compose.Attachments = ops.quotedInlineAttachments(log, msg.ID, compose.HTMLBody)
+	if !msg.BodyFetched {
+		log.Debug().Str("messageID", msg.ID).Msg("Body not yet fetched, fetching on-demand for reply")
+		fetched, err := ops.syncEngine.FetchMessageBody(ctx, msg.AccountID, msg.ID)
+		if err != nil {
+			log.Warn().Err(err).Msg("Failed to fetch body on-demand, reply will have empty quote")
+		}
+		if err == nil && fetched != nil {
+			msg = fetched
+		}
+	}
+
+	original := &originalMessage{Message: msg}
+	if !msg.SMIMEEncrypted && !msg.PGPEncrypted {
+		return original
+	}
+	decrypted, err := ops.decryptMessageBody(msg)
+	if err != nil {
+		log.Warn().Err(err).Str("messageID", msg.ID).Msg("Failed to decrypt the original message, reply will have empty quote")
+		original.notDecrypted = true
+		return original
+	}
+	parsed := ops.syncEngine.ParseDecryptedBody(decrypted, msg.ID)
+	if parsed.SMIMEEncrypted || parsed.PGPEncrypted {
+		log.Warn().Str("messageID", msg.ID).Msg("The original message is encrypted more than once, reply will have empty quote")
+		original.notDecrypted = true
+		return original
+	}
+
+	readable := *msg
+	readable.BodyHTML = parsed.BodyHTML
+	readable.BodyText = parsed.BodyText
+	message.NumberOccurrences(parsed.Attachments)
+	return &originalMessage{Message: &readable, decrypted: decrypted, attachments: parsed.Attachments}
+}
+
+// messageHTML returns the HTML text of msg, made from the plain text if it has
+// no other.
+func messageHTML(msg *message.Message) string {
+	if msg.BodyHTML != "" || msg.BodyText == "" {
+		return msg.BodyHTML
+	}
+	return "<p>" + strings.ReplaceAll(escapeHTML(msg.BodyText), "\n", "<br>") + "</p>"
+}
+
+// addOriginalContent adds what a reply or forward takes along from the original
+// message besides its text: a reply the images it quotes, a forward all
+// attachments. What was encrypted stays so, also in the draft.
+func (ops *composeOps) addOriginalContent(ctx context.Context, compose *smtp.ComposeMessage, original *originalMessage, mode string) {
+	log := logging.WithComponent("composeOps")
+	if original.notDecrypted {
+		compose.OriginalNotDecrypted = true
 		return
 	}
-	ops.addForwardAttachments(ctx, log, compose, msg)
+	if original.decrypted != nil {
+		compose.EncryptMessage = original.SMIMEEncrypted
+		compose.PGPEncryptMessage = !original.SMIMEEncrypted
+	}
+	if mode != "forward" {
+		compose.Attachments = ops.quotedInlineAttachments(log, original, compose.HTMLBody)
+		return
+	}
+	ops.addForwardAttachments(ctx, log, compose, original)
 }
 
 // quotedHTMLReferencesCID reports whether the quoted HTML actually references
@@ -775,8 +842,8 @@ func quotedHTMLReferencesCID(html, cid string) bool {
 
 // quotedInlineAttachments returns the inline attachments a reply needs so that
 // cid: references in the quoted HTML render correctly.
-func (ops *composeOps) quotedInlineAttachments(log zerolog.Logger, messageID, quotedHTML string) []smtp.Attachment {
-	inlineMap, inlineErr := ops.attachmentStore.GetInlineByMessage(messageID)
+func (ops *composeOps) quotedInlineAttachments(log zerolog.Logger, original *originalMessage, quotedHTML string) []smtp.Attachment {
+	inlineMap, inlineErr := ops.originalInlineImages(original)
 	if inlineErr != nil {
 		log.Warn().Err(inlineErr).Msg("Failed to get inline attachments for reply")
 	}
@@ -785,7 +852,7 @@ func (ops *composeOps) quotedInlineAttachments(log zerolog.Logger, messageID, qu
 	// (…@…prod.outlook.com) look like forbidden ".com" files to receiving
 	// servers, bouncing the whole reply (#370).
 	inlineNames := map[string]string{}
-	if rows, rowsErr := ops.attachmentStore.GetByMessage(messageID); rowsErr == nil {
+	if rows, rowsErr := ops.originalAttachments(original); rowsErr == nil {
 		for _, row := range rows {
 			if row.ContentID != "" && row.Filename != "" {
 				inlineNames[row.ContentID] = row.Filename
@@ -820,16 +887,33 @@ func (ops *composeOps) quotedInlineAttachments(log zerolog.Logger, messageID, qu
 	return attachments
 }
 
+// originalAttachments returns the attachments of the original message.
+func (ops *composeOps) originalAttachments(original *originalMessage) ([]*message.Attachment, error) {
+	if original.decrypted != nil {
+		return original.attachments, nil
+	}
+	return ops.attachmentStore.GetByMessage(original.ID)
+}
+
+// originalInlineImages returns the inline attachments of the original message
+// as data URLs by Content-ID.
+func (ops *composeOps) originalInlineImages(original *originalMessage) (map[string]string, error) {
+	if original.decrypted != nil {
+		return buildInlineAttachmentMap(original.attachments), nil
+	}
+	return ops.attachmentStore.GetInlineByMessage(original.ID)
+}
+
 // addForwardAttachments adds every attachment of msg exactly once. Only parts
 // the HTML embeds stay inline: is_inline also covers ordinary documents with a
 // Content-ID, which the composer would not list and a plain-text forward would
 // drop. Content that is not stored comes from the server. Failures are not
 // fatal, but compose tells the composer that attachments are missing.
-func (ops *composeOps) addForwardAttachments(ctx context.Context, log zerolog.Logger, compose *smtp.ComposeMessage, msg *message.Message) {
+func (ops *composeOps) addForwardAttachments(ctx context.Context, log zerolog.Logger, compose *smtp.ComposeMessage, msg *originalMessage) {
 	// Attachments are only known once the body was fetched
 	compose.AttachmentsIncomplete = !msg.BodyFetched
 
-	rows, err := ops.attachmentStore.GetByMessage(msg.ID)
+	rows, err := ops.originalAttachments(msg)
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to get attachments for forward")
 		compose.AttachmentsIncomplete = true
@@ -838,6 +922,9 @@ func (ops *composeOps) addForwardAttachments(ctx context.Context, log zerolog.Lo
 
 	// Fetch the raw message only once, and only if it is needed
 	fetchRaw := goSync.OnceValues(func() ([]byte, error) {
+		if msg.decrypted != nil {
+			return msg.decrypted, nil
+		}
 		return ops.syncEngine.FetchRawMessage(ctx, msg.AccountID, msg.FolderID, msg.UID)
 	})
 	embedded := map[string]bool{}
@@ -870,6 +957,9 @@ func (ops *composeOps) addForwardAttachments(ctx context.Context, log zerolog.Lo
 // attachmentContent returns the stored content of an attachment, or else
 // extracts it from the raw message.
 func (ops *composeOps) attachmentContent(att *message.Attachment, fetchRaw func() ([]byte, error)) ([]byte, error) {
+	if len(att.Content) > 0 {
+		return att.Content, nil
+	}
 	content, err := ops.attachmentStore.GetContent(att.ID)
 	if err == nil && len(content) > 0 {
 		return content, nil

@@ -462,14 +462,19 @@ func (a *App) SaveAllAttachments(messageID string, skipInline bool) (string, err
 }
 
 // decryptMessageBody decrypts an encrypted message's raw body and returns the inner plaintext bytes.
-// Handles both S/MIME and PGP, and unwraps any inner signature layer.
 func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
+	return a.composeOps.decryptMessageBody(msg)
+}
+
+// decryptMessageBody decrypts an encrypted message's raw body and returns the inner plaintext bytes.
+// Handles both S/MIME and PGP, and unwraps any inner signature layer.
+func (ops *composeOps) decryptMessageBody(msg *message.Message) ([]byte, error) {
 	// Determine the recipient identity email for targeted decryption
-	recipientEmail := a.findRecipientIdentityEmail(msg)
+	recipientEmail := ops.findRecipientIdentityEmail(msg)
 
 	// Try S/MIME first
 	if msg.HasSMIME {
-		rawBody, err := a.messageStore.GetSMIMERawBody(msg.ID)
+		rawBody, err := ops.messageStore.GetSMIMERawBody(msg.ID)
 		if err != nil {
 			return nil, fmt.Errorf("failed to get S/MIME raw body: %w", err)
 		}
@@ -479,9 +484,12 @@ func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
 
 		innerBytes := rawBody
 		if msg.SMIMEEncrypted {
-			decrypted, _, decErr := a.smimeDecryptor.DecryptMessage(msg.AccountID, recipientEmail, rawBody)
+			decrypted, wasEncrypted, decErr := ops.smimeDecryptor.DecryptMessage(msg.AccountID, recipientEmail, rawBody)
 			if decErr != nil {
 				return nil, fmt.Errorf("S/MIME decryption failed: %w", decErr)
+			}
+			if !wasEncrypted {
+				return nil, fmt.Errorf("unknown S/MIME encryption format")
 			}
 			innerBytes = decrypted
 		}
@@ -489,7 +497,7 @@ func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
 		// Unwrap signature if present
 		ct := extractContentType(innerBytes)
 		if smime.IsSMIMESigned(ct) {
-			_, unwrapped := a.smimeVerifier.VerifyAndUnwrap(innerBytes)
+			_, unwrapped := ops.smimeVerifier.VerifyAndUnwrap(innerBytes)
 			if unwrapped != nil {
 				innerBytes = unwrapped
 			}
@@ -500,7 +508,7 @@ func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
 
 	// Try PGP
 	if msg.HasPGP {
-		rawBody, err := a.messageStore.GetPGPRawBody(msg.ID)
+		rawBody, err := ops.messageStore.GetPGPRawBody(msg.ID)
 		if err != nil {
 			return nil, fmt.Errorf("failed to get PGP raw body: %w", err)
 		}
@@ -510,9 +518,12 @@ func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
 
 		innerBytes := rawBody
 		if msg.PGPEncrypted {
-			decrypted, _, decErr := a.pgpDecryptor.DecryptMessage(msg.AccountID, recipientEmail, rawBody)
+			decrypted, wasEncrypted, decErr := ops.pgpDecryptor.DecryptMessage(msg.AccountID, recipientEmail, rawBody)
 			if decErr != nil {
 				return nil, fmt.Errorf("PGP decryption failed: %w", decErr)
+			}
+			if !wasEncrypted {
+				return nil, fmt.Errorf("unknown PGP encryption format")
 			}
 			innerBytes = decrypted
 		}
@@ -522,7 +533,7 @@ func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
 		innerBytes, _ = pgp.StripProtectedHeaders(innerBytes)
 		ct := extractContentType(innerBytes)
 		if pgp.IsPGPSigned(ct) {
-			_, unwrapped := a.pgpVerifier.VerifyAndUnwrap(innerBytes)
+			_, unwrapped := ops.pgpVerifier.VerifyAndUnwrap(innerBytes)
 			if unwrapped != nil {
 				innerBytes = unwrapped
 			}

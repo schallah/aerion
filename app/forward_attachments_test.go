@@ -30,8 +30,10 @@ import (
 func serveInbox(t *testing.T, raw []byte) *imap.ClientConfig {
 	t.Helper()
 	user := imapmemserver.NewUser("a@x.test", "secret")
-	if err := user.Create("INBOX", nil); err != nil {
-		t.Fatal(err)
+	for _, mailbox := range []string{"INBOX", "Drafts"} {
+		if err := user.Create(mailbox, nil); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := user.Append("INBOX", bytes.NewReader(raw), &goImap.AppendOptions{}); err != nil {
 		t.Fatal(err)
@@ -63,6 +65,14 @@ func serveInbox(t *testing.T, raw []byte) *imap.ClientConfig {
 // newForwardApp returns an App that has synced raw as message "m1".
 func newForwardApp(t *testing.T, raw []byte, credentials func(string) (*imap.ClientConfig, error)) *App {
 	t.Helper()
+	a := newComposeApp(t, credentials)
+	storeSynced(t, a, raw)
+	return a
+}
+
+// newComposeApp returns an App with the account "acct" and an empty inbox.
+func newComposeApp(t *testing.T, credentials func(string) (*imap.ClientConfig, error)) *App {
+	t.Helper()
 	db, err := database.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatalf("database.Open: %v", err)
@@ -80,6 +90,8 @@ func newForwardApp(t *testing.T, raw []byte, credentials func(string) (*imap.Cli
 	t.Cleanup(pool.CloseAll)
 	a := &App{
 		ctx:             context.Background(),
+		db:              db,
+		imapPool:        pool,
 		paths:           &platform.Paths{Data: t.TempDir()},
 		accountStore:    account.NewStore(db),
 		folderStore:     folder.NewStore(db),
@@ -93,15 +105,27 @@ func newForwardApp(t *testing.T, raw []byte, credentials func(string) (*imap.Cli
 	if err := a.folderStore.Create(inbox); err != nil {
 		t.Fatal(err)
 	}
+	return a
+}
+
+// storeSynced stores raw as message "m1" of the inbox.
+func storeSynced(t *testing.T, a *App, raw []byte) {
+	t.Helper()
 	parsed := a.syncEngine.ParseDecryptedBody(raw, "m1")
-	if err := a.messageStore.Create(&message.Message{ID: "m1", AccountID: "acct", FolderID: inbox.ID, UID: 1,
+	if err := a.messageStore.Create(&message.Message{ID: "m1", AccountID: "acct", FolderID: "f-inbox", UID: 1,
 		MessageID: "<m1@x.test>", Subject: "Files", FromEmail: "b@x.test", BodyHTML: parsed.BodyHTML, BodyFetched: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.messageStore.UpdateBodiesBatch([]message.BodyUpdate{{
+		MessageID: "m1", BodyHTML: parsed.BodyHTML, BodyText: parsed.BodyText, HasAttachments: parsed.HasAttachments,
+		SMIMERawBody: parsed.SMIMERawBody, SMIMEEncrypted: parsed.SMIMEEncrypted,
+		PGPRawBody: parsed.PGPRawBody, PGPEncrypted: parsed.PGPEncrypted,
+	}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.attachmentStore.CreateBatch(parsed.Attachments); err != nil {
 		t.Fatal(err)
 	}
-	return a
 }
 
 // mimePart builds one base64 part of the test message.

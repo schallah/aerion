@@ -25,7 +25,7 @@
   // @ts-ignore - wailsjs bindings
   import { Calendar_DeleteEvent } from '$wailsjs/go/app/App.js'
   // @ts-ignore - wailsjs bindings
-  import { Calendar_GetEvent } from '$wailsjs/go/app/App.js'
+  import { Calendar_GetEvent, Calendar_GetReminders } from '$wailsjs/go/app/App.js'
   // @ts-ignore - wailsjs bindings
   import { openExternalURL } from '$lib/components/kit/openExternal'
   // @ts-ignore - wailsjs bindings
@@ -86,6 +86,28 @@
       .finally(() => {
         if (eventId === id) loading = false
       })
+  })
+
+  // When Aerion reminds of the shown occurrence. Reading `event` also reloads
+  // them after an edit.
+  let reminders = $state<number[]>([])
+  $effect(() => {
+    const ev = event
+    const occ = occurrence
+    if (!ev) {
+      reminders = []
+      return
+    }
+    let current = true
+    Calendar_GetReminders(ev.id, occ?.startUnix ?? 0, occ?.endUnix ?? 0, occ?.recurrenceIdUnix ?? 0)
+      .then((times: number[] | null) => {
+        if (current) reminders = times ?? []
+      })
+      .catch((err: unknown) => {
+        if (current) reminders = []
+        logger.warn(`load reminders failed: ${err}`)
+      })
+    return () => { current = false }
   })
 
   // Calendar + source labels for the header. Sources store is already loaded
@@ -429,6 +451,21 @@
           <div class="text-xs text-muted-foreground mt-0.5">{calendarSettings.effectiveTimezone}</div>
         {/if}
       </div>
+
+      <!-- Reminders (skip if none) -->
+      {#if reminders.length > 0}
+        <div>
+          <div class="flex items-center gap-1 text-xs uppercase tracking-wide text-muted-foreground mb-0.5">
+            <Icon icon="mdi:bell-outline" class="w-3.5 h-3.5 shrink-0" />
+            {$_('calendar.detail.remindersLabel')}
+          </div>
+          <ul class="text-foreground max-h-40 overflow-y-auto">
+            {#each reminders as time (time)}
+              <li>{dateFmt.format(time * 1000)} · {timeFmt.format(time * 1000)}</li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
 
       <!-- Where (skip if empty) -->
       {#if event.location && event.location !== ''}

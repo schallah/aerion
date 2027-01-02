@@ -130,6 +130,7 @@
     "detail": {
       "noTitle": "(không có tiêu đề)",
       "whenLabel": "Thời gian",
+      "remindersLabel": "Nhắc nhở",
       "whereLabel": "Địa điểm",
       "repeatsLabel": "Lặp lại",
       "aboutLabel": "Mô tả",

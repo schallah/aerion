@@ -130,6 +130,7 @@
     "detail": {
       "noTitle": "（无标题）",
       "whenLabel": "时间",
+      "remindersLabel": "提醒",
       "whereLabel": "地点",
       "repeatsLabel": "重复",
       "aboutLabel": "说明",

@@ -5,6 +5,8 @@ package backend
 // DATE-TIME, and recurrence override with its own VALARM.
 
 import (
+	"database/sql"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -282,6 +284,57 @@ END:VEVENT`)
 	}
 	if len(alarms) != 0 {
 		t.Errorf("want 0 alarms, got %d", len(alarms))
+	}
+}
+
+func TestReminderTimes(t *testing.T) {
+	store := newTestStore(t)
+	_, calID := seedGoogleSource(t, store, "https://example.com/cal")
+	start := time.Date(2026, 6, 5, 14, 0, 0, 0, time.UTC).Unix()
+	const hour, day = int64(3600), int64(24 * 3600)
+	alarm := func(action, trigger string) string {
+		return "\nBEGIN:VALARM\nACTION:" + action + "\nTRIGGER" + trigger + "\nEND:VALARM"
+	}
+	series := Event{
+		ID: "series", CalendarID: calID, UID: "series", Summary: "Series",
+		DTStartUnix: start, DTEndUnix: start + hour, RRuleText: "FREQ=DAILY;COUNT=5",
+		ICSBlob: wrapICS("BEGIN:VEVENT\nUID:series\nDTSTART:20260605T140000Z\nDTEND:20260605T150000Z\nRRULE:FREQ=DAILY;COUNT=5" +
+			alarm("DISPLAY", ":-PT10M") + alarm("DISPLAY", ":-P1D") + alarm("DISPLAY", ";RELATED=START:-PT10M") +
+			alarm("EMAIL", ":-PT30M") + alarm("DISPLAY", ";VALUE=DATE-TIME:19760401T005545Z") + "\nEND:VEVENT"),
+	}
+	plain := Event{
+		ID: "plain", CalendarID: calID, UID: "plain", Summary: "Plain", DTStartUnix: start, DTEndUnix: start + hour,
+		ICSBlob: wrapICS("BEGIN:VEVENT\nUID:plain\nDTSTART:20260605T140000Z\nDTEND:20260605T150000Z\nEND:VEVENT"),
+	}
+	// The second occurrence was moved by five hours and has its own reminder.
+	moved := wrapICS("BEGIN:VEVENT\nUID:series\nRECURRENCE-ID:20260606T140000Z\nDTSTART:20260606T190000Z\nDTEND:20260606T200000Z" +
+		alarm("DISPLAY", ":-PT5M") + "\nEND:VEVENT")
+	if err := store.WithTx(func(tx *sql.Tx) error {
+		for _, ev := range []Event{series, plain} {
+			if err := store.UpsertEventTx(tx, ev); err != nil {
+				return err
+			}
+		}
+		return store.UpsertOverrideTx(tx, "series", start+day, moved)
+	}); err != nil {
+		t.Fatalf("seed events: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name                      string
+		eventID                   string
+		start, end, originalStart int64
+		want                      []int64
+	}{
+		{"event itself", "series", 0, 0, 0, []int64{start - day, start - 600}},
+		{"later occurrence", "series", start + 2*day, start + 2*day + hour, start + 2*day, []int64{start + day, start + 2*day - 600}},
+		{"moved occurrence", "series", start + day + 5*hour, start + day + 6*hour, start + day, []int64{start + day + 5*hour - 300}},
+		{"no reminders", "plain", start, start + hour, 0, nil},
+	} {
+		got, err := store.ReminderTimes(tc.eventID, tc.start, tc.end, tc.originalStart)
+		if err != nil || !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %v (%v), want %v", tc.name, got, err, tc.want)
+		}
 	}
 }
 

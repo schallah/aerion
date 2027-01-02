@@ -73,6 +73,8 @@ export function Calendar_GetEvent(arg1:string):Promise<backend.Event>;
 
 export function Calendar_GetICSSourceURL(arg1:string):Promise<string>;
 
+export function Calendar_GetReminders(arg1:string,arg2:number,arg3:number,arg4:number):Promise<Array<number>>;
+
 export function Calendar_GrantCalendarAccess(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function Calendar_ImportICS(arg1:string,arg2:string,arg3:string):Promise<backend.ICSImportResult>;

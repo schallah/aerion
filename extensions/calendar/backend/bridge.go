@@ -624,6 +624,18 @@ func (b *CalendarBridge) Calendar_ListEventsInRange(calendarIDs []string, fromUn
 	return out, nil
 }
 
+// Calendar_GetReminders returns when Aerion reminds of the clicked occurrence
+// (unix seconds). Zeros stand for the event itself.
+func (b *CalendarBridge) Calendar_GetReminders(eventID string, startUnix, endUnix, recurrenceIDUnix int64) ([]int64, error) {
+	if !b.gateEnabled() {
+		return nil, nil
+	}
+	if err := b.ensureInit(); err != nil {
+		return nil, err
+	}
+	return b.api.store.ReminderTimes(eventID, startUnix, endUnix, recurrenceIDUnix)
+}
+
 // Calendar_GetEvent returns one event by ID. Used by the detail overlay
 // (Phase 1E) and other "show me this specific event" surfaces.
 func (b *CalendarBridge) Calendar_GetEvent(eventID string) (*Event, error) {

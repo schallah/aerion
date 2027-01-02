@@ -20,6 +20,7 @@ package backend
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/emersion/go-ical"
@@ -56,7 +57,7 @@ func ExtractAlarms(ev Event, overrides []EventOverride, instances []EventInstanc
 	out := make([]Alarm, 0, len(instances))
 	for _, inst := range instances {
 		templates := masterAlarms
-		if ov, ok := overrideTemplates[inst.InstanceStartUnix]; ok {
+		if ov, ok := overrideTemplates[inst.originalStartUnix()]; ok {
 			// Override takes precedence; if the override has zero alarms,
 			// it means the user intentionally cleared reminders for that
 			// instance — honor that.
@@ -75,6 +76,58 @@ func ExtractAlarms(ev Event, overrides []EventOverride, instances []EventInstanc
 		}
 	}
 	return out, nil
+}
+
+// originalStartUnix is the start the occurrence had in its series. It differs
+// from InstanceStartUnix once the occurrence was moved.
+func (inst EventInstance) originalStartUnix() int64 {
+	if inst.RecurrenceIDUnix != 0 {
+		return inst.RecurrenceIDUnix
+	}
+	return inst.InstanceStartUnix
+}
+
+// maxReminderDistance hides dates that are not meant for the occurrence: Apple
+// writes 1976-04-01 for "no reminder", and a fixed date in a series belongs to
+// one occurrence only.
+const maxReminderDistance = 366 * 24 * 3600
+
+// ReminderTimes returns when Aerion reminds of one occurrence, in order and
+// without duplicates. A zero start means the event's own start and end.
+func (s *Store) ReminderTimes(eventID string, startUnix, endUnix, recurrenceIDUnix int64) ([]int64, error) {
+	ev, err := s.GetEvent(eventID)
+	if err != nil {
+		return nil, err
+	}
+	overrides, err := s.ListOverrides(eventID)
+	if err != nil {
+		return nil, err
+	}
+	if startUnix == 0 {
+		startUnix, endUnix = ev.DTStartUnix, ev.DTEndUnix
+	}
+	alarms, err := ExtractAlarms(*ev, overrides, []EventInstance{{
+		Event:             *ev,
+		InstanceStartUnix: startUnix,
+		InstanceEndUnix:   endUnix,
+		RecurrenceIDUnix:  recurrenceIDUnix,
+	}})
+	if err != nil {
+		return nil, err
+	}
+	times := make([]int64, 0, len(alarms))
+	for _, a := range alarms {
+		// The scheduler shows no other action.
+		if a.Action != "display" {
+			continue
+		}
+		if distance := a.TriggerUnix - startUnix; distance < -maxReminderDistance || distance > maxReminderDistance {
+			continue
+		}
+		times = append(times, a.TriggerUnix)
+	}
+	slices.Sort(times)
+	return slices.Compact(times), nil
 }
 
 // alarmTemplate is one VALARM parsed from an ICSBlob — not yet projected

@@ -130,6 +130,7 @@
     "detail": {
       "noTitle": "(タイトルなし)",
       "whenLabel": "日時",
+      "remindersLabel": "リマインダー",
       "whereLabel": "場所",
       "repeatsLabel": "繰り返し",
       "aboutLabel": "詳細",

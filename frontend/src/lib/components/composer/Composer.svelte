@@ -4,6 +4,7 @@
   import type { Editor } from '@tiptap/core'
   import { createComposerEditor } from './composerEditor'
   import PlainTextEditor from './PlainTextEditor.svelte'
+  import SubjectInput from './SubjectInput.svelte'
   // @ts-ignore - Wails generated imports
   import { smtp, account, app } from '../../../../wailsjs/go/models'
   // @ts-ignore - Wails runtime for events
@@ -2117,14 +2118,12 @@
     {/if}
 
     <!-- Subject -->
-    <div class="flex items-center gap-2 px-4 py-2 border-b border-border">
-      <label for="composer-subject" class="text-sm text-muted-foreground w-16">{$_('composer.subject')}:</label>
-      <input
+    <div class="flex items-start gap-2 px-4 py-2 border-b border-border">
+      <span class="text-sm text-muted-foreground w-16">{$_('composer.subject')}:</span>
+      <SubjectInput
         id="composer-subject"
         bind:value={subject}
-        type="text"
-        placeholder={$_('composer.subject')}
-        class="flex-1 bg-transparent text-sm focus:outline-none"
+        label={$_('composer.subject')}
         onkeydown={(e) => {
           // Skips security rows + toolbar and goes directly to the body
           if (matches('composer.subject_to_body', e)) {

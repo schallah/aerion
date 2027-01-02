@@ -297,7 +297,7 @@ mark {
   pointer-events: auto;
 }
 
-/* Spellcheck: misspelled-word underline in the composer body (ProseMirror
+/* Spellcheck: misspelled-word underline in the composer (ProseMirror
    inline decoration from src/lib/spellcheck). Global because it targets nodes
    rendered inside the editor's contenteditable. */
 .spellcheck-error {

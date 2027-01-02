@@ -3,10 +3,7 @@ package backend
 import (
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
-
-	"github.com/emersion/go-ical"
 )
 
 // tzLessEventRow is the subset of an events row the re-anchor needs.
@@ -146,8 +143,7 @@ func (s *Store) reanchorEventTx(tx *sql.Tx, row tzLessEventRow) (bool, error) {
 func reanchorOverridesTx(tx *sql.Tx, eventID string, overrides []EventOverride) (bool, error) {
 	moved := false
 	for _, ov := range overrides {
-		dec := ical.NewDecoder(strings.NewReader(ov.ICSBlob))
-		cal, err := dec.Decode()
+		cal, err := decodeICS(ov.ICSBlob)
 		if err != nil {
 			continue
 		}

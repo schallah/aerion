@@ -822,7 +822,7 @@ func masterEvent(blob string) *ical.Event {
 	if strings.TrimSpace(blob) == "" {
 		return nil
 	}
-	cal, err := ical.NewDecoder(strings.NewReader(blob)).Decode()
+	cal, err := decodeICS(blob)
 	if err != nil || len(cal.Events()) == 0 {
 		return nil
 	}
@@ -952,7 +952,7 @@ func serializeVEVENTWithRecurrenceID(uid string, in EventInput) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	cal, err := ical.NewDecoder(strings.NewReader(icsBlob)).Decode()
+	cal, err := decodeICS(icsBlob)
 	if err != nil {
 		return "", err
 	}
@@ -972,7 +972,7 @@ func serializeVEVENTWithRecurrenceID(uid string, in EventInput) (string, error) 
 
 // reserializeMasterICS rewrites the RRULE on an existing master's ICS blob.
 func reserializeMasterICS(master Event, newRRULE string) (string, error) {
-	cal, err := ical.NewDecoder(strings.NewReader(master.ICSBlob)).Decode()
+	cal, err := decodeICS(master.ICSBlob)
 	if err != nil {
 		return "", err
 	}
@@ -995,7 +995,7 @@ func reserializeMasterICS(master Event, newRRULE string) (string, error) {
 
 // addEXDATE injects an EXDATE property onto the master's VEVENT.
 func addEXDATE(icsBlob string, instanceUnix int64) (string, error) {
-	cal, err := ical.NewDecoder(strings.NewReader(icsBlob)).Decode()
+	cal, err := decodeICS(icsBlob)
 	if err != nil {
 		return "", err
 	}

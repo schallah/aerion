@@ -223,7 +223,15 @@ func (s *Syncer) SyncSource(ctx context.Context, sourceID string) error {
 	return nil
 }
 
-func (s *Syncer) syncSourceInner(ctx context.Context, sourceID string) error {
+// syncCalendar keeps a panic in one calendar from ending the application and
+// from blocking the other calendars.
+func syncCalendar(ctx context.Context, provider Provider, src Source, cal Calendar) (err error) {
+	defer recoverAsError("sync calendar", &err)
+	return provider.SyncCalendar(ctx, src, cal)
+}
+
+func (s *Syncer) syncSourceInner(ctx context.Context, sourceID string) (err error) {
+	defer recoverAsError("sync source", &err)
 	src, err := s.store.GetSource(sourceID)
 	if err != nil {
 		return fmt.Errorf("load source: %w", err)
@@ -262,7 +270,7 @@ func (s *Syncer) syncSourceInner(ctx context.Context, sourceID string) error {
 			"currentCalendar": i + 1,
 			"totalCalendars":  len(calendars),
 		})
-		if err := provider.SyncCalendar(ctx, *src, cal); err != nil {
+		if err := syncCalendar(ctx, provider, *src, cal); err != nil {
 			// One bad calendar shouldn't block the rest, but record it so the
 			// source reflects partial failure instead of a false clean sync.
 			// The aggregated error is persisted + published by SyncSource (the

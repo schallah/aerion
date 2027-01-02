@@ -152,8 +152,7 @@ var errMicrosoftEventCancelled = errors.New("microsoft event cancelled / removed
 // VCALENDAR blob (built by event_crud.go's serializeVEVENT) and produces
 // the Graph JSON shape suitable for POST/PATCH /me/events.
 func translateICSToGraphEvent(icsBlob string) (graphEvent, error) {
-	dec := ical.NewDecoder(strings.NewReader(icsBlob))
-	cal, err := dec.Decode()
+	cal, err := decodeICS(icsBlob)
 	if err != nil {
 		return graphEvent{}, fmt.Errorf("ical decode: %w", err)
 	}

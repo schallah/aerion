@@ -171,8 +171,7 @@ func composeThisAndFuture(cal *ical.Calendar, payload PushInstancePayload) (comp
 // --- helpers ----------------------------------------------------------------
 
 func decodeVCalendar(blob string) (*ical.Calendar, error) {
-	dec := ical.NewDecoder(strings.NewReader(blob))
-	cal, err := dec.Decode()
+	cal, err := decodeICS(blob)
 	if err != nil {
 		return nil, fmt.Errorf("decode VCALENDAR: %w", err)
 	}

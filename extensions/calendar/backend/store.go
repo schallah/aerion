@@ -408,15 +408,16 @@ type Calendar struct {
 }
 
 // WithTx runs fn inside a SQLite transaction on the per-extension DB.
-// Rolls back on any error returned from fn; commits on nil. Matches the
+// Rolls back on any error returned from fn, and on a panic, which would
+// otherwise leave the database locked; commits on nil. Matches the
 // transaction helper carddav.Store uses for multi-row atomic operations.
 func (s *Store) WithTx(fn func(*sql.Tx) error) error {
 	tx, err := s.DB().Begin()
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
+	defer func() { _ = tx.Rollback() }() // does nothing after the commit
 	if err := fn(tx); err != nil {
-		_ = tx.Rollback()
 		return err
 	}
 	return tx.Commit()

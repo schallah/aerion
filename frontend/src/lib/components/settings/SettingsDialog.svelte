@@ -11,6 +11,7 @@
   import { syncSpellcheckLanguagesIfActive, defaultSpellcheckLanguages } from '$lib/spellcheck/settings'
   import { applyThemeFromMode } from '$lib/stores/theme.svelte'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
+  import { isExtensionEnabled } from '$lib/stores/extensionRegistry.svelte'
   import { _ } from '$lib/i18n'
   import ConfirmDialog from '$lib/components/ui/confirm-dialog/ConfirmDialog.svelte'
   import GeneralTab from './GeneralTab.svelte'
@@ -18,6 +19,7 @@
   import ImagesTab from './ImagesTab.svelte'
   import AccountsTab from './AccountsTab.svelte'
   import ContactsTab from './ContactsTab.svelte'
+  import CalendarTab from './CalendarTab.svelte'
   import ExtensionsTab from './ExtensionsTab.svelte'
   import AboutTab from './AboutTab.svelte'
 
@@ -286,7 +288,7 @@
 </script>
 
 <Dialog.Root bind:open onOpenChange={handleOpenChange}>
-  <Dialog.Content class="max-w-3xl" preventCloseAutoFocus onInteractOutside={(e) => e.preventDefault()}>
+  <Dialog.Content class="max-w-4xl" preventCloseAutoFocus onInteractOutside={(e) => e.preventDefault()}>
     <Dialog.Header>
       <Dialog.Title>{$_('settings.title')}</Dialog.Title>
       <Dialog.Description>
@@ -300,7 +302,7 @@
       </div>
     {:else}
       <Tabs.Root bind:value={activeTab} class="w-full">
-        <Tabs.List class="grid w-full grid-cols-7">
+        <Tabs.List class="flex h-auto w-full flex-wrap justify-between">
           <Tabs.Trigger value="general" class="flex items-center gap-2">
             <span class="inline-flex w-4 h-4 items-center justify-center shrink-0"><Icon icon="lucide:settings-2" width="16" height="16" /></span>
             {$_('settings.general')}
@@ -321,6 +323,12 @@
             <span class="inline-flex w-4 h-4 items-center justify-center shrink-0"><Icon icon="lucide:contact" width="16" height="16" /></span>
             {$_('settings.contacts')}
           </Tabs.Trigger>
+          {#if isExtensionEnabled('calendar')}
+            <Tabs.Trigger value="calendar" class="flex items-center gap-2">
+              <span class="inline-flex w-4 h-4 items-center justify-center shrink-0"><Icon icon="lucide:calendar" width="16" height="16" /></span>
+              {$_('settings.calendar')}
+            </Tabs.Trigger>
+          {/if}
           <Tabs.Trigger value="extensions" class="flex items-center gap-2">
             <span class="inline-flex w-4 h-4 items-center justify-center shrink-0"><Icon icon="lucide:puzzle" width="16" height="16" /></span>
             {$_('settings.extensions')}
@@ -395,6 +403,12 @@
           <Tabs.Content value="contacts" class="mt-0">
             <ContactsTab />
           </Tabs.Content>
+
+          {#if isExtensionEnabled('calendar')}
+            <Tabs.Content value="calendar" class="mt-0">
+              <CalendarTab />
+            </Tabs.Content>
+          {/if}
 
           <Tabs.Content value="extensions" class="mt-0">
             <ExtensionsTab />

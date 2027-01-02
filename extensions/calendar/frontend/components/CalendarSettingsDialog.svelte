@@ -1,5 +1,6 @@
 <script lang="ts">
-  // CalendarSettingsDialog — Calendar extension's settings.
+  // CalendarSettingsDialog — Calendar extension's settings. With `embedded` the
+  // same sections render without the dialog, for the Calendar tab in Settings.
   //
   // Two sections:
   //   1. Sources — per-source row with sync-interval picker, Sync Now,
@@ -37,11 +38,13 @@
   import type { backend } from '$wailsjs/go/models'
 
   interface Props {
-    open: boolean
+    open?: boolean
     onClose?: () => void
+    /** Render only the sections, inside a host that is a dialog already. */
+    embedded?: boolean
   }
 
-  let { open = $bindable(false), onClose }: Props = $props()
+  let { open = $bindable(false), onClose, embedded = false }: Props = $props()
 
   // Add-source dialog opens from inside this one.
   let showAddSource = $state(false)
@@ -364,7 +367,7 @@
   }
 
   $effect(() => {
-    if (open) {
+    if (open || embedded) {
       dialogGuardOpen()
       void calendarSources.load()
       void loadReauthState()
@@ -409,13 +412,8 @@
   // formatter calls; no local derived needed.
 </script>
 
-<Dialog.Root bind:open onOpenChange={(v) => { if (!v) close() }}>
-  <Dialog.Content class="max-w-2xl">
-    <Dialog.Header>
-      <Dialog.Title>{$_('calendar.settings.title')}</Dialog.Title>
-    </Dialog.Header>
-
-    <div class="space-y-3 mt-2 max-h-[60vh] overflow-y-auto pr-1">
+{#snippet sections()}
+    <div class={embedded ? 'space-y-3' : 'space-y-3 mt-2 max-h-[60vh] overflow-y-auto pr-1'}>
       <!-- Local calendars section -->
       <section class="border border-border rounded-md">
         <button
@@ -948,12 +946,25 @@
         {/if}
       </section>
     </div>
+{/snippet}
 
-    <div class="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
-      <Button variant="ghost" onclick={close}>{$_('calendar.common.close')}</Button>
-    </div>
-  </Dialog.Content>
-</Dialog.Root>
+{#if embedded}
+  {@render sections()}
+{:else}
+  <Dialog.Root bind:open onOpenChange={(v) => { if (!v) close() }}>
+    <Dialog.Content class="max-w-2xl">
+      <Dialog.Header>
+        <Dialog.Title>{$_('calendar.settings.title')}</Dialog.Title>
+      </Dialog.Header>
+
+      {@render sections()}
+
+      <div class="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
+        <Button variant="ghost" onclick={close}>{$_('calendar.common.close')}</Button>
+      </div>
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}
 
 <AddCalDAVSourceDialog bind:open={showAddSource} onClose={() => { void calendarSources.load() }} />
 

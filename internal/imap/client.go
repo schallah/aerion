@@ -1090,6 +1090,19 @@ func (c *Client) SetFlagsOnAllMessages(flags []imap.Flag, add bool) error {
 	return nil
 }
 
+// SearchUIDs returns the UIDs of the messages in the selected mailbox that
+// match the criteria.
+func (c *Client) SearchUIDs(criteria *imap.SearchCriteria) ([]imap.UID, error) {
+	if c.client == nil {
+		return nil, fmt.Errorf("not connected")
+	}
+	data, err := c.client.UIDSearch(criteria, nil).Wait()
+	if err != nil {
+		return nil, fmt.Errorf("failed to search messages: %w", err)
+	}
+	return data.AllUIDs(), nil
+}
+
 // CopyMessages copies messages to destination mailbox by UID
 // The source mailbox must already be selected before calling this method
 // Returns the new UIDs in the destination mailbox (if server supports UIDPLUS)

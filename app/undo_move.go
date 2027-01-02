@@ -115,20 +115,8 @@ func (a *App) moveBackToFolder(dest *folder.Folder, sourceFolderID string, msgs 
 	}
 	res := move.result(sourceFolderID)
 
-	// The server never removed the messages from their folder
 	if res.err != nil {
-		if len(res.uids) > 0 {
-			if err := a.deleteUIDs(dest, res.uids); err != nil {
-				return err
-			}
-		}
-		for _, m := range msgs {
-			if err := a.messageStore.RestoreMoved(m.ID, sourceFolderID, m.UID); err != nil {
-				return err
-			}
-		}
-		a.syncAfterMoveBack(source, dest)
-		return nil
+		return a.undoFailedMove(source, dest, msgs, res.uids)
 	}
 
 	// Fewer UIDs than messages: no UIDPLUS, or some were already in the
@@ -180,6 +168,157 @@ func (a *App) moveBackToFolder(dest *folder.Folder, sourceFolderID string, msgs 
 	a.relinkDraft(sourceFolderID, msgs, restored)
 	a.syncAfterMoveBack(source, dest)
 	return nil
+}
+
+// undoFailedMove reverses a move the server reported as failed.
+func (a *App) undoFailedMove(source, dest *folder.Folder, msgs []*message.Message, copies []goImap.UID) error {
+	rec, err := a.recoverFailedMove(source, dest, msgs, copies)
+	if err != nil {
+		return err
+	}
+	for _, m := range rec.kept {
+		if err := a.messageStore.RestoreMoved(m.ID, source.ID, m.UID); err != nil {
+			return err
+		}
+	}
+	if len(rec.returned) > 0 {
+		if err := a.moveRowsBack(dest, source.ID, rec.returned); err != nil {
+			return err
+		}
+		a.relinkDraft(source.ID, rec.returned, rec.returnedUIDs)
+	}
+	a.syncAfterMoveBack(source, dest)
+	if rec.lost > 0 {
+		return fmt.Errorf("%d messages not found in %s", rec.lost, dest.Name)
+	}
+	return nil
+}
+
+// failedMoveRecovery is what recoverFailedMove found on the server.
+type failedMoveRecovery struct {
+	kept         []*message.Message // never left their folder
+	returned     []*message.Message // had left it, copied back
+	returnedUIDs []goImap.UID       // of the returned ones; empty without UIDPLUS
+	lost         int                // neither in their folder nor found in the destination
+}
+
+// recoverFailedMove puts the messages of a failed move back in order on the
+// server. A move fails at any step: nothing was copied, the originals are only
+// marked as deleted, or they are gone and just the answer got lost. So it looks
+// at what is there, and removes a copy only when the original is safe.
+func (a *App) recoverFailedMove(source, dest *folder.Folder, msgs []*message.Message, copies []goImap.UID) (failedMoveRecovery, error) {
+	// See ownExpungeEchoSuppress
+	a.noteOwnExpunge(source.AccountID)
+	defer a.noteOwnExpunge(source.AccountID)
+
+	var rec failedMoveRecovery
+	var missing []*message.Message
+	err := a.withIMAPRetry(source.AccountID, func(conn *imap.Client) error {
+		var err error
+		rec.kept, missing, err = a.keepOriginals(conn, source, msgs)
+		return err
+	})
+	if err != nil {
+		return rec, err
+	}
+	if len(missing) == 0 && len(copies) == 0 {
+		return rec, nil
+	}
+
+	var back []goImap.UID // copies of the missing messages
+	copied := len(missing) == 0
+	err = a.withIMAPRetry(source.AccountID, func(conn *imap.Client) error {
+		if _, err := conn.SelectMailbox(a.ctx, dest.Path); err != nil {
+			return fmt.Errorf("failed to select mailbox: %w", err)
+		}
+		if !copied {
+			found, uids := missing, copies
+			if len(msgs) != 1 || len(copies) != 1 { // else it is clear which copy is whose
+				var err error
+				if found, uids, err = findCopies(conn, missing, copies); err != nil {
+					return err
+				}
+			}
+			newUIDs, err := conn.CopyMessages(uids, source.Path)
+			if err != nil {
+				return fmt.Errorf("failed to copy messages back: %w", err)
+			}
+			rec.returned, rec.returnedUIDs, rec.lost = found, newUIDs, len(missing)-len(found)
+			back, copied = uids, true
+		}
+		return conn.DeleteMessagesByUID(obsoleteCopies(copies, back, rec.lost))
+	})
+	if err != nil && !copied {
+		return rec, err
+	}
+	if err != nil {
+		// The originals are safe; only the copies are left over
+		log := logging.WithComponent("app.undo")
+		log.Warn().Err(err).Str("folder", dest.Path).Msg("Failed to remove the copies of a failed move")
+	}
+	return rec, nil
+}
+
+// keepOriginals splits the messages into those still in their folder and those
+// that are gone, and takes the deleted mark off the former.
+func (a *App) keepOriginals(conn *imap.Client, source *folder.Folder, msgs []*message.Message) (kept, missing []*message.Message, err error) {
+	if _, err := conn.SelectMailbox(a.ctx, source.Path); err != nil {
+		return nil, nil, fmt.Errorf("failed to select mailbox: %w", err)
+	}
+	wanted := goImap.UIDSet{}
+	for _, m := range msgs {
+		wanted.AddNum(goImap.UID(m.UID))
+	}
+	present, err := conn.SearchUIDs(&goImap.SearchCriteria{UID: []goImap.UIDSet{wanted}})
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := conn.RemoveMessageFlags(present, []goImap.Flag{goImap.FlagDeleted}); err != nil {
+		return nil, nil, err
+	}
+	for _, m := range msgs {
+		if !slices.Contains(present, goImap.UID(m.UID)) {
+			missing = append(missing, m)
+			continue
+		}
+		kept = append(kept, m)
+	}
+	return kept, missing, nil
+}
+
+// findCopies looks for the messages in the selected mailbox by Message-ID. If
+// the server told which copies the move made, only those count. Otherwise the
+// newest one does.
+func findCopies(conn *imap.Client, msgs []*message.Message, copies []goImap.UID) (found []*message.Message, uids []goImap.UID, err error) {
+	for _, m := range msgs {
+		if m.MessageID == "" {
+			continue
+		}
+		matches, err := conn.SearchUIDs(&goImap.SearchCriteria{
+			Header: []goImap.SearchCriteriaHeaderField{{Key: "Message-ID", Value: ensureAngleBrackets(m.MessageID)}},
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		matches = slices.DeleteFunc(matches, func(uid goImap.UID) bool {
+			return slices.Contains(uids, uid) || (len(copies) > 0 && !slices.Contains(copies, uid))
+		})
+		if len(matches) == 0 {
+			continue
+		}
+		found = append(found, m)
+		uids = append(uids, slices.Max(matches))
+	}
+	return found, uids, nil
+}
+
+// obsoleteCopies returns the copies that may be deleted. As long as a message
+// is lost, one of the others could be its last copy.
+func obsoleteCopies(copies, back []goImap.UID, lost int) []goImap.UID {
+	if lost > 0 || len(copies) == 0 {
+		return back
+	}
+	return copies
 }
 
 // syncedUIDs finds the moved messages in the destination folder by Message-ID,

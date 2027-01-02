@@ -1018,6 +1018,7 @@
     "saveAll": "Salva tutti ({count} file)",
     "saveWithoutInline": "Salva senza quelli inline ({count} file)",
     "inline": "(inline)",
+    "passwordProtected": "Protetto da password",
     "dangerousTitle": "Aprire un file che può eseguire programmi?",
     "dangerousDescription": "\"{filename}\" è un tipo di file che può eseguire codice sul tuo computer. Aprilo solo se ti fidi del mittente.",
     "openAnyway": "Apri comunque",

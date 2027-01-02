@@ -15,6 +15,7 @@ import (
 	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/platform"
 	"github.com/hkdb/aerion/internal/settings"
+	"github.com/hkdb/aerion/internal/thumbnail"
 	"github.com/rs/zerolog"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -77,6 +78,8 @@ func resolveLogConfig() logging.Config {
 }
 
 func main() {
+	thumbnail.RunWorker() // does not return in a PDF preview process
+
 	flag.Parse()
 
 	// Before anything that touches the UI or could print: stdout belongs to

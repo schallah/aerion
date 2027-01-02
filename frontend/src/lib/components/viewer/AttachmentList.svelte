@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from '@iconify/svelte'
-  import { GetAttachments, SaveAttachmentAs, SaveAllAttachments, OpenAttachment, SaveEncryptedAttachmentAs, OpenEncryptedAttachment, SaveAllEncryptedAttachments, OpenFile, OpenFolder, IsDangerousAttachmentName } from '../../../../wailsjs/go/app/App'
+  import { GetAttachments, GetAttachmentThumbnails, GetEncryptedAttachmentThumbnails, SaveAttachmentAs, SaveAllAttachments, OpenAttachment, SaveEncryptedAttachmentAs, OpenEncryptedAttachment, SaveAllEncryptedAttachments, OpenFile, OpenFolder, IsDangerousAttachmentName } from '../../../../wailsjs/go/app/App'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   // @ts-ignore - wailsjs path
   import { message as messageModels } from '../../../../wailsjs/go/models'
@@ -28,6 +28,10 @@
   let loading = $state(false)
   let downloadingIds = $state<Set<string>>(new Set())
   let saving = $state<'all' | 'regular' | null>(null)
+  // Previews (data URLs) of image and PDF attachments, by attachment ID, or by list
+  // position for encrypted messages. LOCKED for a PDF that needs a password.
+  const LOCKED = 'locked'
+  let thumbnails = $state<Record<string, string>>({})
 
   // Determine if we're in encrypted mode
   let isEncrypted = $derived(encryptedAttachments != null && encryptedAttachments.length > 0)
@@ -100,6 +104,45 @@
     } finally {
       loading = false
     }
+  }
+
+  // Previews arrive after the list. The short wait keeps skimming through
+  // messages from fetching each of them.
+  const THUMBNAIL_DELAY_MS = 300
+
+  $effect(() => {
+    const msgId = messageId
+    const encrypted = isEncrypted
+    const names = encrypted ? encryptedAttachments! : attachments
+    thumbnails = {}
+    if (!msgId || !names.some(mayHavePreview)) return
+
+    let stale = false
+    const timer = setTimeout(async () => {
+      try {
+        const result = encrypted
+          ? Object.fromEntries((await GetEncryptedAttachmentThumbnails(msgId) || []).entries())
+          : await GetAttachmentThumbnails(msgId)
+        if (!stale) thumbnails = result || {}
+      } catch (err) {
+        // Not worth a message: the file icons stay
+        console.debug('No attachment previews:', err)
+      }
+    }, THUMBNAIL_DELAY_MS)
+
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  })
+
+  // Only avoids pointless calls; the backend looks at the content itself
+  function mayHavePreview(att: { filename: string; contentType: string }): boolean {
+    return isPDF(att) || att.contentType.startsWith('image/') || /\.(jpe?g|png|gif|webp|tiff?)$/i.test(att.filename)
+  }
+
+  function isPDF(att: { filename: string; contentType: string }): boolean {
+    return att.contentType === 'application/pdf' || /\.pdf$/i.test(att.filename)
   }
 
   async function handleDownload(att: messageModels.Attachment) {
@@ -232,11 +275,28 @@
   }
 </script>
 
+{#snippet preview(att: { filename: string; contentType: string }, thumbnail: string | undefined)}
+  <span class="relative flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center overflow-hidden">
+    {#if thumbnail === LOCKED}
+      <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
+      <span class="absolute inset-0 flex items-end justify-end p-0.5" role="img" title={$_('attachment.passwordProtected')} aria-label={$_('attachment.passwordProtected')}>
+        <Icon icon="mdi:lock" class="w-3.5 h-3.5 text-foreground" />
+      </span>
+    {:else if thumbnail}
+      <!-- The head of a page says more about it than its middle -->
+      <img src={thumbnail} alt="" class="w-full h-full object-cover {isPDF(att) ? 'object-top' : ''}" draggable="false" />
+    {:else}
+      <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
+    {/if}
+  </span>
+{/snippet}
+
 {#snippet row(
   att: { filename: string; contentType: string; size: number },
   isDownloading: boolean,
   onOpen: () => void,
   onDownload: () => void,
+  thumbnail: string | undefined,
   isInline = false
 )}
   <div class="flex items-center rounded-md border border-border bg-muted/30 hover:bg-muted/50 transition-colors">
@@ -246,9 +306,7 @@
       onclick={onOpen}
       disabled={isDownloading}
     >
-      <span class="flex-shrink-0 w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center">
-        <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
-      </span>
+      {@render preview(att, thumbnail)}
       <span class="flex-1 min-w-0">
         <span class="block font-medium text-sm text-foreground truncate">
           {displayName(att.filename)}
@@ -301,7 +359,7 @@
   <div class="space-y-2">
     {#each encryptedAttachments as att, index (index)}
       {@const isDownloading = downloadingIds.has(String(index))}
-      {@render row(att, isDownloading, () => handleEncryptedOpen(att, index), () => handleEncryptedDownload(att, index))}
+      {@render row(att, isDownloading, () => handleEncryptedOpen(att, index), () => handleEncryptedDownload(att, index), thumbnails[index])}
     {/each}
 
     {#if encryptedAttachments.length > 1}
@@ -312,7 +370,7 @@
   <div class="space-y-2">
     {#each attachments as att (att.id)}
       {@const isDownloading = downloadingIds.has(att.id)}
-      {@render row(att, isDownloading, () => handleOpen(att), () => handleDownload(att), att.isInline)}
+      {@render row(att, isDownloading, () => handleOpen(att), () => handleDownload(att), thumbnails[att.id], att.isInline)}
     {/each}
 
     {#if attachments.length > 1}

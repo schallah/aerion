@@ -51,6 +51,7 @@ Found a problem in this build? Please [report it here](https://github.com/schall
 | Button that opens the command launcher | [`feat/search-button`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/search-button) | [#574](https://github.com/hkdb/aerion/issues/574) |
 | Open an attachment by clicking anywhere on its row | [`feat/attachment-click`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/attachment-click) | [#223](https://github.com/hkdb/aerion/issues/223) |
 | Save all attachments except the ones embedded in the text, such as signature logos | [`feat/save-without-inline`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/save-without-inline) | |
+| Previews of image and PDF attachments (first page) in the attachment list; PDFs that need a password show a lock | [`feat/attachment-thumbnails`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:feat/attachment-thumbnails) | |
 
 | Sender could not be verified | Sender verified |
 |---|---|
@@ -115,6 +116,7 @@ Details: [docs/AI_AGENTS.md](docs/AI_AGENTS.md)
 |---|---|---|
 | Attachments were lost for good when the database was busy during a sync | [`fix/attachment-loss`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/attachment-loss) | [#578](https://github.com/hkdb/aerion/issues/578) |
 | Attachments with the same file name all got the content of the first one | [`fix/same-name-attachments`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/same-name-attachments) | [#580](https://github.com/hkdb/aerion/issues/580) |
+| Forwarding lost some attachments without notice, and all of them in the detached composer; attachments that cannot be loaded are now named | [`fix/forward-attachments`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/forward-attachments) | |
 | Wrong mail was selected after opening a launcher result, so Delete hit the wrong one | [`fix/launcher-selection`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/launcher-selection) | [#575](https://github.com/hkdb/aerion/issues/575) |
 | Launcher results did not open in narrow windows | [`fix/launcher-narrow`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/launcher-narrow) | [#576](https://github.com/hkdb/aerion/issues/576) |
 | "Save All" always failed on KDE in the Flatpak | [`fix/flatpak-save-all`](https://github.com/hkdb/aerion/compare/main...schallah:aerion:fix/flatpak-save-all) | [#581](https://github.com/hkdb/aerion/issues/581) |

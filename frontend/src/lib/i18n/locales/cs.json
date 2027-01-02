@@ -1018,6 +1018,7 @@
     "saveAll": "Uložit vše (souborů: {count})",
     "saveWithoutInline": "Uložit bez vložených (souborů: {count})",
     "inline": "(vložené)",
+    "passwordProtected": "Chráněno heslem",
     "dangerousTitle": "Otevřít soubor, který může spouštět programy?",
     "dangerousDescription": "„{filename}“ je typ souboru, který může na vašem počítači spouštět kód. Otevřete ho pouze pokud odesílateli důvěřujete.",
     "openAnyway": "Přesto otevřít",

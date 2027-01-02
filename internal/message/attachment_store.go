@@ -17,33 +17,33 @@ type AttachmentStore struct {
 // NewAttachmentStore creates a new attachment store
 func NewAttachmentStore(db *database.DB) *AttachmentStore {
 	store := &AttachmentStore{db: db}
-	store.ensureContentColumn()
+	store.ensureBlobColumn("content")
+	store.ensureBlobColumn("thumbnail")
 	return store
 }
 
-// ensureContentColumn adds the content column if it doesn't exist
-// This handles migration for existing databases
-func (s *AttachmentStore) ensureContentColumn() {
+// ensureBlobColumn adds a BLOB column to the attachments table if it doesn't
+// exist. This handles migration for existing databases
+func (s *AttachmentStore) ensureBlobColumn(name string) {
 	log := logging.WithComponent("attachment_store")
 
-	// Check if content column exists
+	// Check if the column exists
 	var count int
 	err := s.db.QueryRow(`
-		SELECT COUNT(*) FROM pragma_table_info('attachments') WHERE name = 'content'
-	`).Scan(&count)
+		SELECT COUNT(*) FROM pragma_table_info('attachments') WHERE name = ?
+	`, name).Scan(&count)
 	if err != nil {
-		log.Warn().Err(err).Msg("Failed to check for content column")
+		log.Warn().Err(err).Str("column", name).Msg("Failed to check for attachments column")
 		return
 	}
 
 	if count == 0 {
-		// Add the content column
-		_, err := s.db.Exec(`ALTER TABLE attachments ADD COLUMN content BLOB`)
+		_, err := s.db.Exec(`ALTER TABLE attachments ADD COLUMN ` + name + ` BLOB`)
 		if err != nil {
-			log.Warn().Err(err).Msg("Failed to add content column to attachments table")
+			log.Warn().Err(err).Str("column", name).Msg("Failed to add column to attachments table")
 			return
 		}
-		log.Info().Msg("Added content column to attachments table")
+		log.Info().Str("column", name).Msg("Added column to attachments table")
 	}
 }
 
@@ -150,6 +150,41 @@ func (s *AttachmentStore) UpdateLocalPath(id, localPath string) error {
 	_, err := s.db.Exec(query, localPath, id)
 	if err != nil {
 		return fmt.Errorf("failed to update attachment path: %w", err)
+	}
+	return nil
+}
+
+// GetThumbnails returns the stored preview images of a message's attachments
+// by attachment ID. An empty entry means a preview was tried and is not
+// possible; attachments nobody tried yet are missing.
+func (s *AttachmentStore) GetThumbnails(messageID string) (map[string][]byte, error) {
+	rows, err := s.db.Query(`SELECT id, thumbnail FROM attachments WHERE message_id = ? AND thumbnail IS NOT NULL`, messageID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query thumbnails: %w", err)
+	}
+	defer rows.Close()
+
+	result := make(map[string][]byte)
+	for rows.Next() {
+		var id string
+		var thumb []byte
+		if err := rows.Scan(&id, &thumb); err != nil {
+			return nil, fmt.Errorf("failed to scan thumbnail: %w", err)
+		}
+		result[id] = thumb
+	}
+	return result, rows.Err()
+}
+
+// SetThumbnail stores the preview image of an attachment. Pass nil to record
+// that no preview is possible.
+func (s *AttachmentStore) SetThumbnail(id string, thumb []byte) error {
+	if thumb == nil {
+		thumb = []byte{} // NULL means "not tried yet"
+	}
+	_, err := s.db.Exec(`UPDATE attachments SET thumbnail = ? WHERE id = ?`, thumb, id)
+	if err != nil {
+		return fmt.Errorf("failed to store thumbnail: %w", err)
 	}
 	return nil
 }

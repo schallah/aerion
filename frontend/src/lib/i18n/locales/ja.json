@@ -1018,6 +1018,7 @@
     "saveAll": "すべて保存（{count} ファイル）",
     "saveWithoutInline": "インラインを除いて保存（{count} ファイル）",
     "inline": "（インライン）",
+    "passwordProtected": "パスワードで保護されています",
     "dangerousTitle": "プログラムを実行できるファイルを開きますか？",
     "dangerousDescription": "「{filename}」はコンピューター上でコードを実行できる種類のファイルです。送信者を信頼できる場合にのみ開いてください。",
     "openAnyway": "それでも開く",

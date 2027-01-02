@@ -57,6 +57,11 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/fsnotify/fsnotify/@v/v1.9.0.zip
+- dest: vendor/github.com/gen2brain/folio
+  sha256: 2e1998f956f7f1958ef5de39be31971457245175558a72bae2cca376ee79072e
+  strip-components: 3
+  type: archive
+  url: https://proxy.golang.org/github.com/gen2brain/folio/@v/v0.3.3.zip
 - dest: vendor/github.com/godbus/dbus/v5
   sha256: 5c6f37c725a481fb0f1e7866ae273429525d8cc6a6cace87da28e53370f5596a
   strip-components: 4

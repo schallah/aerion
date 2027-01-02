@@ -1018,6 +1018,7 @@
     "saveAll": "Lagre alle ({count} filer)",
     "saveWithoutInline": "Lagre uten inline ({count} filer)",
     "inline": "(inline)",
+    "passwordProtected": "Passordbeskyttet",
     "dangerousTitle": "Åpne en fil som kan kjøre programmer?",
     "dangerousDescription": "«{filename}» er en filtype som kan kjøre kode på datamaskinen din. Åpne den bare hvis du stoler på avsenderen.",
     "openAnyway": "Åpne likevel",

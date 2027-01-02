@@ -257,6 +257,8 @@ export function GetAppInfo():Promise<app.AppInfo>;
 
 export function GetAttachment(arg1:string):Promise<message.Attachment>;
 
+export function GetAttachmentThumbnails(arg1:string):Promise<Record<string, string>>;
+
 export function GetAttachments(arg1:string):Promise<Array<message.Attachment>>;
 
 export function GetAutoDetectedFolders(arg1:string):Promise<Record<string, string>>;
@@ -304,6 +306,8 @@ export function GetDefaultAddress(arg1:string,arg2:string):Promise<string>;
 export function GetDefaultAddressEnabled(arg1:string,arg2:string):Promise<boolean>;
 
 export function GetDraft(arg1:string):Promise<app.DraftLoadResult>;
+
+export function GetEncryptedAttachmentThumbnails(arg1:string):Promise<Array<string>>;
 
 export function GetFTSIndexStatus(arg1:string):Promise<message.FTSIndexStatus>;
 

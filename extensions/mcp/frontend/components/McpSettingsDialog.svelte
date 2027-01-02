@@ -149,5 +149,9 @@
         </section>
       </div>
     {/if}
+
+    <div class="flex items-center justify-end gap-2 pt-4 border-t border-border mt-4">
+      <Button variant="ghost" onclick={handleClose}>{$_('common.close')}</Button>
+    </div>
   </Dialog.Content>
 </Dialog.Root>

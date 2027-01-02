@@ -230,7 +230,10 @@ func (d draftsCoreImpl) GetDraft(id string) (*coreapi.Draft, error) {
 	if existing.Encrypted || existing.PGPEncrypted {
 		return &coreapi.Draft{ID: existing.ID, AccountID: existing.AccountID}, nil
 	}
-	msg := d.app.draftToComposeMessage(existing)
+	msg, err := d.app.draftOps.toComposeMessage(existing)
+	if err != nil {
+		return nil, err
+	}
 	out := describeDraft(existing.ID, existing.AccountID, msg)
 	out.OnServer = existing.SyncStatus == draft.SyncStatusSynced
 	return out, nil
@@ -314,7 +317,10 @@ func (d draftsCoreImpl) UpdateDraft(ctx context.Context, id string, change corea
 	if err != nil {
 		return nil, err
 	}
-	msg := d.app.draftToComposeMessage(existing)
+	msg, err := d.app.draftOps.toComposeMessage(existing)
+	if err != nil {
+		return nil, err
+	}
 	// The local draft row does not store the sender, but the synced copy does.
 	sender := ""
 	if serverCopy != nil {

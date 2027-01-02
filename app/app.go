@@ -796,6 +796,9 @@ func (a *App) Startup(ctx context.Context) {
 		smimeVerifier:   a.smimeVerifier,
 		pgpDecryptor:    a.pgpDecryptor,
 		pgpVerifier:     a.pgpVerifier,
+
+		settingsStore:       a.settingsStore,
+		imageAllowlistStore: a.imageAllowlistStore,
 	}
 
 	// Initialize Google Contacts client for OAuth account contact search

@@ -225,6 +225,7 @@
     "noRecipients": "Please add at least one recipient",
     "failedToLoadDraft": "Failed to load draft",
     "failedToSaveDraft": "Couldn't save the draft. Your message is still open.",
+    "draftNotDecrypted": "This draft is encrypted and could not be decrypted because the matching key is missing. Nothing was changed.",
     "certImported": "Certificate imported for {email}",
     "pgpKeyImported": "PGP key imported for {email}",
     "close": "Close",

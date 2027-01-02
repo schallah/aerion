@@ -222,6 +222,7 @@
     "senderCertUnavailable": "İmzalanamıyor veya şifrelenemiyor: seçilen gönderen için geçerli bir sertifika veya anahtar yok",
     "noRecipients": "Lütfen en az bir alıcı ekleyin",
     "failedToLoadDraft": "Taslak yüklenemedi",
+    "draftNotDecrypted": "Bu taslak şifreli ve eşleşen anahtar bulunmadığı için şifresi çözülemedi. Hiçbir şey değiştirilmedi.",
     "certImported": "{email} için sertifika içe aktarıldı",
     "pgpKeyImported": "{email} için PGP anahtarı içe aktarıldı",
     "close": "Kapat",

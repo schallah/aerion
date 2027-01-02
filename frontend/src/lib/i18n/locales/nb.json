@@ -222,6 +222,7 @@
     "senderCertUnavailable": "Kan ikke signere eller kryptere: ingen gyldig sertifikat eller nøkkel for valgt avsender",
     "noRecipients": "Vennligst legg til minst én mottaker",
     "failedToLoadDraft": "Klarte ikke å laste inn utkast",
+    "draftNotDecrypted": "Dette utkastet er kryptert og kunne ikke dekrypteres fordi den tilhørende nøkkelen mangler. Ingenting ble endret.",
     "certImported": "Sertifikat importert for {email}",
     "pgpKeyImported": "PGP-nøkkel importert for {email}",
     "close": "Lukk",

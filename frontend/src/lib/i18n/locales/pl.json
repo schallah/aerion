@@ -222,6 +222,7 @@
     "senderCertUnavailable": "Nie można podpisać ani zaszyfrować: brak ważnego certyfikatu lub klucza dla wybranego nadawcy",
     "noRecipients": "Dodaj co najmniej jednego adresata",
     "failedToLoadDraft": "Nie udało się załadować szkicu",
+    "draftNotDecrypted": "Ten szkic jest zaszyfrowany i nie udało się go odszyfrować, ponieważ brakuje pasującego klucza. Nic nie zostało zmienione.",
     "certImported": "Certyfikat zaimportowany dla {email}",
     "pgpKeyImported": "Klucz PGP zaimportowany dla {email}",
     "close": "Zamknij",

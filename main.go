@@ -28,19 +28,20 @@ var assets embed.FS
 
 // Command-line flags
 var (
-	debugMode   = flag.Bool("debug", false, "Enable debug logging (same as --log-level debug)")
-	logLevel    = flag.String("log-level", "", "Log level: fatal, error, warn, info, debug (default fatal; env AERION_LOG_LEVEL)")
-	logFile     = flag.String("log-file", "", "Also write logs to this file, 10 MB rollover to <file>.1 (env AERION_LOG_FILE)")
-	composeMode = flag.Bool("compose", false, "Run in composer mode (detached window)")
-	accountID   = flag.String("account", "", "Account ID for composer")
-	ipcAddress  = flag.String("ipc-address", "", "IPC server address to connect to")
-	mode        = flag.String("mode", "new", "Compose mode: new, reply, reply-all, forward")
-	messageID   = flag.String("message-id", "", "Original message ID for reply/forward")
-	draftID     = flag.String("draft-id", "", "Draft ID to resume editing")
-	mailtoFlag  = flag.String("mailto", "", "Mailto URL to open in composer (detached mode)")
-	dbusNotify  = flag.Bool("dbus-notify", false, "Use direct D-Bus notifications instead of portal (Linux only)")
-	mcpMode     = flag.Bool("mcp", false, "Connect an AI agent to the running Aerion (MCP server on stdin/stdout)")
-	versionFlag = flag.Bool("version", false, "Show version and exit")
+	debugMode    = flag.Bool("debug", false, "Enable debug logging (same as --log-level debug)")
+	logLevel     = flag.String("log-level", "", "Log level: fatal, error, warn, info, debug (default fatal; env AERION_LOG_LEVEL)")
+	logFile      = flag.String("log-file", "", "Also write logs to this file, 10 MB rollover to <file>.1 (env AERION_LOG_FILE)")
+	composeMode  = flag.Bool("compose", false, "Run in composer mode (detached window)")
+	accountID    = flag.String("account", "", "Account ID for composer")
+	ipcAddress   = flag.String("ipc-address", "", "IPC server address to connect to")
+	mode         = flag.String("mode", "new", "Compose mode: new, reply, reply-all, forward")
+	messageID    = flag.String("message-id", "", "Original message ID for reply/forward")
+	imagesLoaded = flag.Bool("images-loaded", false, "The remote images of the message are already loaded")
+	draftID      = flag.String("draft-id", "", "Draft ID to resume editing")
+	mailtoFlag   = flag.String("mailto", "", "Mailto URL to open in composer (detached mode)")
+	dbusNotify   = flag.Bool("dbus-notify", false, "Use direct D-Bus notifications instead of portal (Linux only)")
+	mcpMode      = flag.Bool("mcp", false, "Connect an AI agent to the running Aerion (MCP server on stdin/stdout)")
+	versionFlag  = flag.Bool("version", false, "Show version and exit")
 )
 
 // DebugMode returns whether debug logging is enabled
@@ -260,12 +261,13 @@ func runComposerMode() {
 
 	// Create composer configuration
 	config := app.ComposerConfig{
-		AccountID:  *accountID,
-		IPCAddress: *ipcAddress,
-		Mode:       *mode,
-		MessageID:  *messageID,
-		DraftID:    *draftID,
-		MailtoURL:  *mailtoFlag,
+		AccountID:    *accountID,
+		IPCAddress:   *ipcAddress,
+		Mode:         *mode,
+		MessageID:    *messageID,
+		ImagesLoaded: *imagesLoaded,
+		DraftID:      *draftID,
+		MailtoURL:    *mailtoFlag,
 	}
 
 	// Create composer app
@@ -311,6 +313,7 @@ func runComposerMode() {
 		},
 		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
 		OnStartup:        composerApp.Startup,
+		OnBeforeClose:    composerApp.BeforeClose,
 		OnShutdown:       composerApp.Shutdown,
 		Bind: []interface{}{
 			composerApp,

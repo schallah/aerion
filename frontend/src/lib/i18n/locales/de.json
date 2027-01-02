@@ -225,6 +225,7 @@
     "noRecipients": "Bitte mindestens einen Empfänger hinzufügen",
     "failedToLoadDraft": "Entwurf konnte nicht geladen werden",
     "failedToSaveDraft": "Entwurf konnte nicht gespeichert werden. Die Nachricht bleibt offen.",
+    "draftNotDecrypted": "Dieser Entwurf ist verschlüsselt und konnte nicht entschlüsselt werden, weil der passende Schlüssel fehlt. Es wurde nichts geändert.",
     "certImported": "Zertifikat für {email} importiert",
     "pgpKeyImported": "PGP-Schlüssel für {email} importiert",
     "close": "Schließen",

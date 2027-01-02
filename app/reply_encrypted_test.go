@@ -61,6 +61,7 @@ func newCryptoApp(t *testing.T, connect func(string) (*imap.ClientConfig, error)
 	a.composeOps = composeOps{
 		accountStore: a.accountStore, messageStore: a.messageStore, attachmentStore: a.attachmentStore, syncEngine: a.syncEngine,
 		smimeDecryptor: a.smimeDecryptor, smimeVerifier: a.smimeVerifier, pgpDecryptor: a.pgpDecryptor, pgpVerifier: a.pgpVerifier,
+		settingsStore: a.settingsStore, imageAllowlistStore: a.imageAllowlistStore,
 	}
 
 	addTestCertificate(t, a, "a@x.test")
@@ -336,7 +337,10 @@ func TestEncryptedReplyDraftStaysEncrypted(t *testing.T) {
 			if row.BodyHTML != "" || row.BodyText != "" || len(row.AttachmentsData) > 0 {
 				t.Errorf("draft has readable content: %q %q %q", row.BodyHTML, row.BodyText, row.AttachmentsData)
 			}
-			reopened := ops.toComposeMessage(row)
+			reopened, err := ops.toComposeMessage(row)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if !strings.Contains(reopened.HTMLBody, "Secret text") || !kind.requested(reopened) {
 				t.Errorf("reopened draft lost its text or encryption: %q", reopened.HTMLBody)
 			}

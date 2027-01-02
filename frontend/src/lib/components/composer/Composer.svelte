@@ -10,8 +10,6 @@
   // @ts-ignore - Wails runtime for events
   import { EventsOn, EventsOff } from '../../../../wailsjs/runtime/runtime.js'
   import { type ComposerApi, COMPOSER_API_KEY, createMainWindowApi } from '$lib/composerApi'
-  import { isImageAllowedSync } from '$lib/stores/imageAllowlist.svelte'
-  import { getAlwaysLoadImages } from '$lib/stores/settings.svelte'
 
   // Attachment type from backend
   interface ComposerAttachment {
@@ -410,6 +408,7 @@
 
   // Whether remote images are blocked in the composer's quoted content
   let composerImagesBlocked = $state(false)
+  let hadRemoteImages = false
 
   // Max attachment size (100 MB) — server enforces its own limits for smaller caps
   const MAX_ATTACHMENT_SIZE = 100 * 1024 * 1024
@@ -1256,11 +1255,11 @@
     }
 
     // Check for blocked remote images in quoted content.
-    // If the sender is allowlisted or always-load is enabled, unblock immediately.
+    // Unblock immediately if the user allowed them or has loaded them already.
     if (htmlBody.includes('data-original-src')) {
       composerImagesBlocked = true
-      const senderEmail = ((initialMessage.from as any)?.address || (initialMessage.from as any)?.email || '').toLowerCase()
-      if (getAlwaysLoadImages() || imagesLoaded || (senderEmail && isImageAllowedSync(senderEmail))) {
+      hadRemoteImages = true
+      if (initialMessage.remote_images_allowed || imagesLoaded) {
         // Use setTimeout to ensure editor has rendered the content first
         setTimeout(() => loadComposerImages(), 0)
       }
@@ -1500,7 +1499,8 @@
         activeAccountId,
         getDisplayMode(),
         messageId || '',
-        savedDraftId
+        savedDraftId,
+        hadRemoteImages && !composerImagesBlocked
       )
 
       // Close this modal/inline composer

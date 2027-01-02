@@ -21,6 +21,7 @@ import (
 	"github.com/hkdb/aerion/internal/imap"
 	"github.com/hkdb/aerion/internal/message"
 	"github.com/hkdb/aerion/internal/platform"
+	"github.com/hkdb/aerion/internal/settings"
 	"github.com/hkdb/aerion/internal/smtp"
 	"github.com/hkdb/aerion/internal/sync"
 )
@@ -99,7 +100,10 @@ func newComposeApp(t *testing.T, credentials func(string) (*imap.ClientConfig, e
 		attachmentStore: message.NewAttachmentStore(db),
 	}
 	a.syncEngine = sync.NewEngine(pool, a.accountStore, a.folderStore, a.messageStore, a.attachmentStore)
-	a.composeOps = composeOps{attachmentStore: a.attachmentStore, syncEngine: a.syncEngine}
+	a.settingsStore = settings.NewStore(db)
+	a.imageAllowlistStore = settings.NewImageAllowlistStore(db)
+	a.composeOps = composeOps{attachmentStore: a.attachmentStore, syncEngine: a.syncEngine,
+		settingsStore: a.settingsStore, imageAllowlistStore: a.imageAllowlistStore}
 
 	inbox := &folder.Folder{ID: "f-inbox", AccountID: "acct", Name: "INBOX", Path: "INBOX", Type: folder.TypeInbox}
 	if err := a.folderStore.Create(inbox); err != nil {

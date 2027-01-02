@@ -114,7 +114,7 @@ export interface ComposerApi {
    * Open a detached composer window (only available in main window).
    * Returns undefined in detached composer windows.
    */
-  openComposerWindow?: (accountId: string, mode: string, messageId: string, draftId: string, mailtoURL?: string) => Promise<void>
+  openComposerWindow?: (accountId: string, mode: string, messageId: string, draftId: string, imagesLoaded: boolean) => Promise<void>
 }
 
 /**
@@ -282,9 +282,9 @@ export function createMainWindowApi(): ComposerApi {
       return GetAllAccountIdentities()
     },
 
-    openComposerWindow: async (accountId: string, mode: string, messageId: string, draftId: string, mailtoURL?: string) => {
+    openComposerWindow: async (accountId: string, mode: string, messageId: string, draftId: string, imagesLoaded: boolean) => {
       const { OpenComposerWindow } = await import('../../wailsjs/go/app/App.js')
-      return OpenComposerWindow(accountId, mode, messageId, draftId, mailtoURL || '')
+      return OpenComposerWindow(accountId, mode, messageId, draftId, '', imagesLoaded)
     },
   }
 }

@@ -37,7 +37,10 @@ func TestResolveDraftForEditKeepsContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cm := ops.toComposeMessage(stored)
+	cm, err := ops.toComposeMessage(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(cm.Attachments) != 2 || string(cm.Attachments[0].Content) != "PNG" || !cm.Attachments[0].Inline || string(cm.Attachments[1].Content) != "PDF" {
 		t.Errorf("attachments = %+v", cm.Attachments)
 	}

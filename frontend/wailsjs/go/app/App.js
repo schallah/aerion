@@ -1066,8 +1066,8 @@ export function OpenAttachment(arg1, arg2) {
   return window['go']['app']['App']['OpenAttachment'](arg1, arg2);
 }
 
-export function OpenComposerWindow(arg1, arg2, arg3, arg4, arg5) {
-  return window['go']['app']['App']['OpenComposerWindow'](arg1, arg2, arg3, arg4, arg5);
+export function OpenComposerWindow(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['app']['App']['OpenComposerWindow'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function OpenEncryptedAttachment(arg1, arg2, arg3, arg4) {

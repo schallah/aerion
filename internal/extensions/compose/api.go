@@ -11,7 +11,7 @@ import (
 // concrete *app.App satisfies it via its OpenComposerWindow method. Defining
 // the interface here avoids an app→compose→app import cycle.
 type Launcher interface {
-	OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL string) error
+	OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL string, imagesLoaded bool) error
 }
 
 // API implements coreapi.Composer by translating a ComposeRequest into a
@@ -37,7 +37,7 @@ func (a *API) OpenComposer(req coreapi.ComposeRequest) error {
 		return coreapi.ErrUnimplemented
 	}
 	mailto := buildMailtoURL(req)
-	return a.launcher.OpenComposerWindow(req.AccountID, "new", "", "", mailto)
+	return a.launcher.OpenComposerWindow(req.AccountID, "new", "", "", mailto, false)
 }
 
 // buildMailtoURL composes an RFC 6068 mailto URL from the request's address

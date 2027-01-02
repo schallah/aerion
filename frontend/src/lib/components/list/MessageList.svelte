@@ -15,6 +15,7 @@
   import { onMount, onDestroy } from 'svelte'
   import Icon from '@iconify/svelte'
   import ConversationRow from './ConversationRow.svelte'
+  import SelectionBar from './SelectionBar.svelte'
   import { DropdownMenu } from 'bits-ui'
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
@@ -41,6 +42,10 @@
     onConversationSelect?: (threadId: string, folderId: string, accountId: string) => void
     onReply?: (mode: 'reply' | 'reply-all' | 'forward', messageId: string) => void
     onRowActionComplete?: () => void
+    onBulkArchive?: (messageIds: string[]) => void
+    onBulkSpam?: (messageIds: string[]) => void
+    onBulkMarkRead?: (messageIds: string[], read: boolean) => void
+    onBulkStar?: (messageIds: string[], star: boolean) => void
     isFocused?: boolean
     isFlashing?: boolean
     showFolderToggle?: boolean
@@ -55,6 +60,10 @@
     onConversationSelect,
     onReply,
     onRowActionComplete,
+    onBulkArchive,
+    onBulkSpam,
+    onBulkMarkRead,
+    onBulkStar,
     isFocused: _isFocused = false,
     isFlashing = false,
     showFolderToggle = false,
@@ -430,29 +439,29 @@
     checkFTSIndexStatus()
   })
 
-  // Compute selected message IDs from all checked conversations (for multi-select context menu)
-  // Check both conversations and searchResults since selections can span both
+  // The checked conversations. Selections can span the folder and its search
+  // results. Ids whose conversation has left the list do not count.
+  const checkedConversations = $derived(
+    [...conversations, ...searchResults, ...serverSearchResults.filter((r) => r._isLocal !== false)]
+      .filter((c) => checkedThreadIds.has(c.threadId))
+  )
+  const checkedCount = $derived(new Set(checkedConversations.map((c) => c.threadId)).size)
+
+  // While anything is checked, a click anywhere on a row toggles that row
+  const selectionMode = $derived(checkedCount > 0)
+
+  // Message IDs of all checked conversations
   // Use Set to deduplicate in case same conversation appears in both arrays
   const selectedMessageIds = $derived(
     [...new Set(
-      [...conversations, ...searchResults]
-        .filter((c) => checkedThreadIds.has(c.threadId))
-        .flatMap((c: any) => c.messageIds || c.messages?.map((m: any) => m.id) || [])
+      checkedConversations.flatMap((c: any) => c.messageIds || c.messages?.map((m: any) => m.id) || [])
     )]
   )
 
   // Aggregated star/read state for multi-select context menu
   // Show "Star" if any selected is unstarred, show "Mark as Read" if any selected is unread
-  const selectedHasUnstarred = $derived(
-    [...conversations, ...searchResults]
-      .filter((c) => checkedThreadIds.has(c.threadId))
-      .some((c: any) => !c.isStarred)
-  )
-  const selectedHasUnread = $derived(
-    [...conversations, ...searchResults]
-      .filter((c) => checkedThreadIds.has(c.threadId))
-      .some((c: any) => (c.unreadCount || 0) > 0)
-  )
+  const selectedHasUnstarred = $derived(checkedConversations.some((c: any) => !c.isStarred))
+  const selectedHasUnread = $derived(checkedConversations.some((c: any) => (c.unreadCount || 0) > 0))
 
   // Clear multi-select (called when right-clicking on unchecked row)
   function clearSelection() {
@@ -899,6 +908,17 @@
     set.add(key)
   }
 
+  // A click or Enter/Space on a row: opens the conversation, or toggles it
+  // while a selection is under way. Modifier clicks keep their own meaning.
+  function activateRow(threadId: string, index: number, event?: MouseEvent) {
+    const hasModifier = event?.shiftKey || event?.ctrlKey || event?.metaKey
+    if (selectionMode && !hasModifier) {
+      handleCheck(threadId, !checkedThreadIds.has(threadId), index)
+      return
+    }
+    selectConversation(threadId, index, event)
+  }
+
   function selectConversation(threadId: string, index: number, event?: MouseEvent) {
     // Shift+click: range select (preserve anchor)
     if (event?.shiftKey) {
@@ -991,6 +1011,8 @@
     // Get target index BEFORE reload (for auto-select after delete/archive/spam)
     // Uses earliest checked item's index so bulk delete doesn't overshoot
     const currentIndex = getEarliestCheckedIndex()
+    // The checked messages have left the list, so the selection is over
+    if (autoSelectNext) clearChecked()
     const scrollTop = listContainerRef?.scrollTop ?? 0
 
     // If in search mode, refresh search results instead of conversations
@@ -1307,7 +1329,7 @@
 
   // Check if any messages are checked
   export function hasCheckedMessages(): boolean {
-    return checkedThreadIds.size > 0
+    return selectionMode
   }
 
   // Get aggregated star state (true if any unstarred)
@@ -1359,21 +1381,25 @@
   // focused row's context-menu folder picker (Alt+M / Alt+C)
   let rowRefs: Record<string, ConversationRow | null> = {}
 
-  function getFocusedRowRef(): ConversationRow | null {
+  // The row whose folder picker acts: a checked one while a selection is under
+  // way (the focused row may have left the list), otherwise the focused one
+  function getPickerRowRef(): ConversationRow | null {
+    const checkedRow = activeList.find((c) => checkedThreadIds.has(c.threadId) && rowRefs[c.threadId])
+    if (checkedRow) return rowRefs[checkedRow.threadId]
     if (!selectedThreadId) return null
     return rowRefs[selectedThreadId] ?? null
   }
 
   export function isFolderPickerOpen(): boolean {
-    return getFocusedRowRef()?.isFolderPickerOpen() ?? false
+    return getPickerRowRef()?.isFolderPickerOpen() ?? false
   }
 
   export function toggleMoveToDialog() {
-    getFocusedRowRef()?.toggleFolderPicker('move')
+    getPickerRowRef()?.toggleFolderPicker('move')
   }
 
   export function toggleCopyToDialog() {
-    getFocusedRowRef()?.toggleFolderPicker('copy')
+    getPickerRowRef()?.toggleFolderPicker('copy')
   }
 
   // Permanent delete confirmation state
@@ -1479,7 +1505,7 @@
   }
 </script>
 
-<div class="flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
+<div class="relative flex flex-col h-full {isFlashing ? 'pane-focus-flash' : ''}">
   <!-- Header -->
   <div class="flex items-center justify-between px-4 py-3 border-b border-border">
     <div class="flex items-center gap-2">
@@ -1697,7 +1723,7 @@
   {/if}
 
   <!-- Conversation List -->
-  <div bind:this={listContainerRef} class="flex-1 overflow-y-auto scrollbar-thin">
+  <div bind:this={listContainerRef} class="flex-1 overflow-y-auto scrollbar-thin {selectionMode ? 'pb-16' : ''}">
     {#if loading && conversations.length === 0 && !isSearchMode}
       <div class="flex items-center justify-center h-32">
         <Icon icon="mdi:loading" class="w-6 h-6 animate-spin text-muted-foreground" />
@@ -1759,7 +1785,8 @@
               conversation={result}
               density={getMessageListDensity()}
               selected={selectedThreadId === result.threadId}
-              checked={checkedThreadIds.has(result.threadId)}
+              checked={result._isLocal !== false && checkedThreadIds.has(result.threadId)}
+              {selectionMode}
               accountId={resultAccountId}
               folderId={resultFolderId}
               {folderType}
@@ -1767,7 +1794,7 @@
               selectedIsStarred={!selectedHasUnstarred}
               selectedIsRead={!selectedHasUnread}
               isNonLocal={result._isLocal === false}
-              onSelect={(e) => selectConversation(result.threadId, index, e)}
+              onSelect={(e) => activateRow(result.threadId, index, e)}
               onCheck={(checked, e) => handleCheck(result.threadId, checked, index, e)}
               onClearSelection={clearSelection}
               onActionComplete={handleActionComplete}
@@ -1830,6 +1857,7 @@
             density={getMessageListDensity()}
             selected={selectedThreadId === result.threadId}
             checked={checkedThreadIds.has(result.threadId)}
+            {selectionMode}
             accountId={isUnifiedView ? resultAccountId : accountId!}
             folderId={isUnifiedView ? resultFolderId : folderId!}
             folderType={rowFolderType(result)}
@@ -1844,7 +1872,7 @@
             highlightedFromName={result.highlightedFromName}
             searchFolderName={result.folderName}
             searchFolderType={result.folderType}
-            onSelect={(e) => selectConversation(result.threadId, index, e)}
+            onSelect={(e) => activateRow(result.threadId, index, e)}
             onCheck={(checked, e) => handleCheck(result.threadId, checked, index, e)}
             onClearSelection={clearSelection}
             onActionComplete={handleActionComplete}
@@ -1912,6 +1940,7 @@
           density={getMessageListDensity()}
           selected={selectedThreadId === conv.threadId}
           checked={checkedThreadIds.has(conv.threadId)}
+          {selectionMode}
           accountId={isUnifiedView ? convAccountId : accountId!}
           folderId={isUnifiedView ? convFolderId : folderId!}
           folderType={rowFolderType(conv)}
@@ -1922,7 +1951,7 @@
           accountColor={convAccountColor}
           accountName={convAccountName}
           searchFolderName={isStarredView && conv.folderType !== 'inbox' ? conv.folderName : ''}
-          onSelect={(e) => selectConversation(conv.threadId, index, e)}
+          onSelect={(e) => activateRow(conv.threadId, index, e)}
           onCheck={(checked, e) => handleCheck(conv.threadId, checked, index, e)}
           onClearSelection={clearSelection}
           onActionComplete={handleActionComplete}
@@ -1953,6 +1982,24 @@
       {/if}
     {/if}
   </div>
+
+  {#if selectionMode}
+    <SelectionBar
+      count={checkedCount}
+      {folderType}
+      isStarred={!selectedHasUnstarred}
+      isRead={!selectedHasUnread}
+      onClear={clearChecked}
+      onSelectAll={selectAll}
+      onArchive={() => onBulkArchive?.(selectedMessageIds)}
+      onDelete={() => requestDelete(selectedMessageIds)}
+      onMove={toggleMoveToDialog}
+      onCopy={toggleCopyToDialog}
+      onSpam={() => onBulkSpam?.(selectedMessageIds)}
+      onToggleStar={() => onBulkStar?.(selectedMessageIds, selectedHasUnstarred)}
+      onToggleRead={() => onBulkMarkRead?.(selectedMessageIds, selectedHasUnread)}
+    />
+  {/if}
 </div>
 
 <!-- Permanent Delete Confirmation Dialog -->

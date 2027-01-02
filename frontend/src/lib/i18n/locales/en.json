@@ -63,6 +63,10 @@
   },
   "messageList": {
     "draft": "Draft",
+    "selectedCount": "{count} selected",
+    "move": "Move",
+    "moreActions": "More actions",
+    "clearSelection": "Clear selection",
     "searchMessages": "Search messages...",
     "noMessages": "No messages in this folder",
     "olderThanSyncPeriod": "This folder has {count} messages on the server that are older than your sync period",

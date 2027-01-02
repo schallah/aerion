@@ -248,6 +248,9 @@ Action shortcuts (Delete, Archive, Spam, Star, Read/Unread) follow this priority
 
 First `Escape` clears checkboxes, second `Escape` closes the conversation viewer.
 
+While any message is checked, a plain click (or `Enter` / `Space` on a focused row) toggles that row instead of opening it,
+and a bar at the bottom of the list offers the same actions for the checked messages. `Escape` or the bar's close button ends the selection.
+
 ### Composer Blocking
 
 While the composer is open it owns the keyboard: the main window's shortcuts,

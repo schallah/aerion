@@ -62,6 +62,10 @@
     "noFoldersSynced": "No hay carpetas sincronizadas"
   },
   "messageList": {
+    "selectedCount": "{count} seleccionados",
+    "move": "Mover",
+    "moreActions": "Más acciones",
+    "clearSelection": "Cancelar selección",
     "searchMessages": "Buscar mensajes...",
     "noMessages": "No hay mensajes en esta carpeta",
     "olderThanSyncPeriod": "Esta carpeta tiene {count} mensajes en el servidor anteriores a tu periodo de sincronización",

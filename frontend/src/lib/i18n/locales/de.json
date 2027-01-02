@@ -63,6 +63,10 @@
   },
   "messageList": {
     "draft": "Entwurf",
+    "selectedCount": "{count} ausgewählt",
+    "move": "Verschieben",
+    "moreActions": "Weitere Aktionen",
+    "clearSelection": "Auswahl aufheben",
     "searchMessages": "Nachrichten suchen...",
     "noMessages": "Keine Nachrichten in diesem Ordner",
     "olderThanSyncPeriod": "Dieser Ordner enthält {count} Nachrichten auf dem Server, die älter als Ihr Synchronisierungszeitraum sind",

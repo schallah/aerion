@@ -29,6 +29,7 @@
     density?: 'micro' | 'compact' | 'standard' | 'large'
     selected: boolean
     checked: boolean
+    selectionMode: boolean  // Any row is checked: a click anywhere on a row toggles it
     accountId: string
     folderId: string
     folderType: string
@@ -57,6 +58,7 @@
     density = 'standard',
     selected,
     checked,
+    selectionMode,
     accountId,
     folderId,
     folderType,
@@ -232,6 +234,7 @@
   }
 
   async function handleStarClick(e: MouseEvent) {
+    if (selectionMode) return // the row click toggles the selection
     e.stopPropagation()
     const starring = !conversation.isStarred
     try {
@@ -249,6 +252,8 @@
       toasts.error($_('toast.failedToUpdateStar'))
     }
   }
+
+  let checkboxColumnRef = $state<HTMLDivElement | null>(null)
 
   function handleCheckboxClick(e: MouseEvent) {
     e.stopPropagation()
@@ -440,9 +445,24 @@
     playSwipeFeedback(kind)
   }
 
+  function handleRowKeydown(e: KeyboardEvent) {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    // Keep the global shortcut from toggling or opening a second row
+    if (selectionMode) e.stopPropagation()
+    onSelect()
+  }
+
   function handleRowClick(e: MouseEvent) {
     if (swipeConsumedClick) {
       swipeConsumedClick = false
+      return
+    }
+    // The box is small: the whole strip around it, from the row's left edge to
+    // the avatar, counts as the box. While the box is hidden there is no strip.
+    const box = checkboxColumnRef?.getBoundingClientRect()
+    if (box && box.width > 0 && e.clientX <= box.right) {
+      handleCheckboxClick(e)
       return
     }
     onSelect(e)
@@ -466,9 +486,9 @@
     draggable={getLayoutMode() !== 'narrow'}
     class="group relative w-full flex items-start touch-pan-y {densityClasses.row[density]} text-left border-b border-border transition-colors duration-300 cursor-pointer outline-none {selected
       ? 'bg-primary/20'
-      : 'hover:bg-muted/50'} {accent && getAccentUnreadStyle() === 'bar' ? `border-l-2 ${accent === 'draft' ? 'border-l-amber-500' : 'border-l-primary'}` : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
+      : checked ? 'bg-primary/10' : 'hover:bg-muted/50'} {accent && getAccentUnreadStyle() === 'bar' ? `border-l-2 ${accent === 'draft' ? 'border-l-amber-500' : 'border-l-primary'}` : ''} {swipeAnim === 'select' ? 'swipe-select-anim' : ''} {swipeAnim === 'delete' ? 'swipe-delete-anim' : ''}"
     onclick={handleRowClick}
-    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect() }}}
+    onkeydown={handleRowKeydown}
     ondragstart={handleDragStart}
     ontouchstart={handleTouchStart}
     ontouchmove={handleTouchMove}
@@ -508,13 +528,14 @@
     {/if}
 
     <!-- Checkbox column. Setting OFF (default): hidden (width-clipped) until
-         row hover on desktop, revealed while checked, toggled by swipe on
-         narrow/touch. Setting ON: legacy always-reserved column with opacity
+         row hover on desktop, revealed on every row while any is checked,
+         toggled by swipe on narrow/touch. Setting ON: legacy always-reserved column with opacity
          fade (invisible until hover on desktop, faint on narrow). -->
     <div
+      bind:this={checkboxColumnRef}
       class="flex-shrink-0 flex items-center justify-center self-center {getAlwaysShowMessageCheckbox()
-        ? `${densityClasses.checkbox[density]} transition-opacity duration-200 ${checked ? 'opacity-100' : densityClasses.checkboxAlways}`
-        : `overflow-hidden transition-all duration-200 ${checked ? densityClasses.checkbox[density] : densityClasses.checkboxHidden[density]}`}"
+        ? `${densityClasses.checkbox[density]} transition-opacity duration-200 ${selectionMode ? 'opacity-100' : densityClasses.checkboxAlways}`
+        : `overflow-hidden transition-all duration-200 ${selectionMode ? densityClasses.checkbox[density] : densityClasses.checkboxHidden[density]}`}"
     >
       <button
         class="{densityClasses.checkboxInner[density]} rounded border {checked

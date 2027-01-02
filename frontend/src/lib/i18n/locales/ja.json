@@ -62,6 +62,10 @@
     "noFoldersSynced": "同期されたフォルダはありません"
   },
   "messageList": {
+    "selectedCount": "{count} 件選択中",
+    "move": "移動",
+    "moreActions": "その他の操作",
+    "clearSelection": "選択を解除",
     "searchMessages": "メッセージを検索...",
     "noMessages": "このフォルダにメッセージはありません",
     "olderThanSyncPeriod": "このフォルダにはサーバー上に同期期間より古いメッセージが {count} 件あります",

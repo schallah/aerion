@@ -62,6 +62,10 @@
     "noFoldersSynced": "Žádné synchronizované složky"
   },
   "messageList": {
+    "selectedCount": "Vybráno: {count}",
+    "move": "Přesunout",
+    "moreActions": "Další akce",
+    "clearSelection": "Zrušit výběr",
     "searchMessages": "Hledat zprávy...",
     "noMessages": "V této složce nejsou žádné zprávy",
     "olderThanSyncPeriod": "Tato složka obsahuje {count} zpráv na serveru, které jsou starší než vaše období synchronizace",

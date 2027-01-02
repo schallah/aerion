@@ -62,6 +62,10 @@
     "noFoldersSynced": "Aucun dossier synchronisé"
   },
   "messageList": {
+    "selectedCount": "{count} sélectionnés",
+    "move": "Déplacer",
+    "moreActions": "Plus d'actions",
+    "clearSelection": "Annuler la sélection",
     "searchMessages": "Rechercher des messages...",
     "noMessages": "Aucun message dans ce dossier",
     "olderThanSyncPeriod": "Ce dossier contient {count} messages sur le serveur antérieurs à votre période de synchronisation",

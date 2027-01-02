@@ -62,6 +62,10 @@
     "noFoldersSynced": "Brak zsynchronizowanych folderów"
   },
   "messageList": {
+    "selectedCount": "Wybrano: {count}",
+    "move": "Przenieś",
+    "moreActions": "Więcej działań",
+    "clearSelection": "Wyczyść wybór",
     "searchMessages": "Szukaj wiadomości...",
     "noMessages": "Brak wiadomości w tym folderze",
     "olderThanSyncPeriod": "Ten folder zawiera {count} wiadomości na serwerze starszych niż okres synchronizacji",

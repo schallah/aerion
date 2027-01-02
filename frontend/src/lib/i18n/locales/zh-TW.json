@@ -62,6 +62,10 @@
     "noFoldersSynced": "尚未同步任何資料夾"
   },
   "messageList": {
+    "selectedCount": "已選取 {count} 項",
+    "move": "移動",
+    "moreActions": "更多操作",
+    "clearSelection": "取消選取",
     "searchMessages": "搜尋郵件...",
     "noMessages": "此資料夾中沒有郵件",
     "olderThanSyncPeriod": "此資料夾中有 {count} 封早於同步期間設定的郵件在伺服器上",

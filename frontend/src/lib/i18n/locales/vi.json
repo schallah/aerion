@@ -62,6 +62,10 @@
     "noFoldersSynced": "Chưa có thư mục nào được đồng bộ"
   },
   "messageList": {
+    "selectedCount": "Đã chọn {count}",
+    "move": "Di chuyển",
+    "moreActions": "Thao tác khác",
+    "clearSelection": "Bỏ chọn",
     "searchMessages": "Tìm kiếm thư...",
     "noMessages": "Không có thư trong thư mục này",
     "olderThanSyncPeriod": "Thư mục này có {count} thư trên máy chủ cũ hơn khoảng thời gian đồng bộ của bạn",

@@ -62,6 +62,10 @@
     "noFoldersSynced": "Senkronize edilmiş klasör yok"
   },
   "messageList": {
+    "selectedCount": "{count} seçildi",
+    "move": "Taşı",
+    "moreActions": "Diğer işlemler",
+    "clearSelection": "Seçimi temizle",
     "searchMessages": "İletilerde ara...",
     "noMessages": "Bu klasörde ileti yok",
     "olderThanSyncPeriod": "Bu klasörde sunucuda senkronizasyon döneminizden daha eski {count} ileti var",

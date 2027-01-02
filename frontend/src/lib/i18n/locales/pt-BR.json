@@ -62,6 +62,10 @@
     "noFoldersSynced": "Nenhuma pasta sincronizada"
   },
   "messageList": {
+    "selectedCount": "{count} selecionados",
+    "move": "Mover",
+    "moreActions": "Mais ações",
+    "clearSelection": "Limpar seleção",
     "searchMessages": "Pesquisar mensagens...",
     "noMessages": "Nenhuma mensagem nesta pasta",
     "olderThanSyncPeriod": "Esta pasta tem {count} mensagens no servidor mais antigas que o seu período de sincronização",

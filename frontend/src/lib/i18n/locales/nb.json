@@ -62,6 +62,10 @@
     "noFoldersSynced": "Ingen mapper synkronisert"
   },
   "messageList": {
+    "selectedCount": "{count} valgt",
+    "move": "Flytt",
+    "moreActions": "Flere handlinger",
+    "clearSelection": "Fjern valg",
     "searchMessages": "Søk i meldinger…",
     "noMessages": "Ingen meldinger i denne mappen",
     "olderThanSyncPeriod": "Denne mappen har {count} meldinger på serveren som er eldre enn synkroniseringsperioden din",

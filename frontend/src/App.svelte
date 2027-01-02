@@ -1460,7 +1460,6 @@
     try {
       await Archive(messageIds)
       addToast({ type: 'success', message: $_('toast.archived'), actions: [{ label: $_('common.undo'), onClick: handleUndo }] })
-      messageListRef?.clearChecked()
       messageListRef?.handleActionComplete(true)
     } catch (err) {
       console.error('Archive failed:', err)
@@ -1482,7 +1481,6 @@
         addToast({ type: 'success', message: $_('toast.markedAsSpam'), actions: [{ label: $_('common.undo'), onClick: handleUndo }] })
       }
 
-      messageListRef?.clearChecked()
       messageListRef?.handleActionComplete(true)
     } catch (err) {
       const isSpamFolder = selectedFolderType === 'spam'
@@ -1637,6 +1635,10 @@
         onConversationSelect={handleConversationSelect}
         onReply={handleReply}
         onRowActionComplete={() => viewerRef?.refreshFlags()}
+        onBulkArchive={handleBulkArchive}
+        onBulkSpam={handleBulkSpam}
+        onBulkMarkRead={(ids, read) => read ? handleBulkMarkRead(ids) : handleBulkMarkUnread(ids)}
+        onBulkStar={handleBulkToggleStar}
         isFocused={getFocusedPane() === 'messageList'}
         isFlashing={isPaneFlashing('messageList')}
         showFolderToggle={getLayoutMode() === 'narrow'}
